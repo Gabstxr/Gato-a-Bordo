@@ -1,0 +1,125 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/inter';
+
+/*
+ * Tripbook — design tokens
+ * Direção: editorial, diário de viagem. Papel off-white, verde profundo, terrosos.
+ * Todos os componentes usam estes tokens; não use cores hex direto nas classes.
+ */
+:root {
+  /* Superfícies */
+  --background: #f7f4ee; /* papel */
+  --foreground: #1e2823; /* tinta */
+  --card: #fdfbf7;
+  --card-foreground: #1e2823;
+  --popover: #fdfbf7;
+  --popover-foreground: #1e2823;
+
+  /* Marca */
+  --primary: #1f4d3a; /* verde floresta */
+  --primary-foreground: #f7f4ee;
+  --primary-soft: #e3ebe5; /* fundo de destaque verde */
+
+  /* Terrosos */
+  --secondary: #ede5d8; /* areia */
+  --secondary-foreground: #3b2f25;
+  --terracotta: #9c5530; /* texto/ícone terroso (contraste AA sobre papel) */
+  --terracotta-soft: #f2e2d6;
+  --ochre: #a8742f;
+  --clay: #d9c3a5;
+
+  /* Neutros */
+  --muted: #efeae1;
+  --muted-foreground: #5f6259;
+  --accent: #e9e1d2;
+  --accent-foreground: #1e2823;
+  --border: #e2dace;
+  --input: #d8cfc0;
+  --ring: #1f4d3a;
+  --destructive: #a63a2b;
+  --destructive-foreground: #fdfbf7;
+
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-soft: var(--terracotta-soft);
+  --color-ochre: var(--ochre);
+  --color-clay: var(--clay);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 12px);
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Fraunces Variable', ui-serif, Georgia, serif;
+
+  /* Altura do menu inferior mobile, usada para reservar espaço no conteúdo */
+  --spacing-bottom-nav: 4.5rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/40;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-serif tracking-tight text-balance;
+    font-variation-settings:
+      'opsz' 96,
+      'SOFT' 50;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  /* Rótulo editorial: pequeno, espaçado, caixa-alta */
+  .eyebrow {
+    @apply text-[0.6875rem] font-medium tracking-[0.18em] text-terracotta uppercase;
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

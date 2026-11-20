@@ -1,0 +1,205 @@
+import { ArrowLeft, CalendarDays, Eye, MapPin, MapPinned } from 'lucide-react'
+import { useRef } from 'react'
+import { Link, NavLink, Outlet, useParams } from 'react-router'
+
+import { CoverImage } from '@/components/cover-image'
+import { EmptyState } from '@/components/empty-state'
+import { ErrorState } from '@/components/error-state'
+import { PageContainer } from '@/components/layout/page-container'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { TRIP_MODULES } from '@/features/trips/trip-modules'
+import type { TripOutletContext } from '@/features/trips/trip-outlet-context'
+import { useTrip } from '@/features/trips/use-trip'
+import { useDocumentTitle } from '@/hooks/use-document-title'
+import { useKeepInViewOnNavigate } from '@/hooks/use-keep-in-view-on-navigate'
+import { formatDateRange, formatDuration, tripDurationDays } from '@/lib/dates'
+import { cn } from '@/lib/utils'
+
+export function TripLayout() {
+  const { tripId } = useParams()
+  const result = useTrip(tripId)
+  const tabsAnchorRef = useRef<HTMLDivElement>(null)
+  const tabsRef = useRef<HTMLElement>(null)
+  useKeepInViewOnNavigate(tabsAnchorRef, tabsRef)
+
+  if (result.status === 'loading') return <TripLoading />
+  if (result.status === 'error') {
+    return <TripError onRetry={result.retry} />
+  }
+  if (result.status === 'not-found') return <TripNotFound />
+
+  const { trip, isExample } = result
+  const days = tripDurationDays(trip.startDate, trip.endDate)
+  const dateRange = formatDateRange(trip.startDate, trip.endDate)
+  const context: TripOutletContext = { trip, isExample }
+
+  return (
+    <article>
+      {isExample ? (
+        <div
+          role="note"
+          className="border-b border-clay/60 bg-terracotta-soft text-secondary-foreground"
+        >
+          <PageContainer className="flex items-center gap-3 py-3 text-sm">
+            <Eye aria-hidden="true" className="size-4 shrink-0 text-terracotta" />
+            <p>
+              <strong className="font-medium">Pré-visualização de layout</strong> · dados de
+              exemplo, não é uma viagem sua
+            </p>
+          </PageContainer>
+        </div>
+      ) : null}
+
+      <header className="lg:mx-auto lg:max-w-5xl lg:px-12 lg:pt-10">
+        <div className="relative">
+          <CoverImage
+            src={trip.coverUrl}
+            alt=""
+            ratio="none"
+            priority
+            className="h-[min(68svh,34rem)] min-h-[24rem] lg:aspect-[21/9] lg:h-auto lg:min-h-0 lg:rounded-xl"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-linear-to-t from-foreground/90 via-foreground/45 via-45% to-transparent lg:rounded-xl"
+          />
+          <div className="absolute top-4 left-5 lg:left-6">
+            <Button
+              asChild
+              size="sm"
+              variant="secondary"
+              className="h-11 bg-card/90 backdrop-blur-sm"
+            >
+              <Link to="/viagens">
+                <ArrowLeft aria-hidden="true" />
+                Viagens
+              </Link>
+            </Button>
+          </div>
+          <div className="absolute inset-x-0 bottom-0 px-5 pb-7 text-primary-foreground sm:px-8 lg:px-10 lg:pb-9">
+            <p className="flex items-center gap-1.5 text-[0.6875rem] font-medium tracking-[0.18em] uppercase">
+              <MapPin aria-hidden="true" className="size-3.5" />
+              {trip.destination}
+            </p>
+            <h1 className="mt-3 text-[2.75rem] leading-[0.98] font-light sm:text-6xl lg:text-[4.25rem]">
+              {trip.title}
+            </h1>
+            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-primary-foreground/90">
+              {dateRange ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarDays aria-hidden="true" className="size-4" />
+                  {dateRange}
+                </span>
+              ) : null}
+              {days ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="size-1 rounded-full bg-primary-foreground/70"
+                  />
+                  {formatDuration(days)}
+                </span>
+              ) : null}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div ref={tabsAnchorRef} aria-hidden="true" />
+      <nav
+        ref={tabsRef}
+        aria-label="Cadernos da viagem"
+        className="sticky top-14 z-20 border-b border-border bg-background/95 backdrop-blur-md lg:top-0"
+      >
+        <PageContainer className="px-0 sm:px-8 lg:px-12">
+          <ul className="flex snap-x scroll-px-5 [scrollbar-width:none] gap-6 overflow-x-auto px-5 sm:scroll-px-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+            {TRIP_MODULES.map((module) => (
+              <li key={module.slug} className="shrink-0 snap-start">
+                <NavLink
+                  to={module.path}
+                  end={module.path === ''}
+                  preventScrollReset
+                  className={({ isActive }) =>
+                    cn(
+                      '-mb-px inline-flex min-h-12 items-center border-b-2 text-sm whitespace-nowrap transition-colors',
+                      isActive
+                        ? 'border-primary font-medium text-primary'
+                        : 'border-transparent text-muted-foreground hover:text-foreground',
+                    )
+                  }
+                >
+                  {module.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </PageContainer>
+      </nav>
+
+      <PageContainer className="pt-10 pb-16 lg:pt-14 lg:pb-24">
+        <Outlet context={context} />
+      </PageContainer>
+    </article>
+  )
+}
+
+function TripError({ onRetry }: { onRetry: () => void }) {
+  useDocumentTitle('Erro ao carregar viagem')
+
+  return (
+    <PageContainer className="py-12">
+      <ErrorState title="Não foi possível carregar esta viagem" onRetry={onRetry} />
+    </PageContainer>
+  )
+}
+
+function TripLoading() {
+  useDocumentTitle('Carregando viagem')
+
+  return (
+    <div aria-busy="true">
+      <span className="sr-only">Carregando viagem…</span>
+      <div className="lg:mx-auto lg:max-w-5xl lg:px-12 lg:pt-10">
+        <Skeleton className="h-[min(68svh,34rem)] min-h-[24rem] rounded-none lg:aspect-[21/9] lg:h-auto lg:min-h-0 lg:rounded-xl" />
+      </div>
+      <PageContainer className="pt-8">
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="mt-3 h-4 w-1/2" />
+      </PageContainer>
+    </div>
+  )
+}
+
+function TripNotFound() {
+  useDocumentTitle('Viagem não encontrada')
+
+  return (
+    <PageContainer className="pt-8 pb-16 sm:pt-12 lg:pt-16">
+      <p className="eyebrow">Viagens</p>
+      <h1 className="mt-3 text-[2.75rem] leading-[1.02] font-light sm:text-6xl">
+        Viagem não encontrada
+      </h1>
+      <EmptyState
+        className="mt-8"
+        icon={MapPinned}
+        headingLevel="h2"
+        title="Esta página não está no seu caderno"
+        description={
+          <p>
+            O endereço pode estar incompleto, ou esta viagem não existe ou não foi compartilhada com
+            você.
+          </p>
+        }
+        action={
+          <Button asChild variant="outline">
+            <Link to="/viagens">
+              <ArrowLeft aria-hidden="true" />
+              Voltar para Viagens
+            </Link>
+          </Button>
+        }
+      />
+    </PageContainer>
+  )
+}

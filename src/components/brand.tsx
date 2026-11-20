@@ -1,0 +1,30 @@
+import { Link } from 'react-router'
+
+import { cn } from '@/lib/utils'
+
+type BrandProps = {
+  className?: string
+  size?: 'default' | 'lg'
+}
+
+/** Logotipo tipográfico do Tripbook: serifada com um ponto terroso. */
+export function Brand({ className, size = 'default' }: BrandProps) {
+  return (
+    <Link
+      to="/"
+      aria-label="Tripbook, ir para o início"
+      className={cn(
+        // min-h-11: alvo de toque de 44px sem alterar o tamanho visual do logotipo
+        'inline-flex min-h-11 items-center rounded-sm font-serif leading-none font-medium tracking-tight text-primary',
+        size === 'lg' ? 'text-[1.75rem]' : 'text-[1.375rem]',
+        className,
+      )}
+    >
+      <span aria-hidden="true" className="inline-flex items-baseline">
+        <span className="italic">Trip</span>
+        <span>book</span>
+        <span className="ml-0.5 inline-block size-1.5 rounded-full bg-terracotta" />
+      </span>
+    </Link>
+  )
+}
