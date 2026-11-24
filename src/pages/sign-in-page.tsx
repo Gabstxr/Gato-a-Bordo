@@ -1,0 +1,62 @@
+import { Link, Navigate, useSearchParams } from 'react-router'
+
+import { PageContainer } from '@/components/layout/page-container'
+import { Skeleton } from '@/components/ui/skeleton'
+import { AuthPageLayout } from '@/features/auth/auth-page-layout'
+import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
+import { SignInForm } from '@/features/auth/sign-in-form'
+import { useAuth } from '@/features/auth/use-auth'
+import { useDocumentTitle } from '@/hooks/use-document-title'
+import { getSafeRedirect, REDIRECT_PARAM } from '@/lib/safe-redirect'
+
+export function SignInPage() {
+  useDocumentTitle('Entrar')
+  const auth = useAuth()
+  const [searchParams] = useSearchParams()
+  const rawDestination = searchParams.get(REDIRECT_PARAM)
+  const destination = getSafeRedirect(rawDestination)
+
+  if (auth.status === 'signed-in') return <Navigate to={destination} replace />
+
+  if (auth.status === 'unconfigured') {
+    return (
+      <PageContainer className="pt-8 pb-16 sm:pt-12 lg:pt-16">
+        <h1 className="sr-only">Entrar</h1>
+        <BackendNotConfigured />
+      </PageContainer>
+    )
+  }
+
+  const signUpHref = rawDestination
+    ? `/criar-conta?${REDIRECT_PARAM}=${encodeURIComponent(destination)}`
+    : '/criar-conta'
+
+  return (
+    <AuthPageLayout
+      eyebrow="Acesso"
+      title="Entrar"
+      description="Abra seu caderno e continue de onde parou."
+      footer={
+        <p>
+          Ainda não tem conta?{' '}
+          <Link
+            to={signUpHref}
+            className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Criar conta
+          </Link>
+        </p>
+      }
+    >
+      {auth.status === 'loading' ? (
+        <div aria-busy="true">
+          <span className="sr-only">Verificando sua sessão…</span>
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="mt-5 h-12 w-full" />
+        </div>
+      ) : (
+        <SignInForm onSubmit={auth.signIn} />
+      )}
+    </AuthPageLayout>
+  )
+}

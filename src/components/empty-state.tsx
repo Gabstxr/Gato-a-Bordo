@@ -10,7 +10,8 @@ type EmptyStateProps = {
   description: ReactNode
   /** Ações (botões/links). Só inclua ações que funcionam hoje. */
   action?: ReactNode
-  headingLevel?: 'h2' | 'h3'
+  /** `h1` quando o estado vazio é o conteúdo principal da página (ex.: rota sem backend). */
+  headingLevel?: 'h1' | 'h2' | 'h3'
   className?: string
 }
 

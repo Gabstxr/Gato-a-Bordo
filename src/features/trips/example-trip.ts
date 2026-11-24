@@ -12,4 +12,6 @@ export const EXAMPLE_TRIP: Trip = {
   destination: 'Destino de exemplo',
   startDate: '2027-05-03',
   endDate: '2027-05-10',
+  currency: 'BRL',
+  budgetCents: null,
 }

@@ -5,15 +5,19 @@ import { ErrorState } from '@/components/error-state'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
 import { SectionHeading } from '@/components/section-heading'
+import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
 import { ExamplePreviewCard } from '@/features/trips/example-preview-card'
+import { NewTripLink } from '@/features/trips/new-trip-link'
 import { TripCard } from '@/features/trips/trip-card'
 import { TripCardSkeleton } from '@/features/trips/trip-card-skeleton'
 import { useTrips } from '@/features/trips/use-trips'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 
+/** Rota protegida: só renderiza com sessão (ver `RequireAuth`). */
 export function TripsPage() {
   useDocumentTitle('Viagens')
   const { trips, status, retry } = useTrips()
+  const canCreate = status === 'ready' || status === 'error'
 
   return (
     <PageContainer className="pb-16 lg:pb-24">
@@ -21,6 +25,7 @@ export function TripsPage() {
         eyebrow="Arquivo"
         title="Viagens"
         description="Cada viagem é um caderno: capa, roteiro, lugares, contas e memórias."
+        actions={canCreate && trips.length > 0 ? <NewTripLink /> : undefined}
       />
 
       <section aria-labelledby="trips-list-title" aria-busy={status === 'loading'}>
@@ -36,6 +41,8 @@ export function TripsPage() {
               <TripCardSkeleton />
             </div>
           </>
+        ) : status === 'unavailable' ? (
+          <BackendNotConfigured headingLevel="h3" />
         ) : status === 'error' ? (
           <ErrorState title="Não foi possível carregar suas viagens" onRetry={retry} />
         ) : trips.length > 0 ? (
@@ -53,17 +60,12 @@ export function TripsPage() {
             headingLevel="h3"
             title="Seu arquivo de viagens está em branco"
             description={
-              <>
-                <p>
-                  Aqui ficarão todas as suas viagens, com fotografia de capa, destino e datas, em
-                  ordem de partida.
-                </p>
-                <p className="mt-3">
-                  A criação de viagens e o login ainda não estão disponíveis nesta versão. Enquanto
-                  isso, você pode explorar a pré-visualização de layout abaixo.
-                </p>
-              </>
+              <p>
+                Aqui ficarão todas as suas viagens, com fotografia de capa, destino e datas, em
+                ordem de partida. Comece pela primeira.
+              </p>
             }
+            action={<NewTripLink />}
           />
         )}
       </section>

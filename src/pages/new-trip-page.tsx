@@ -1,0 +1,63 @@
+import { ArrowLeft } from 'lucide-react'
+import { useCallback } from 'react'
+import { Link, useNavigate } from 'react-router'
+
+import { PageContainer } from '@/components/layout/page-container'
+import { PageHeader } from '@/components/layout/page-header'
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/features/auth/use-auth'
+import { NewTripForm, type NewTripSubmitResult } from '@/features/trips/new-trip-form'
+import type { TripFormValues } from '@/features/trips/trip-form-schema'
+import { createTrip, type CreateTripFailure } from '@/features/trips/trips-api'
+import { notifyTripsChanged } from '@/features/trips/trips-events'
+import { useDocumentTitle } from '@/hooks/use-document-title'
+
+const CREATE_ERRORS: Record<CreateTripFailure, string> = {
+  network:
+    'Não foi possível falar com o servidor. Verifique sua conexão e tente de novo. Se a viagem já aparecer na sua lista de Viagens, ela foi salva e não é preciso criá-la de novo.',
+  server: 'Não foi possível salvar a viagem. Tente de novo.',
+}
+
+/** Rota protegida: só renderiza com sessão (ver `RequireAuth`). */
+export function NewTripPage() {
+  useDocumentTitle('Nova viagem')
+  const auth = useAuth()
+  const navigate = useNavigate()
+  const client = auth.status === 'signed-in' ? auth.client : null
+
+  const handleSubmit = useCallback(
+    async (values: TripFormValues, cover: File | null): Promise<NewTripSubmitResult> => {
+      if (!client) {
+        return { ok: false, message: 'Sua sessão terminou. Entre de novo para criar a viagem.' }
+      }
+      const result = await createTrip(client, values, cover)
+      if (!result.ok) return { ok: false, message: CREATE_ERRORS[result.reason] }
+      notifyTripsChanged()
+      await navigate(`/viagens/${result.tripId}`, {
+        state: result.coverUploadFailed ? { coverUploadFailed: true } : null,
+      })
+      return { ok: true }
+    },
+    [client, navigate],
+  )
+
+  return (
+    <PageContainer className="pb-16 lg:pb-24">
+      <Button asChild variant="link" size="inline" className="mt-6 min-h-11 sm:mt-8">
+        <Link to="/viagens">
+          <ArrowLeft aria-hidden="true" />
+          Viagens
+        </Link>
+      </Button>
+      <PageHeader
+        className="pt-4 sm:pt-6 lg:pt-8"
+        eyebrow="Nova página"
+        title="Nova viagem"
+        description="O essencial agora; roteiro, lugares e contas vêm depois."
+      />
+      <div className="max-w-2xl">
+        <NewTripForm onSubmit={handleSubmit} />
+      </div>
+    </PageContainer>
+  )
+}

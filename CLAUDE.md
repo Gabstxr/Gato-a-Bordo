@@ -1,6 +1,6 @@
 # Tripbook — CLAUDE.md
 
-> **Status:** fundação de interface criada (layout, navegação, design system, páginas Início/Viagens/Detalhes/Conta). Ainda **sem backend**: nenhuma integração com Supabase, sem testes automatizados. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
+> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. **Ainda não há projeto Supabase real**: sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Módulos financeiro, roteiro, lugares, diário e convites ainda não existem. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
 
 ## Objetivo
 
@@ -12,25 +12,29 @@ O Tripbook é um app web para planejar e acompanhar viagens em grupo: criar viag
 - **Rotas:** React Router 8 (`createBrowserRouter`, importado de `react-router`)
 - **UI:** Tailwind CSS v4 (sem `tailwind.config`; tokens em `src/index.css` via `@theme`) + componentes no padrão shadcn/ui (`components.json`), ícones lucide-react
 - **Fontes:** Fraunces (títulos, serifada) e Inter (texto), self-hosted via `@fontsource-variable`
-- **Formulários (proposta):** React Hook Form + Zod — ainda não instalados
-- **Backend (proposta):** Supabase (PostgreSQL, Auth, Row Level Security, Storage, Realtime) — ainda não integrado
-- **Testes (proposta):** Vitest + Testing Library (unidade/integração), Playwright (e2e) — ainda não instalados
+- **Formulários:** React Hook Form + Zod 4 (`@hookform/resolvers`)
+- **Backend:** Supabase via `@supabase/supabase-js` (Auth com PKCE, PostgreSQL com RLS, Storage). Realtime ainda não usado. Cliente em `src/lib/supabase.ts`, criado só quando as variáveis existem (`isSupabaseConfigured`).
+- **Testes:** Vitest 5 + Testing Library (jsdom) para o frontend; PGlite (Postgres 18 em WASM) com stub de `auth`/`storage` para migrations e RLS em `supabase/tests`. Playwright (e2e) ainda não instalado.
 - **Qualidade:** oxlint (`.oxlintrc.json`) + Prettier com `prettier-plugin-tailwindcss`
 
-## Estrutura do projeto (alvo; `supabase/`, `hooks/` e `types/` ainda não existem)
+## Estrutura do projeto
 
 ```
 src/
+  app/               # router (exporta `routes` para testes) e AppShell
   components/ui/     # componentes shadcn/ui (base do design system)
-  components/        # componentes compostos do app
-  features/<area>/   # trips, expenses, budget, invites, auth: componentes, hooks e schemas da área
+  components/        # componentes compostos do app (inclui layout/)
+  features/auth/     # AuthProvider, useAuth, formulários, RequireAuth, traduções de erro
+  features/trips/    # API, hooks (useTrips/useTrip), mapper, schema do formulário, capa
+  features/home/     # painel (logado) e apresentação (deslogado) do Início
   hooks/             # hooks compartilhados
-  lib/               # supabase client, utilitários (money.ts, dates.ts)
-  pages/ ou routes/  # páginas/rotas
-  types/database.ts  # tipos gerados pelo Supabase (não editar à mão)
+  lib/               # supabase.ts, money.ts, dates.ts, safe-redirect.ts
+  pages/             # páginas/rotas
+  test/              # setup do Vitest e fakes (fake-auth)
+  types/database.ts  # tipos do banco (hoje escritos à mão; regenerar com `npm run db:types`)
 supabase/
-  migrations/        # migrations SQL versionadas
-  seed.sql           # dados de desenvolvimento (somente local)
+  migrations/        # migrations SQL versionadas (ainda não aplicadas em nenhum projeto)
+  tests/             # harness PGlite + testes de RLS e Storage
 docs/AI-TEAM.md      # documentação da equipe de agentes
 .claude/             # agentes, skills, hooks e settings do Claude Code
 ```
@@ -48,18 +52,19 @@ docs/AI-TEAM.md      # documentação da equipe de agentes
 
 ## Comandos de desenvolvimento
 
-| Script                 | Comando                                                         | Usado por                     |
-| ---------------------- | --------------------------------------------------------------- | ----------------------------- |
-| `dev`                  | `vite` (http://localhost:5173)                                  | desenvolvimento               |
-| `build`                | `tsc -b && vite build`                                          | release-check                 |
-| `typecheck`            | `tsc -b`                                                        | hook Stop, release-check      |
-| `lint`                 | `oxlint`                                                        | hook Stop, release-check      |
-| `format`               | `prettier --write .`                                            | habilita o hook de formatação |
-| `format:check`         | `prettier --check .`                                            | release-check                 |
-| `preview`              | `vite preview`                                                  | validação do build            |
-| `test` _(a criar)_     | Vitest                                                          | skills, qa-engineer           |
-| `test:e2e` _(a criar)_ | Playwright                                                      | qa-engineer                   |
-| `db:types` _(a criar)_ | `supabase gen types typescript --local > src/types/database.ts` | backend-engineer              |
+| Script                 | Comando                                                         | Usado por                                                |
+| ---------------------- | --------------------------------------------------------------- | -------------------------------------------------------- |
+| `dev`                  | `vite` (http://localhost:5173)                                  | desenvolvimento                                          |
+| `build`                | `tsc -b && vite build`                                          | release-check                                            |
+| `typecheck`            | `tsc -b`                                                        | hook Stop, release-check                                 |
+| `lint`                 | `oxlint`                                                        | hook Stop, release-check                                 |
+| `format`               | `prettier --write .`                                            | habilita o hook de formatação                            |
+| `format:check`         | `prettier --check .`                                            | release-check                                            |
+| `preview`              | `vite preview`                                                  | validação do build                                       |
+| `test`                 | `vitest run` (frontend + banco em PGlite)                       | skills, qa-engineer                                      |
+| `test:watch`           | `vitest`                                                        | desenvolvimento                                          |
+| `test:e2e` _(a criar)_ | Playwright                                                      | qa-engineer                                              |
+| `db:types`             | `supabase gen types typescript --local > src/types/database.ts` | backend-engineer (exige o Supabase CLI e um banco local) |
 
 Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorados até serem adicionados.
 
@@ -81,18 +86,42 @@ Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorado
 - Comandos destrutivos ou remotos no banco (`db reset`, `db push`, `migration repair`, `psql`, `DROP`/`TRUNCATE`) exigem autorização explícita do usuário. O settings força confirmação nos comandos do CLI.
 - Migrations aplicadas não são editadas; corrija com uma nova migration.
 
-## Modelo de dados (proposta inicial)
+## Modelo de dados
 
-| Tabela           | Campos principais                                                                               | Observações                                                            |
-| ---------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `profiles`       | `id` (= `auth.users.id`), `display_name`, `avatar_url`                                          | criado por trigger no cadastro                                         |
-| `trips`          | `id`, `name`, `destination`, `start_date`, `end_date`, `currency`, `budget_cents`, `created_by` | `CHECK (end_date >= start_date)`                                       |
-| `trip_members`   | `trip_id`, `user_id`, `role` (`owner`/`editor`/`viewer`)                                        | PK composta; base de todas as políticas                                |
-| `trip_invites`   | `id`, `trip_id`, `email`, `role`, `token`, `expires_at`, `accepted_at`                          | aceite via função segura                                               |
-| `expenses`       | `id`, `trip_id`, `paid_by`, `amount_cents`, `currency`, `category`, `description`, `spent_at`   | `CHECK (amount_cents > 0)`                                             |
-| `expense_splits` | `expense_id`, `user_id`, `amount_cents`                                                         | soma das partes = `expenses.amount_cents` (validada em função/trigger) |
+### Implementado (`supabase/migrations/20261120000001…` e `…0002…`)
 
-Funções auxiliares para as políticas: `is_trip_member(trip_id)` e `trip_role(trip_id)`. Realtime habilitado em `expenses` e `expense_splits`.
+| Tabela / objeto      | Campos principais                                                                                                                | Regras                                                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles`           | `id` (= `auth.users.id`), `display_name`, `avatar_url` (só `https://`)                                                           | criado por trigger no cadastro; o usuário vê o próprio e o de quem divide viagem; atualiza só `display_name`/`avatar_url`                 |
+| `trips`              | `id`, `title`, `destination`, `start_date`, `end_date`, `currency` (ISO, padrão BRL), `budget_cents`, `cover_path`, `created_by` | membro lê; owner/editor atualizam; só owner apaga; `CHECK end_date >= start_date`; `cover_path` começa com `<id>/`; `created_by` imutável |
+| `trip_members`       | `trip_id`, `user_id`, `role` (`owner`/`editor`/`viewer`)                                                                         | criador vira owner por trigger; um único owner; owner gerencia os demais; ninguém mexe na linha de owner; editor/viewer podem sair        |
+| bucket `trip-covers` | caminho `<trip_id>/<arquivo>`                                                                                                    | privado, 5 MB, jpeg/png/webp; membro lê; owner/editor enviam                                                                              |
+| schema `private`     | `my_trip_ids()`, `my_trip_ids_with_role()`, `my_co_member_ids()`, `is_trip_member()`, `trip_role_of()`                           | helpers `SECURITY DEFINER` fora da API; políticas usam `= any(array(select …))` para usar índice                                          |
+
+**Pendências de produto no banco:**
+
+- **Excluir conta:** `trips.created_by ON DELETE RESTRICT` impede apagar quem criou viagens. Falta decidir entre transferir a posse e apagar as viagens.
+- **Capas órfãs:** ao apagar uma viagem, a capa continua no Storage. A limpeza precisa de Edge Function ou job com `service_role`.
+- **Membros sem convite:** hoje o owner adiciona membros direto por `user_id`. Isso deve ser substituído pelo fluxo de `trip_invites` com aceite.
+- **Duplicação ao criar:** a criação de viagem não é idempotente; um timeout seguido de reenvio pode duplicar. Uma solução é gerar o `id` no cliente, o que exige grant de insert em `id`.
+
+### Proposta (ainda não implementado)
+
+| Tabela           | Campos principais                                                                             | Observações                                                            |
+| ---------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `trip_invites`   | `id`, `trip_id`, `email`, `role`, `token`, `expires_at`, `accepted_at`                        | aceite via função segura                                               |
+| `expenses`       | `id`, `trip_id`, `paid_by`, `amount_cents`, `currency`, `category`, `description`, `spent_at` | `CHECK (amount_cents > 0)`                                             |
+| `expense_splits` | `expense_id`, `user_id`, `amount_cents`                                                       | soma das partes = `expenses.amount_cents` (validada em função/trigger) |
+
+Realtime previsto em `expenses` e `expense_splits`.
+
+### Conectar a um projeto Supabase (passo do usuário)
+
+1. Criar o projeto no painel do Supabase.
+2. Copiar `.env.example` para `.env.local` e preencher a URL e a anon key. Nunca usar a `service_role`.
+3. Aplicar as migrations, o que exige autorização explícita: `npx supabase link --project-ref <ref>` e depois `npx supabase db push`.
+4. Em Auth → URL Configuration, incluir `<origem>/entrar` nos redirects permitidos.
+5. Regenerar os tipos com `npm run db:types`, ou com `--project-id` no projeto remoto.
 
 ### Divisão por casal e saldos (requisito; modelagem em proposta)
 
@@ -133,8 +162,10 @@ Regras de cálculo:
   - `text-terracotta` sobre `bg-terracotta-soft` só em texto ≥ 18px ou ícones (4,43:1).
   - As demais combinações de texto passam AA.
 - **Tipografia:** `font-serif` (Fraunces) em h1–h3 e citações; `font-sans` (Inter) no texto; utilitário `.eyebrow` para rótulos editoriais.
-- **Componentes base** (`src/components/ui`, padrão shadcn, um export por arquivo): `Button` (com `asChild` para links), `Card`, `Badge`, `Separator`, `Skeleton`.
-- **Componentes compostos:** `CoverImage` (foto ou placeholder ilustrado), `EmptyState`, `ErrorState`, `SectionHeading`, `Brand`, `PageContainer`, `PageHeader`.
+- **Componentes base** (`src/components/ui`, padrão shadcn, um export por arquivo): `Button` (com `asChild` para links), `Card`, `Badge`, `Separator`, `Skeleton`, `Input`, `Label`, `NativeSelect`.
+- **Componentes compostos:** `CoverImage` (foto ou placeholder ilustrado), `EmptyState` (aceita `h1` quando é o conteúdo da página), `ErrorState`, `SectionHeading`, `Brand`, `PageContainer`, `PageHeader`, `FormField` (rótulo, dica e erro ligados por `aria-describedby`), `FormAlert`.
+- **Componentes de domínio:** `BackendNotConfigured` (`full`/`compact`), `NewTripLink`, `CoverPicker`, `TripCard`.
+- **Hooks e utilitários compartilhados:** `useAsyncResource` (busca com descarte de respostas obsoletas), `useDocumentTitle`, `reportError` (console só em dev; nunca tokens nem dados pessoais), `getSafeRedirect`, `parseMoneyToCents`/`formatCents`/`currencyFractionDigits`.
 - **Layout:** `AppShell` reúne sidebar (lg+), header e menu inferior (mobile). Os itens de navegação vêm de `nav-items.ts`, fonte única dos dois menus.
 - **Regras:**
   - Use tokens; não use cores ou espaçamentos hardcoded.

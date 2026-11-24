@@ -1,13 +1,15 @@
 import { ArrowLeft, CalendarDays, Eye, MapPin, MapPinned } from 'lucide-react'
-import { useRef } from 'react'
-import { Link, NavLink, Outlet, useParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 
 import { CoverImage } from '@/components/cover-image'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
+import { FormAlert } from '@/components/form-alert'
 import { PageContainer } from '@/components/layout/page-container'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
 import { TRIP_MODULES } from '@/features/trips/trip-modules'
 import type { TripOutletContext } from '@/features/trips/trip-outlet-context'
 import { useTrip } from '@/features/trips/use-trip'
@@ -19,6 +21,23 @@ import { cn } from '@/lib/utils'
 export function TripLayout() {
   const { tripId } = useParams()
   const result = useTrip(tripId)
+  const location = useLocation()
+  const navigate = useNavigate()
+  // O aviso de capa chega uma vez pelo state da navegação; guardamos para qual viagem ele vale.
+  const [coverNoticeTripId] = useState(() =>
+    hasCoverUploadFailed(location.state) ? tripId : undefined,
+  )
+  const coverUploadFailed = coverNoticeTripId !== undefined && coverNoticeTripId === tripId
+
+  // Limpa o state para o aviso não voltar ao recarregar ou navegar pelo histórico.
+  useEffect(() => {
+    if (!hasCoverUploadFailed(location.state)) return
+    void navigate(`${location.pathname}${location.search}${location.hash}`, {
+      replace: true,
+      state: null,
+      preventScrollReset: true,
+    })
+  }, [location, navigate])
   const tabsAnchorRef = useRef<HTMLDivElement>(null)
   const tabsRef = useRef<HTMLElement>(null)
   useKeepInViewOnNavigate(tabsAnchorRef, tabsRef)
@@ -28,6 +47,13 @@ export function TripLayout() {
     return <TripError onRetry={result.retry} />
   }
   if (result.status === 'not-found') return <TripNotFound />
+  if (result.status === 'unavailable') {
+    return (
+      <PageContainer className="pt-8 pb-16 sm:pt-12 lg:pt-16">
+        <BackendNotConfigured />
+      </PageContainer>
+    )
+  }
 
   const { trip, isExample } = result
   const days = tripDurationDays(trip.startDate, trip.endDate)
@@ -49,6 +75,15 @@ export function TripLayout() {
             </p>
           </PageContainer>
         </div>
+      ) : null}
+
+      {coverUploadFailed && !isExample ? (
+        <PageContainer className="pt-4 lg:pt-6">
+          <FormAlert tone="warning">
+            <strong className="font-medium">A viagem foi criada, mas a foto de capa não.</strong> O
+            envio da imagem falhou; a viagem está salva e por enquanto usa a capa ilustrada.
+          </FormAlert>
+        </PageContainer>
       ) : null}
 
       <header className="lg:mx-auto lg:max-w-5xl lg:px-12 lg:pt-10">
@@ -201,5 +236,15 @@ function TripNotFound() {
         }
       />
     </PageContainer>
+  )
+}
+
+/** Aviso deixado pela página de nova viagem quando o envio da capa falhou. */
+function hasCoverUploadFailed(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'coverUploadFailed' in state &&
+    state.coverUploadFailed === true
   )
 }

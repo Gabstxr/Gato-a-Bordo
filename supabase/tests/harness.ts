@@ -1,0 +1,251 @@
+/**
+ * Harness dos testes de banco.
+ *
+ * Usa PGlite (PostgreSQL real compilado para WASM) e, ANTES das migrations, cria um
+ * STUB MÍNIMO do ambiente Supabase — apenas o necessário para as migrations e políticas
+ * rodarem. NÃO é o Supabase real: não há GoTrue, Storage API, PostgREST, nem os
+ * papéis/schemas completos. Diferenças conhecidas estão comentadas em SUPABASE_STUB_SQL.
+ *
+ * Importante: o usuário da conexão do PGlite é superuser e IGNORA RLS. Toda verificação de
+ * permissão passa por `asUser`/`asAnon`, que fazem `SET LOCAL ROLE` dentro de uma transação.
+ */
+import { readdir, readFile } from 'node:fs/promises'
+import { PGlite, type Transaction } from '@electric-sql/pglite'
+
+const MIGRATIONS_DIR = new URL('../migrations/', import.meta.url)
+
+/**
+ * Stub do ambiente Supabase (somente para teste).
+ * - Papéis anon/authenticated/service_role (NOLOGIN), como no Supabase.
+ * - auth.users reduzida a (id, email, raw_user_meta_data) e auth.uid() lendo a claim `sub`
+ *   do mesmo jeito que a função real (request.jwt.claim.sub ou request.jwt.claims->>'sub').
+ * - Default privileges em public equivalentes aos do Supabase (ALL em tabelas/sequences,
+ *   EXECUTE em funções para anon/authenticated/service_role).
+ * - storage.buckets/storage.objects reduzidas, com RLS habilitada em objects, e
+ *   storage.foldername() com a mesma lógica da função real.
+ */
+const SUPABASE_STUB_SQL = /* sql */ `
+  create role anon nologin noinherit;
+  create role authenticated nologin noinherit;
+  create role service_role nologin noinherit bypassrls;
+
+  -- auth -----------------------------------------------------------------------
+  create schema auth;
+  create table auth.users (
+    id uuid primary key default gen_random_uuid(),
+    email text,
+    raw_user_meta_data jsonb default '{}'::jsonb,
+    created_at timestamptz not null default now()
+  );
+  create function auth.uid() returns uuid
+  language sql stable
+  as $$
+    select coalesce(
+      nullif(current_setting('request.jwt.claim.sub', true), ''),
+      (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')
+    )::uuid
+  $$;
+
+  grant usage on schema auth to anon, authenticated, service_role;
+  grant execute on function auth.uid() to anon, authenticated, service_role;
+
+  -- public: privilégios padrão do Supabase ------------------------------------
+  grant usage on schema public to anon, authenticated, service_role;
+  alter default privileges in schema public
+    grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public
+    grant all on sequences to anon, authenticated, service_role;
+  alter default privileges in schema public
+    grant execute on functions to anon, authenticated, service_role;
+
+  -- storage --------------------------------------------------------------------
+  create schema storage;
+  create table storage.buckets (
+    id text primary key,
+    name text not null unique,
+    owner uuid,
+    public boolean not null default false,
+    file_size_limit bigint,
+    allowed_mime_types text[],
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id),
+    name text,
+    owner uuid,
+    created_at timestamptz not null default now(),
+    unique (bucket_id, name)
+  );
+  alter table storage.objects enable row level security;
+
+  create function storage.foldername(name text) returns text[]
+  language plpgsql
+  as $$
+  declare
+    _parts text[];
+  begin
+    select string_to_array(name, '/') into _parts;
+    return _parts[1 : array_length(_parts, 1) - 1];
+  end
+  $$;
+
+  grant usage on schema storage to anon, authenticated, service_role;
+  grant all on storage.objects to anon, authenticated, service_role;
+  grant select on storage.buckets to anon, authenticated, service_role;
+  grant execute on function storage.foldername(text) to anon, authenticated, service_role;
+`
+
+/** Cria um banco novo com o stub do Supabase e todas as migrations aplicadas em ordem. */
+export async function createTestDb(): Promise<PGlite> {
+  const db = await PGlite.create()
+  await db.exec(SUPABASE_STUB_SQL)
+
+  const files = (await readdir(MIGRATIONS_DIR)).filter((file) => file.endsWith('.sql')).sort()
+  if (files.length === 0) throw new Error('Nenhuma migration encontrada em supabase/migrations')
+
+  for (const file of files) {
+    const sql = await readFile(new URL(file, MIGRATIONS_DIR), 'utf8')
+    try {
+      await db.exec(sql)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      throw new Error(`Falha ao aplicar a migration ${file}: ${message}`, { cause: error })
+    }
+  }
+  return db
+}
+
+/** Executa `fn` numa transação como o usuário autenticado `userId` (RLS ativa). */
+export function asUser<T>(
+  db: PGlite,
+  userId: string,
+  fn: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.exec('set local role authenticated')
+    await tx.query(
+      `select set_config('request.jwt.claim.sub', $1, true),
+              set_config('request.jwt.claim.role', 'authenticated', true)`,
+      [userId],
+    )
+    return fn(tx)
+  })
+}
+
+/** Executa `fn` numa transação como visitante sem sessão (papel anon, RLS ativa). */
+export function asAnon<T>(db: PGlite, fn: (tx: Transaction) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.exec('set local role anon')
+    await tx.query(
+      `select set_config('request.jwt.claim.sub', '', true),
+              set_config('request.jwt.claim.role', 'anon', true)`,
+    )
+    return fn(tx)
+  })
+}
+
+/** Atalho: roda uma query como `userId` e devolve as linhas. */
+export async function queryAs<T>(
+  db: PGlite,
+  userId: string,
+  sql: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  return asUser(db, userId, async (tx) => (await tx.query<T>(sql, params)).rows)
+}
+
+/** Atalho: roda uma query como anon e devolve as linhas. */
+export async function queryAsAnon<T>(
+  db: PGlite,
+  sql: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  return asAnon(db, async (tx) => (await tx.query<T>(sql, params)).rows)
+}
+
+/** Atalho: executa um comando de escrita como `userId` e devolve o número de linhas afetadas. */
+export async function mutateAs(
+  db: PGlite,
+  userId: string,
+  sql: string,
+  params: unknown[] = [],
+): Promise<number> {
+  return asUser(db, userId, async (tx) => (await tx.query(sql, params)).affectedRows ?? 0)
+}
+
+function firstRow<T>(rows: T[], what: string): T {
+  const row = rows[0]
+  if (row === undefined) throw new Error(`Nenhuma linha retornada: ${what}`)
+  return row
+}
+
+let userCounter = 0
+
+/**
+ * Simula um cadastro no Auth (insere em auth.users como superuser, disparando o trigger de
+ * profile). Devolve o id do usuário.
+ */
+export async function signUp(
+  db: PGlite,
+  label: string,
+  metadata: Record<string, string> = {},
+): Promise<string> {
+  userCounter += 1
+  const email = `${label}.${userCounter}@example.test`
+  const result = await db.query<{ id: string }>(
+    'insert into auth.users (email, raw_user_meta_data) values ($1, $2::jsonb) returning id',
+    [email, JSON.stringify(metadata)],
+  )
+  return firstRow(result.rows, 'signUp').id
+}
+
+export interface TripInput {
+  title?: string
+  destination?: string
+  start_date?: string
+  end_date?: string
+  currency?: string
+  budget_cents?: number | null
+}
+
+/** Cria uma viagem como `userId` (via RLS) e devolve o id. */
+export async function createTrip(
+  db: PGlite,
+  userId: string,
+  input: TripInput = {},
+): Promise<string> {
+  const rows = await queryAs<{ id: string }>(
+    db,
+    userId,
+    `insert into public.trips (title, destination, start_date, end_date, currency, budget_cents)
+     values ($1, $2, $3, $4, $5, $6)
+     returning id`,
+    [
+      input.title ?? 'Viagem de teste',
+      input.destination ?? 'Lisboa',
+      input.start_date ?? '2027-01-10',
+      input.end_date ?? '2027-01-20',
+      input.currency ?? 'BRL',
+      input.budget_cents ?? null,
+    ],
+  )
+  return firstRow(rows, 'createTrip').id
+}
+
+/** Owner `ownerId` adiciona `userId` à viagem com o papel informado (via RLS). */
+export async function addMember(
+  db: PGlite,
+  ownerId: string,
+  tripId: string,
+  userId: string,
+  role: 'editor' | 'viewer',
+): Promise<void> {
+  await mutateAs(
+    db,
+    ownerId,
+    'insert into public.trip_members (trip_id, user_id, role) values ($1, $2, $3)',
+    [tripId, userId, role],
+  )
+}

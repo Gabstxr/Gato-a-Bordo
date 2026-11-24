@@ -7,6 +7,7 @@ import { notebookNumber, TRIP_NOTEBOOKS } from '@/features/trips/trip-modules'
 import { useTripOutlet } from '@/features/trips/trip-outlet-context'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { formatDateRange, formatDuration, tripDurationDays } from '@/lib/dates'
+import { formatCents } from '@/lib/money'
 
 export function TripOverviewPage() {
   const { trip } = useTripOutlet()
@@ -17,6 +18,10 @@ export function TripOverviewPage() {
     { term: 'Destino', value: trip.destination },
     { term: 'Período', value: formatDateRange(trip.startDate, trip.endDate) },
     { term: 'Duração', value: days ? formatDuration(days) : '' },
+    {
+      term: 'Orçamento',
+      value: trip.budgetCents === null ? '' : formatCents(trip.budgetCents, trip.currency),
+    },
   ].filter((item) => item.value !== '')
 
   return (

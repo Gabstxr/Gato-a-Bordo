@@ -1,6 +1,11 @@
-import type { Trip } from './types'
+import { useAuth } from '@/features/auth/use-auth'
 
-export type TripsStatus = 'loading' | 'error' | 'ready'
+import { fetchTrips } from './trips-api'
+import type { Trip } from './types'
+import { useTripsResource } from './use-trips-resource'
+
+/** `unavailable`: sem backend configurado ou sem sessão (não há o que buscar). */
+export type TripsStatus = 'loading' | 'error' | 'ready' | 'unavailable'
 
 export interface UseTripsResult {
   trips: Trip[]
@@ -11,13 +16,20 @@ export interface UseTripsResult {
 
 const NO_TRIPS: Trip[] = []
 
-function noop() {}
-
 /**
- * Viagens do usuário. Ponto único de acesso aos dados de viagens.
- * Ainda não há backend: retorna sempre uma lista vazia, pronta.
+ * Viagens do usuário logado, por data de início. Ponto único de acesso à lista de viagens.
+ * Recarrega sozinho depois de `notifyTripsChanged()` (ex.: ao criar uma viagem).
  */
 export function useTrips(): UseTripsResult {
-  // TODO: conectar ao Supabase (backend-engineer)
-  return { trips: NO_TRIPS, status: 'ready', retry: noop }
+  const auth = useAuth()
+  const signedIn = auth.status === 'signed-in'
+  const client = signedIn ? auth.client : null
+  const scope = signedIn ? `trips:${auth.user.id}` : null
+  const result = useTripsResource(client, scope, fetchTrips, 'trips:list')
+
+  if (auth.status === 'unconfigured' || auth.status === 'signed-out') {
+    return { trips: NO_TRIPS, status: 'unavailable', retry: result.retry }
+  }
+  if (result.status === 'ready') return { trips: result.data, status: 'ready', retry: result.retry }
+  return { trips: NO_TRIPS, status: result.status, retry: result.retry }
 }

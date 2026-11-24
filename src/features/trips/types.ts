@@ -1,7 +1,7 @@
 /**
- * Viagem, como a interface a consome.
- * TODO: quando os tipos do Supabase forem gerados (src/types/database.ts), derivar daqui
- * a partir da linha de `trips` em vez de manter a declaração manual.
+ * Viagem, como a interface a consome (camelCase).
+ * A linha do banco (`Tables<'trips'>`, de src/types/database.ts) é convertida por
+ * `mapTripRow` em `trip-mapper.ts`.
  */
 export interface Trip {
   id: string
@@ -11,5 +11,10 @@ export interface Trip {
   startDate: string
   /** `YYYY-MM-DD` */
   endDate: string
+  /** Código ISO 4217 (ex.: `BRL`). */
+  currency: string
+  /** Orçamento em centavos, ou `null` quando não definido. */
+  budgetCents: number | null
+  /** URL assinada (temporária) da capa no bucket `trip-covers`. */
   coverUrl?: string
 }
