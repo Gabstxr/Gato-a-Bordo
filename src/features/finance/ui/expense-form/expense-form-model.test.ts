@@ -1,0 +1,232 @@
+import { describe, expect, it } from 'vitest'
+
+import type { ExpenseRules, ExpenseFormRaw } from './expense-form-model'
+import {
+  amountDifference,
+  defaultSpentOn,
+  emptyParticipants,
+  previewSplit,
+} from './expense-form-model'
+import { createExpenseFormSchema } from './expense-form-schema'
+import { tripDateWindow } from '@/lib/dates'
+import { centsToInput } from '@/lib/money'
+
+const A = 'a-ana'
+const B = 'b-beto'
+const C = 'c-caio'
+const COUPLE = 'casal-1'
+
+const rules: ExpenseRules = {
+  tripStart: '2027-05-03',
+  tripEnd: '2027-05-10',
+  currency: 'BRL',
+  ctx: {
+    members: [A, B, C],
+    households: new Map([
+      [A, COUPLE],
+      [B, COUPLE],
+    ]),
+  },
+}
+
+function raw(overrides: Partial<ExpenseFormRaw> = {}): ExpenseFormRaw {
+  return {
+    description: 'Jantar',
+    amount: '300,00',
+    category: 'alimentacao',
+    spentOn: '2027-05-04',
+    paidBy: C,
+    splitMode: 'equal',
+    participants: emptyParticipants([A, B, C], true),
+    ...overrides,
+  }
+}
+
+function issuesOf(values: ExpenseFormRaw): { path: string; message: string }[] {
+  const result = createExpenseFormSchema(rules).safeParse(values)
+  if (result.success) return []
+  return result.error.issues.map((issue) => ({
+    path: issue.path.map(String).join('.'),
+    message: issue.message,
+  }))
+}
+
+describe('datas', () => {
+  it('aceita de 1 ano antes do início a 1 ano depois do fim', () => {
+    expect(tripDateWindow('2027-05-03', '2027-05-10')).toEqual({
+      min: '2026-05-03',
+      max: '2028-05-10',
+    })
+    // 29/02 num ano não bissexto vira 28/02, como o Postgres.
+    expect(tripDateWindow('2028-02-29', '2028-02-29')).toEqual({
+      min: '2027-02-28',
+      max: '2029-02-28',
+    })
+  })
+
+  it('padrão: hoje se estiver na viagem; senão o início', () => {
+    expect(defaultSpentOn(new Date(2027, 4, 5, 23, 30), '2027-05-03', '2027-05-10')).toBe(
+      '2027-05-05',
+    )
+    expect(defaultSpentOn(new Date(2027, 0, 1), '2027-05-03', '2027-05-10')).toBe('2027-05-03')
+    expect(defaultSpentOn(new Date(2027, 5, 1), '2027-05-03', '2027-05-10')).toBe('2027-05-03')
+  })
+
+  it('centsToInput gera texto que o parseMoneyToCents entende', () => {
+    expect(centsToInput(123456)).toBe('1234,56')
+    expect(centsToInput(5)).toBe('0,05')
+  })
+})
+
+describe('schema do formulário', () => {
+  it('gera o p_splits do motor, em centavos, ordenado por id', () => {
+    const result = createExpenseFormSchema(rules).safeParse(raw())
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data).toMatchObject({
+      description: 'Jantar',
+      amountCents: 30000,
+      category: 'alimentacao',
+      paidBy: C,
+      splitMode: 'equal',
+    })
+    expect(result.data.splits).toEqual([
+      { user_id: A, amount_cents: 10000 },
+      { user_id: B, amount_cents: 10000 },
+      { user_id: C, amount_cents: 10000 },
+    ])
+  })
+
+  it('by_share leva shares no payload', () => {
+    const participants = emptyParticipants([A, B, C], true)
+    participants[A] = { included: true, amount: '', shares: '2' }
+    const result = createExpenseFormSchema(rules).safeParse(
+      raw({ splitMode: 'by_share', participants, amount: '400,00' }),
+    )
+    expect(result.success && result.data.splits).toEqual([
+      { user_id: A, amount_cents: 20000, shares: 2 },
+      { user_id: B, amount_cents: 10000, shares: 1 },
+      { user_id: C, amount_cents: 10000, shares: 1 },
+    ])
+  })
+
+  it('valida descrição, valor, data e categoria', () => {
+    const issues = issuesOf(
+      raw({ description: '  ', amount: '0', spentOn: '2030-01-01', category: 'x' }),
+    )
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        { path: 'description', message: 'Descreva a despesa.' },
+        { path: 'amount', message: 'O valor precisa ser maior que zero.' },
+        expect.objectContaining({ path: 'spentOn' }),
+        { path: 'category', message: 'Escolha uma categoria da lista.' },
+      ]),
+    )
+  })
+
+  it('rejeita valor inválido, descrição longa e valor acima do limite', () => {
+    expect(issuesOf(raw({ amount: 'abc' }))[0]).toMatchObject({ path: 'amount' })
+    expect(issuesOf(raw({ amount: '' }))[0]).toEqual({
+      path: 'amount',
+      message: 'Informe o valor da despesa.',
+    })
+    expect(issuesOf(raw({ description: 'x'.repeat(201) }))[0]).toMatchObject({
+      path: 'description',
+    })
+    expect(issuesOf(raw({ amount: '10.000.000.001,00' }))[0]).toMatchObject({ path: 'amount' })
+  })
+
+  it('exige ao menos uma pessoa', () => {
+    expect(issuesOf(raw({ participants: emptyParticipants([A, B, C], false) }))).toEqual([
+      { path: 'participants', message: 'Escolha ao menos uma pessoa para dividir.' },
+    ])
+  })
+
+  it('cotas inválidas apontam para o campo da pessoa', () => {
+    const participants = emptyParticipants([A, B, C], true)
+    participants[B] = { included: true, amount: '', shares: '1001' }
+    participants[C] = { included: true, amount: '', shares: 'x' }
+    expect(issuesOf(raw({ splitMode: 'by_share', participants }))).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: `participants.${B}.shares` }),
+        expect.objectContaining({ path: `participants.${C}.shares` }),
+      ]),
+    )
+  })
+
+  it('por valor: soma diferente do total vira erro com falta/sobra', () => {
+    const participants = emptyParticipants([A, B, C], true)
+    participants[A] = { included: true, amount: '100,00', shares: '1' }
+    participants[B] = { included: true, amount: '100,00', shares: '1' }
+    const issues = issuesOf(raw({ splitMode: 'by_amount', participants }))
+    expect(issues).toHaveLength(1)
+    expect(issues[0]?.path).toBe('participants')
+    expect(issues[0]?.message).toMatch(/Falta R\$\s100,00/)
+  })
+
+  it('por valor que fecha o total gera o payload sem shares', () => {
+    const participants = emptyParticipants([A, B, C], true)
+    participants[A] = { included: true, amount: '100,00', shares: '1' }
+    participants[B] = { included: true, amount: '50,50', shares: '1' }
+    participants[C] = { included: true, amount: '149,50', shares: '1' }
+    const result = createExpenseFormSchema(rules).safeParse(
+      raw({ splitMode: 'by_amount', participants }),
+    )
+    expect(result.success && result.data.splits).toEqual([
+      { user_id: A, amount_cents: 10000 },
+      { user_id: B, amount_cents: 5050 },
+      { user_id: C, amount_cents: 14950 },
+    ])
+  })
+
+  it('valor por pessoa com formato inválido aponta para a pessoa', () => {
+    const participants = emptyParticipants([A, B, C], true)
+    participants[B] = { included: true, amount: '1,234', shares: '1' }
+    expect(issuesOf(raw({ splitMode: 'by_amount', participants }))).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: `participants.${B}.amount` })]),
+    )
+  })
+})
+
+describe('prévia', () => {
+  it('R$ 300 entre casal (A, B) e C: R$ 100 cada, 2 cotas para o casal', () => {
+    const preview = previewSplit(raw(), rules)
+    expect(preview).toEqual({
+      kind: 'ok',
+      parts: [
+        { userId: A, amountCents: 10000 },
+        { userId: B, amountCents: 10000 },
+        { userId: C, amountCents: 10000 },
+      ],
+    })
+  })
+
+  it('resto da divisão vai 1 centavo por vez em ordem estável', () => {
+    const preview = previewSplit(raw({ amount: '100,00' }), rules)
+    expect(preview.kind === 'ok' && preview.parts.map((p) => p.amountCents)).toEqual([
+      3334, 3333, 3333,
+    ])
+  })
+
+  it('incompleta sem valor ou sem pessoas', () => {
+    expect(previewSplit(raw({ amount: '' }), rules).kind).toBe('incomplete')
+    expect(
+      previewSplit(raw({ participants: emptyParticipants([A, B, C], false) }), rules).kind,
+    ).toBe('incomplete')
+  })
+
+  it('erro do motor vira mensagem em pt-BR (ex.: pagador fora da viagem)', () => {
+    expect(previewSplit(raw({ paidBy: 'fora' }), rules)).toEqual({
+      kind: 'error',
+      message: 'Escolha quem pagou entre as pessoas da viagem.',
+    })
+  })
+
+  it('amountDifference: positivo = falta, negativo = sobra', () => {
+    const participants = emptyParticipants([A, B, C], true)
+    participants[A] = { included: true, amount: '120,00', shares: '1' }
+    expect(amountDifference(raw({ splitMode: 'by_amount', participants }), rules.ctx)).toBe(18000)
+    participants[B] = { included: true, amount: '200,00', shares: '1' }
+    expect(amountDifference(raw({ splitMode: 'by_amount', participants }), rules.ctx)).toBe(-2000)
+  })
+})

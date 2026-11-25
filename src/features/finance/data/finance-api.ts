@@ -1,0 +1,440 @@
+import { chunkSettlementAmount } from '@/features/finance'
+import type { ExpenseSplitPayloadItem, Settlement, StoredExpense } from '@/features/finance'
+import { byRoleThenJoined, resolveDisplayName } from '@/features/members/members-api'
+import type { MemberRole } from '@/features/members/roles'
+import { reportError } from '@/lib/report-error'
+import { failureReasonFromStatus, type FailureReason } from '@/lib/request-failure'
+import type { TripbookClient } from '@/lib/supabase'
+import type { Database } from '@/types/database'
+
+import { parseFinanceError, type FinanceErrorKey } from './finance-errors'
+
+export const EXPENSE_CATEGORIES = [
+  'hospedagem',
+  'transporte',
+  'alimentacao',
+  'passeios',
+  'compras',
+  'outros',
+] as const
+
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
+export type SplitMode = Database['public']['Enums']['expense_split_mode']
+export type HouseholdKind = Database['public']['Enums']['household_kind']
+
+export function isExpenseCategory(value: string): value is ExpenseCategory {
+  return EXPENSE_CATEGORIES.some((category) => category === value)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Leitura
+// ---------------------------------------------------------------------------------------------
+
+export interface MemberView {
+  userId: string
+  role: MemberRole
+  displayName: string
+  /** Núcleo (casal/família); `null` = a pessoa conta sozinha. */
+  householdId: string | null
+  /** ISO 8601 */
+  joinedAt: string
+}
+
+export interface HouseholdView {
+  id: string
+  name: string
+  kind: HouseholdKind
+}
+
+/** Despesa no formato do motor (`StoredExpense`) mais os metadados de exibição. */
+export interface ExpenseView extends StoredExpense {
+  description: string
+  category: ExpenseCategory
+  /** YYYY-MM-DD */
+  spentOn: string
+  splitMode: SplitMode
+  /** Cotas por pessoa; só em `by_share`, senão `null`. */
+  sharesPerUser: Readonly<Record<string, number>> | null
+  /** ISO 8601 */
+  createdAt: string
+  /** ISO 8601 */
+  updatedAt: string
+  createdBy: string | null
+  updatedBy: string | null
+}
+
+/** Acerto gravado (`Settlement` do motor) mais os metadados de exibição. */
+export interface SettlementView extends Settlement {
+  /** YYYY-MM-DD */
+  paidAt: string
+  note: string | null
+  createdBy: string | null
+  /** ISO 8601 */
+  createdAt: string
+}
+
+export interface FinanceSnapshot {
+  members: MemberView[]
+  households: HouseholdView[]
+  /** Da mais recente (`spent_on`, depois `created_at`) para a mais antiga. */
+  expenses: ExpenseView[]
+  /** Do mais recente (`paid_at`) para o mais antigo. */
+  settlements: SettlementView[]
+}
+
+export const EXPENSE_SELECT =
+  'id,paid_by,amount_cents,description,category,spent_on,split_mode,created_at,updated_at,created_by,updated_by,expense_splits(user_id,amount_cents,shares)'
+
+export const SETTLEMENT_SELECT =
+  'id,from_user_id,to_user_id,amount_cents,paid_at,note,created_by,created_at'
+
+/**
+ * Lê membros, núcleos, despesas (com partes, num único select com embed) e acertos.
+ * São quatro requisições em paralelo, não uma transação: use `retry`/Realtime para reconciliar.
+ * Lança em qualquer falha (o `useAsyncResource` mostra o estado de erro).
+ */
+export async function fetchFinanceSnapshot(
+  client: TripbookClient,
+  tripId: string,
+): Promise<FinanceSnapshot> {
+  const [members, households, expenses, settlements] = await Promise.all([
+    client
+      .from('trip_members')
+      .select('user_id, role, joined_at, household_id, profiles(display_name)')
+      .eq('trip_id', tripId),
+    client
+      .from('trip_households')
+      .select('id, name, kind')
+      .eq('trip_id', tripId)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true }),
+    client
+      .from('expenses')
+      .select(EXPENSE_SELECT)
+      .eq('trip_id', tripId)
+      .order('spent_on', { ascending: false })
+      .order('created_at', { ascending: false }),
+    client
+      .from('settlements')
+      .select(SETTLEMENT_SELECT)
+      .eq('trip_id', tripId)
+      .order('paid_at', { ascending: false })
+      .order('created_at', { ascending: false }),
+  ])
+  if (members.error) throw new Error('Falha ao buscar as pessoas', { cause: members.error })
+  if (households.error) throw new Error('Falha ao buscar os grupos', { cause: households.error })
+  if (expenses.error) throw new Error('Falha ao buscar as despesas', { cause: expenses.error })
+  if (settlements.error) throw new Error('Falha ao buscar os acertos', { cause: settlements.error })
+
+  // Núcleo que não veio na leitura (apagado entre as requisições paralelas, por exemplo) conta
+  // como "sem núcleo": nunca exibimos o nome de outro grupo nem deixamos o select sem opção.
+  const knownHouseholds = new Set(households.data.map((row) => row.id))
+
+  return {
+    members: members.data
+      .map((row): MemberView => ({
+        userId: row.user_id,
+        role: row.role,
+        displayName: resolveDisplayName(row.profiles),
+        householdId:
+          row.household_id !== null && knownHouseholds.has(row.household_id)
+            ? row.household_id
+            : null,
+        joinedAt: row.joined_at,
+      }))
+      .sort(byRoleThenJoined),
+    households: households.data.map((row): HouseholdView => ({
+      id: row.id,
+      name: row.name,
+      kind: row.kind,
+    })),
+    expenses: expenses.data.map((row): ExpenseView => ({
+      id: row.id,
+      paidBy: row.paid_by,
+      amountCents: row.amount_cents,
+      shares: row.expense_splits.map((split) => ({
+        userId: split.user_id,
+        amountCents: split.amount_cents,
+      })),
+      description: row.description,
+      category: isExpenseCategory(row.category) ? row.category : 'outros',
+      spentOn: row.spent_on,
+      splitMode: row.split_mode,
+      sharesPerUser:
+        row.split_mode === 'by_share'
+          ? Object.fromEntries(
+              row.expense_splits.flatMap((split) =>
+                split.shares === null ? [] : [[split.user_id, split.shares] as const],
+              ),
+            )
+          : null,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      createdBy: row.created_by,
+      updatedBy: row.updated_by,
+    })),
+    settlements: settlements.data.map((row): SettlementView => ({
+      id: row.id,
+      fromUserId: row.from_user_id,
+      toUserId: row.to_user_id,
+      amountCents: row.amount_cents,
+      paidAt: row.paid_at,
+      note: row.note,
+      createdBy: row.created_by,
+      createdAt: row.created_at,
+    })),
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Escritas
+// ---------------------------------------------------------------------------------------------
+
+export type FinanceFailure = { ok: false; reason: FailureReason; code: FinanceErrorKey }
+export type FinanceWriteResult = { ok: true } | FinanceFailure
+export type FinanceCreateResult = { ok: true; id: string } | FinanceFailure
+export type CreateSettlementsResult = { ok: true; ids: string[] } | FinanceFailure
+
+export interface ExpenseInput {
+  paidBy: string
+  /** Centavos, inteiro positivo. */
+  amountCents: number
+  description: string
+  category: ExpenseCategory
+  /** YYYY-MM-DD */
+  spentOn: string
+  splitMode: SplitMode
+  /** Saída de `buildExpenseSplitsPayload` do motor. */
+  splits: readonly ExpenseSplitPayloadItem[]
+}
+
+export interface SettlementInput {
+  fromUserId: string
+  toUserId: string
+  /** Centavos; acima de 10^12 vira várias linhas. */
+  amountCents: number
+  /** Data LOCAL do usuário, YYYY-MM-DD. */
+  paidAt: string
+  note?: string | undefined
+}
+
+export interface HouseholdInput {
+  name: string
+  kind: HouseholdKind
+}
+
+interface RawResult<T> {
+  data: T | null
+  error: { message?: string | undefined; code?: string | undefined } | null
+  status: number
+}
+
+const NOT_ALLOWED_OR_MISSING: FinanceFailure = {
+  ok: false,
+  reason: 'server',
+  code: 'not_allowed_or_missing',
+}
+
+/**
+ * Executa uma escrita. `onData` converte a resposta no sucesso; devolver `null` (ex.: 0 linhas
+ * afetadas, a RLS filtrou tudo sem erro) vira `not_allowed_or_missing`.
+ */
+async function run<T, R extends { ok: true }>(
+  context: string,
+  write: () => PromiseLike<RawResult<T>>,
+  onData: (data: T) => R | null,
+): Promise<R | FinanceFailure> {
+  try {
+    const { data, error, status } = await write()
+    if (error) {
+      reportError(error, context)
+      return { ok: false, reason: failureReasonFromStatus(status), code: parseFinanceError(error) }
+    }
+    const mapped = data === null ? null : onData(data)
+    if (!mapped) {
+      reportError(new Error('Nenhuma linha afetada'), context)
+      return NOT_ALLOWED_OR_MISSING
+    }
+    return mapped
+  } catch (error) {
+    reportError(error, context)
+    return { ok: false, reason: 'network', code: 'unknown' }
+  }
+}
+
+/** Escrita que devolve as linhas afetadas (`select(...)`): lista vazia = nada foi alterado. */
+function runRows(
+  context: string,
+  write: () => PromiseLike<RawResult<readonly unknown[]>>,
+): Promise<FinanceWriteResult> {
+  return run(context, write, (rows): { ok: true } | null => (rows.length > 0 ? { ok: true } : null))
+}
+
+function runRpc(
+  context: string,
+  write: () => PromiseLike<RawResult<string>>,
+): Promise<FinanceCreateResult> {
+  return run(context, write, (id): { ok: true; id: string } => ({ ok: true, id }))
+}
+
+/** Cria a despesa e suas partes (RPC atômica, só owner/editor). Devolve o id. */
+export function createExpense(
+  client: TripbookClient,
+  tripId: string,
+  input: ExpenseInput,
+): Promise<FinanceCreateResult> {
+  return runRpc('finance:create-expense', () =>
+    client.rpc('create_expense', {
+      p_trip_id: tripId,
+      p_paid_by: input.paidBy,
+      p_amount_cents: input.amountCents,
+      p_description: input.description,
+      p_category: input.category,
+      p_spent_on: input.spentOn,
+      p_split_mode: input.splitMode,
+      p_splits: [...input.splits],
+    }),
+  )
+}
+
+/** Substitui os dados e as partes da despesa (RPC atômica, só owner/editor). */
+export function updateExpense(
+  client: TripbookClient,
+  expenseId: string,
+  input: ExpenseInput,
+): Promise<FinanceCreateResult> {
+  return runRpc('finance:update-expense', () =>
+    client.rpc('update_expense', {
+      p_expense_id: expenseId,
+      p_paid_by: input.paidBy,
+      p_amount_cents: input.amountCents,
+      p_description: input.description,
+      p_category: input.category,
+      p_spent_on: input.spentOn,
+      p_split_mode: input.splitMode,
+      p_splits: [...input.splits],
+    }),
+  )
+}
+
+export function deleteExpense(
+  client: TripbookClient,
+  tripId: string,
+  expenseId: string,
+): Promise<FinanceWriteResult> {
+  return runRows('finance:delete-expense', () =>
+    client.from('expenses').delete().eq('trip_id', tripId).eq('id', expenseId).select('id'),
+  )
+}
+
+/** Máximo de linhas (fatias de 10^12 centavos) que um único acerto pode gerar. */
+export const MAX_SETTLEMENT_CHUNKS = 10
+
+/**
+ * Registra "from pagou to". Valores acima do limite do banco (10^12) são fatiados com
+ * `chunkSettlementAmount` e gravados num único insert (atômico). Devolve os ids criados.
+ */
+export function createSettlements(
+  client: TripbookClient,
+  tripId: string,
+  input: SettlementInput,
+): Promise<CreateSettlementsResult> {
+  const chunks = chunkSettlementAmount(input.amountCents)
+  // Teto defensivo: um valor absurdo não pode virar milhares de linhas num único insert.
+  if (chunks.length === 0 || chunks.length > MAX_SETTLEMENT_CHUNKS) {
+    return Promise.resolve({ ok: false, reason: 'server', code: 'invalid_amount' })
+  }
+  const note = input.note?.trim() || null
+  const rows = chunks.map((amountCents) => ({
+    trip_id: tripId,
+    from_user_id: input.fromUserId,
+    to_user_id: input.toUserId,
+    amount_cents: amountCents,
+    paid_at: input.paidAt,
+    note,
+  }))
+  return run(
+    'finance:create-settlements',
+    () => client.from('settlements').insert(rows).select('id'),
+    (data): { ok: true; ids: string[] } | null =>
+      data.length > 0 ? { ok: true, ids: data.map((row) => row.id) } : null,
+  )
+}
+
+export function deleteSettlement(
+  client: TripbookClient,
+  tripId: string,
+  settlementId: string,
+): Promise<FinanceWriteResult> {
+  return runRows('finance:delete-settlement', () =>
+    client.from('settlements').delete().eq('trip_id', tripId).eq('id', settlementId).select('id'),
+  )
+}
+
+export function createHousehold(
+  client: TripbookClient,
+  tripId: string,
+  input: HouseholdInput,
+): Promise<FinanceCreateResult> {
+  return run(
+    'finance:create-household',
+    () =>
+      client
+        .from('trip_households')
+        .insert({ trip_id: tripId, name: input.name.trim(), kind: input.kind })
+        .select('id'),
+    (data): { ok: true; id: string } | null => {
+      const first = data[0]
+      return first ? { ok: true, id: first.id } : null
+    },
+  )
+}
+
+export function renameHousehold(
+  client: TripbookClient,
+  tripId: string,
+  householdId: string,
+  name: string,
+): Promise<FinanceWriteResult> {
+  return runRows('finance:rename-household', () =>
+    client
+      .from('trip_households')
+      .update({ name: name.trim() })
+      .eq('trip_id', tripId)
+      .eq('id', householdId)
+      .select('id'),
+  )
+}
+
+/** Apaga o núcleo; os membros ficam sem núcleo (o banco zera `household_id`). */
+export function deleteHousehold(
+  client: TripbookClient,
+  tripId: string,
+  householdId: string,
+): Promise<FinanceWriteResult> {
+  return runRows('finance:delete-household', () =>
+    client
+      .from('trip_households')
+      .delete()
+      .eq('trip_id', tripId)
+      .eq('id', householdId)
+      .select('id'),
+  )
+}
+
+/** Põe o membro num núcleo (ou tira, com `null`). Só a coluna `household_id` é enviada. */
+export function setMemberHousehold(
+  client: TripbookClient,
+  tripId: string,
+  userId: string,
+  householdId: string | null,
+): Promise<FinanceWriteResult> {
+  return runRows('finance:set-member-household', () =>
+    client
+      .from('trip_members')
+      .update({ household_id: householdId })
+      .eq('trip_id', tripId)
+      .eq('user_id', userId)
+      .select('user_id'),
+  )
+}

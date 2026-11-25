@@ -7,8 +7,30 @@ import {
   getGreeting,
   parseDateOnly,
   toDateOnly,
+  tripDateWindow,
   tripDurationDays,
 } from './dates'
+
+describe('tripDateWindow', () => {
+  it('vai de 1 ano antes do início a 1 ano depois do fim', () => {
+    expect(tripDateWindow('2027-05-03', '2027-05-10')).toEqual({
+      min: '2026-05-03',
+      max: '2028-05-10',
+    })
+  })
+
+  it('29/02 vira 28/02 em ano não bissexto, como o Postgres', () => {
+    expect(tripDateWindow('2028-02-29', '2028-02-29')).toEqual({
+      min: '2027-02-28',
+      max: '2029-02-28',
+    })
+  })
+
+  it('data inválida devolve null', () => {
+    expect(tripDateWindow('x', '2027-05-10')).toBeNull()
+    expect(tripDateWindow('2027-05-03', '2027-02-31')).toBeNull()
+  })
+})
 
 describe('parseDateOnly', () => {
   it('converte YYYY-MM-DD em meia-noite local, sem deslocar o dia', () => {

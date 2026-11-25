@@ -70,3 +70,13 @@ export function formatCents(cents: number, currency: string): string {
   })
   return `${currency} ${fallback.format(cents / 100)}`
 }
+
+/**
+ * Centavos no formato que `parseMoneyToCents` aceita, sem separador de milhar, para preencher
+ * campos de edição ("123456" -> "1234,56"). Só para valores não negativos.
+ */
+export function centsToInput(cents: number): string {
+  const whole = Math.trunc(cents / 100)
+  const fraction = String(cents % 100).padStart(2, '0')
+  return `${String(whole)},${fraction}`
+}

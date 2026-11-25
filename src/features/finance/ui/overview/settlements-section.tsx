@@ -1,0 +1,124 @@
+import { useRef } from 'react'
+
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Button } from '@/components/ui/button'
+import type {
+  FinanceFailure,
+  MemberView,
+  SettlementView,
+} from '@/features/finance/data/finance-api'
+import { useFocusOnShrink } from '@/hooks/use-focus-on-shrink'
+import { formatCents } from '@/lib/money'
+import { formatLongDay, parseDateOnly } from '@/lib/dates'
+
+import { personName } from './people'
+import { useFinanceConfirm } from './use-finance-confirm'
+
+type SettlementsSectionProps = {
+  settlements: readonly SettlementView[]
+  members: readonly MemberView[]
+  meId: string
+  currency: string
+  /** owner/editor */
+  canEdit: boolean
+  onDelete: (settlementId: string) => Promise<{ ok: true } | FinanceFailure>
+}
+
+function dateLabel(paidAt: string): string {
+  const date = parseDateOnly(paidAt)
+  return date ? formatLongDay(date) : paidAt
+}
+
+/** Pagamentos já registrados; apaga quem edita, quem registrou ou quem recebeu (para contestar). */
+export function SettlementsSection({
+  settlements,
+  members,
+  meId,
+  currency,
+  canEdit,
+  onDelete,
+}: SettlementsSectionProps) {
+  const action = useFinanceConfirm<SettlementView>((settlement) => onDelete(settlement.id))
+  const listRef = useRef<HTMLElement>(null)
+  const focusSection = () => listRef.current
+  useFocusOnShrink(settlements.length, focusSection)
+  const target = action.target
+
+  return (
+    <section
+      ref={listRef}
+      tabIndex={-1}
+      aria-labelledby="finance-settlements-title"
+      className="outline-none"
+    >
+      <h3 id="finance-settlements-title" className="text-2xl leading-tight font-normal">
+        Pagamentos registrados
+      </h3>
+
+      {settlements.length === 0 ? (
+        <p className="mt-4 border-t border-foreground/15 pt-4 text-[0.9375rem] text-muted-foreground">
+          Nenhum pagamento registrado ainda.
+        </p>
+      ) : (
+        <ul aria-label="Pagamentos registrados" className="mt-4 border-t border-foreground/15">
+          {settlements.map((settlement) => {
+            const from = personName(members, settlement.fromUserId, meId)
+            const to = personName(members, settlement.toUserId, meId)
+            const amount = formatCents(settlement.amountCents, currency)
+            const canDelete =
+              canEdit || settlement.createdBy === meId || settlement.toUserId === meId
+            return (
+              <li
+                key={settlement.id}
+                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border py-4"
+              >
+                <div className="min-w-0">
+                  <p className="font-serif text-lg leading-snug break-words">
+                    {from} pagou <strong className="font-medium">{amount}</strong> a {to}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {dateLabel(settlement.paidAt)}
+                    {settlement.note ? ` · ${settlement.note}` : ''}
+                  </p>
+                </div>
+                {canDelete ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label={`Apagar pagamento de ${amount}: ${from} a ${to}`}
+                    onClick={() => {
+                      action.open(settlement)
+                    }}
+                  >
+                    Apagar
+                  </Button>
+                ) : null}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {target ? (
+        <ConfirmDialog
+          title="Apagar este pagamento?"
+          description={
+            <p>
+              O pagamento de {formatCents(target.amountCents, currency)} de{' '}
+              {personName(members, target.fromUserId, meId)} a{' '}
+              {personName(members, target.toUserId, meId)} deixa de contar nos saldos, que voltam a
+              refletir o que ainda está em aberto.
+            </p>
+          }
+          confirmLabel="Apagar pagamento"
+          destructive
+          returnFocusTo={focusSection}
+          pending={action.pending}
+          error={action.error}
+          onConfirm={() => void action.confirm()}
+          onClose={action.close}
+        />
+      ) : null}
+    </section>
+  )
+}

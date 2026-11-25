@@ -11,7 +11,10 @@ import { NotFoundPage } from '@/pages/not-found-page'
 import { RouteErrorPage } from '@/pages/route-error-page'
 import { SignInPage } from '@/pages/sign-in-page'
 import { SignUpPage } from '@/pages/sign-up-page'
+import { TripEditExpensePage } from '@/pages/trip-edit-expense-page'
+import { TripFinancePage } from '@/pages/trip-finance-page'
 import { TripLayout } from '@/pages/trip-layout'
+import { TripNewExpensePage } from '@/pages/trip-new-expense-page'
 import { TripModulePlaceholder } from '@/pages/trip-module-placeholder'
 import { TripOverviewPage } from '@/pages/trip-overview-page'
 import { TripPeoplePage } from '@/pages/trip-people-page'
@@ -47,7 +50,11 @@ export const routes: RouteObject[] = [
             element: <TripLayout />,
             children: [
               { index: true, element: <TripOverviewPage /> },
-              ...TRIP_NOTEBOOKS.map((module) => ({
+              { path: 'financeiro', element: <TripFinancePage /> },
+              { path: 'financeiro/nova', element: <TripNewExpensePage /> },
+              { path: 'financeiro/despesas/:expenseId', element: <TripEditExpensePage /> },
+              // Cadernos ainda não implementados.
+              ...TRIP_NOTEBOOKS.filter((module) => module.slug !== 'financeiro').map((module) => ({
                 path: module.path,
                 element: <TripModulePlaceholder slug={module.slug} />,
               })),

@@ -1,6 +1,6 @@
 # Tripbook — CLAUDE.md
 
-> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. **Ainda não há projeto Supabase real**: sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Convites por link (uso único, 7 dias) e a aba Pessoas (papéis, remover, sair) existem. O módulo financeiro tem banco e motor de cálculo, mas ainda não tem telas. Roteiro, lugares e diário ainda não existem. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
+> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. **Ainda não há projeto Supabase real**: sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Convites por link (uso único, 7 dias) e a aba Pessoas (papéis, remover, sair) existem. O módulo financeiro existe (banco, motor de cálculo e telas: despesas, saldos, acertos, núcleos e orçamento), ainda sem Realtime. Roteiro, lugares e diário ainda não existem. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
 
 ## Objetivo
 
@@ -106,7 +106,7 @@ Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorado
 - **Capas órfãs:** ao apagar uma viagem, a capa continua no Storage. A limpeza precisa de Edge Function ou job com `service_role`.
 - **Concorrência real no aceite:** o PGlite tem uma conexão só; o `FOR UPDATE` do `accept_trip_invite` precisa de um teste com duas conexões no Postgres local do Supabase CLI.
 - **Tipos escritos à mão:** em `get_trip_invite`, os campos da viagem são `string | null` (vêm nulos para convite inválido de não membro). O `gen types` marca como não nulos; reaplicar o ajuste depois de `npm run db:types`.
-- **Duplicação ao criar:** a criação de viagem não é idempotente; um timeout seguido de reenvio pode duplicar. Uma solução é gerar o `id` no cliente, o que exige grant de insert em `id`.
+- **Duplicação ao criar:** a criação de viagem e a de despesa (`create_expense`) não são idempotentes; um timeout seguido de reenvio pode duplicar. Uma solução é gerar o `id` no cliente (na despesa, passado à RPC).
 
 ### Conectar a um projeto Supabase (passo do usuário)
 
@@ -116,7 +116,7 @@ Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorado
 4. Em Auth → URL Configuration, incluir `<origem>/entrar` nos redirects permitidos.
 5. Regenerar os tipos com `npm run db:types`, ou com `--project-id` no projeto remoto.
 
-### Módulo financeiro (banco e motor implementados; telas ainda não)
+### Módulo financeiro (banco, motor e telas implementados; Realtime ainda não)
 
 Nem toda despesa é dividida por pessoa: às vezes a divisão é **por casal** (ou outro núcleo, como uma família). O módulo financeiro precisa mostrar **quanto cada um deve ou tem a receber**.
 
@@ -142,6 +142,15 @@ Motor (`src/features/finance`):
 - `computeBalancesFromStored` calcula os saldos a partir das partes **gravadas** (fonte de verdade), nunca redividindo. Recusa ids repetidos de despesa ou acerto. Despesas e partes devem vir de uma leitura consistente (um único SELECT com embed `expenses?select=*,expense_splits(*)`, ou RPC/view).
 - Limites iguais aos do banco em `cents.ts`: `MAX_CENTS` (10^12), `MAX_SPLITS` (100), `MAX_SHARES` (1000).
 - Uma sugestão de acerto pode passar de `MAX_CENTS`; ao registrar, fatie com `chunkSettlementAmount`.
+
+Telas e dados (`src/features/finance/data` e `src/features/finance/ui`):
+
+- Rotas: `/viagens/:tripId/financeiro` (visão geral), `financeiro/nova` e `financeiro/despesas/:expenseId` (formulário de despesa).
+- `useTripFinance` lê o snapshot (membros com núcleo, núcleos, despesas com partes num único SELECT com embed, acertos) em 4 leituras paralelas e deriva saldos e sugestões pelo motor. Se o motor recusar por inconsistência transitória entre as leituras, refaz a busca uma vez antes de mostrar o erro.
+- O formulário divide só pelo motor (`splitExpense` na prévia, `buildExpenseSplitsPayload` no envio). O atalho de casal/família só marca os membros.
+- Acerto digitado é limitado a `MAX_CENTS`; só o valor sugerido pelo motor, sem alteração, pode passar disso e é fatiado (no máximo 10 fatias).
+- Registrar pagamento a partir da visão por núcleo pede quem pagou e quem recebeu dentro dos núcleos (o acerto é sempre entre duas pessoas).
+- Sem Realtime: a tela recarrega depois de cada escrita. Erros do banco são traduzidos em `finance-errors.ts`.
 
 Regras de cálculo:
 
@@ -174,8 +183,8 @@ Regras de cálculo:
 - **Tipografia:** `font-serif` (Fraunces) em h1–h3 e citações; `font-sans` (Inter) no texto; utilitário `.eyebrow` para rótulos editoriais.
 - **Componentes base** (`src/components/ui`, padrão shadcn, um export por arquivo): `Button` (com `asChild` para links), `Card`, `Badge`, `Separator`, `Skeleton`, `Input`, `Label`, `NativeSelect`.
 - **Componentes compostos:** `CoverImage` (foto ou placeholder ilustrado), `EmptyState` (aceita `h1` quando é o conteúdo da página), `ErrorState`, `SectionHeading`, `Brand`, `PageContainer`, `PageHeader`, `FormField` (rótulo, dica e erro ligados por `aria-describedby`), `FormAlert`.
-- **Componentes de domínio:** `BackendNotConfigured` (`full`/`compact`), `NewTripLink`, `CoverPicker`, `TripCard`.
-- **Hooks e utilitários compartilhados:** `useAsyncResource` (busca com descarte de respostas obsoletas), `useDocumentTitle`, `reportError` (console só em dev; nunca tokens nem dados pessoais), `getSafeRedirect`, `parseMoneyToCents`/`formatCents`/`currencyFractionDigits`.
+- **Componentes de domínio:** `BackendNotConfigured` (`full`/`compact`), `NewTripLink`, `CoverPicker`, `TripCard`, `ConfirmDialog`.
+- **Hooks e utilitários compartilhados:** `useAsyncResource` (busca com descarte de respostas obsoletas), `useDocumentTitle`, `reportError` (console só em dev; nunca tokens nem dados pessoais), `getSafeRedirect`, `parseMoneyToCents`/`formatCents`/`currencyFractionDigits`/`centsToInput`, `tripDateWindow` (janela de ±1 ano das despesas e acertos), `useConfirmAction` (`src/hooks`, ação com diálogo de confirmação).
 - **Layout:** `AppShell` reúne sidebar (lg+), header e menu inferior (mobile). Os itens de navegação vêm de `nav-items.ts`, fonte única dos dois menus.
 - **Regras:**
   - Use tokens; não use cores ou espaçamentos hardcoded.

@@ -70,12 +70,20 @@ export type AcceptInviteResult =
 const FALLBACK_NAME = 'Pessoa sem nome'
 const ROLE_ORDER: Record<MemberRole, number> = { owner: 0, editor: 1, viewer: 2 }
 
-function byRoleThenJoined(a: Member, b: Member): number {
+export function byRoleThenJoined(
+  a: Pick<Member, 'role' | 'joinedAt' | 'userId'>,
+  b: Pick<Member, 'role' | 'joinedAt' | 'userId'>,
+): number {
   return (
     ROLE_ORDER[a.role] - ROLE_ORDER[b.role] ||
     a.joinedAt.localeCompare(b.joinedAt) ||
     a.userId.localeCompare(b.userId)
   )
+}
+
+/** Nome exibido de um perfil, com reserva quando ele não existe ou está em branco. */
+export function resolveDisplayName(profile: { display_name: string } | null): string {
+  return profile?.display_name.trim() || FALLBACK_NAME
 }
 
 /** Membros da viagem com o nome do perfil (a RLS libera os perfis de co-membros). */
@@ -90,7 +98,7 @@ export async function fetchMembers(client: TripbookClient, tripId: string): Prom
       userId: row.user_id,
       role: row.role,
       joinedAt: row.joined_at,
-      displayName: row.profiles?.display_name.trim() || FALLBACK_NAME,
+      displayName: resolveDisplayName(row.profiles),
     }))
     .sort(byRoleThenJoined)
 }

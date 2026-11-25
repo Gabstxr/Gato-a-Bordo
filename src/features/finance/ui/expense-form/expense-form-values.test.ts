@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest'
+
+import { splitExpense } from '@/features/finance'
+import type { ExpenseView, MemberView } from '@/features/finance/data/finance-api'
+
+import { emptyParticipants, type ExpenseFormRaw } from './expense-form-model'
+import { normalizeExpenseRaw, valuesFromExpense } from './expense-form-values'
+
+const A = 'a-ana'
+const B = 'b-beto'
+const C = 'c-caio'
+
+function member(userId: string): MemberView {
+  return { userId, role: 'editor', displayName: userId, householdId: null, joinedAt: '2026-11-01' }
+}
+const members = [A, B, C].map(member)
+
+function expense(overrides: Partial<ExpenseView>): ExpenseView {
+  return {
+    id: 'e1',
+    paidBy: C,
+    amountCents: 10000,
+    description: 'Jantar',
+    category: 'alimentacao',
+    spentOn: '2026-11-10',
+    splitMode: 'equal',
+    sharesPerUser: null,
+    shares: [],
+    createdAt: '2026-11-10T20:00:00Z',
+    updatedAt: '2026-11-10T20:00:00Z',
+    createdBy: C,
+    updatedBy: null,
+    ...overrides,
+  }
+}
+
+describe('valuesFromExpense', () => {
+  it('by_amount: mantém a pessoa com 0 marcada e preenche os valores', () => {
+    const values = valuesFromExpense(
+      expense({
+        splitMode: 'by_amount',
+        shares: [
+          { userId: A, amountCents: 0 },
+          { userId: B, amountCents: 3333 },
+          { userId: C, amountCents: 6667 },
+        ],
+      }),
+      members,
+    )
+    expect(values.amount).toBe('100,00')
+    expect(values.participants[A]).toEqual({ included: true, amount: '0,00', shares: '1' })
+    expect(values.participants[B]?.amount).toBe('33,33')
+    expect(values.participants[C]?.amount).toBe('66,67')
+  })
+
+  it('equal: marca só quem tem parte e a redivisão do motor reproduz as partes gravadas', () => {
+    const stored = [
+      { userId: A, amountCents: 3334 },
+      { userId: B, amountCents: 3333 },
+      { userId: C, amountCents: 3333 },
+    ]
+    const values = valuesFromExpense(expense({ shares: stored }), members)
+    expect(Object.values(values.participants).every((p) => p.included)).toBe(true)
+    expect(values.participants[A]?.amount).toBe('')
+
+    const result = splitExpense(
+      {
+        id: 'e1',
+        paidBy: C,
+        amountCents: 10000,
+        splitMode: 'equal',
+        participants: [A, B, C].map((userId) => ({ kind: 'person', userId })),
+      },
+      { members: [A, B, C], households: new Map() },
+    )
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value.map((part) => [part.userId, part.amountCents])).toEqual(
+        stored.map((part) => [part.userId, part.amountCents]),
+      )
+    }
+  })
+
+  it('by_share: usa as cotas gravadas e 1 para quem não tem', () => {
+    const values = valuesFromExpense(
+      expense({
+        splitMode: 'by_share',
+        sharesPerUser: { [A]: 3 },
+        shares: [{ userId: A, amountCents: 10000 }],
+      }),
+      members,
+    )
+    expect(values.participants[A]).toMatchObject({ included: true, shares: '3' })
+    expect(values.participants[B]).toMatchObject({ included: false, shares: '1' })
+  })
+})
+
+describe('normalizeExpenseRaw', () => {
+  const initial: ExpenseFormRaw = {
+    description: 'Inicial',
+    amount: '10,00',
+    category: 'outros',
+    spentOn: '2026-11-10',
+    paidBy: A,
+    splitMode: 'equal',
+    participants: emptyParticipants([A, B], true),
+  }
+
+  it('devolve os iniciais quando nada foi observado', () => {
+    expect(normalizeExpenseRaw({}, initial)).toEqual(initial)
+  })
+
+  it('completa campos e participantes que faltam, preferindo o valor atual', () => {
+    const result = normalizeExpenseRaw(
+      {
+        amount: '',
+        splitMode: 'by_share',
+        participants: { [A]: { included: false }, [B]: { shares: '4' } },
+      },
+      initial,
+    )
+    expect(result.amount).toBe('')
+    expect(result.description).toBe('Inicial')
+    expect(result.splitMode).toBe('by_share')
+    expect(result.participants[A]).toEqual({ included: false, amount: '', shares: '1' })
+    expect(result.participants[B]).toEqual({ included: true, amount: '', shares: '4' })
+  })
+
+  it('ignora participantes que não existem nos iniciais', () => {
+    const result = normalizeExpenseRaw({ participants: { fantasma: { included: true } } }, initial)
+    expect(Object.keys(result.participants)).toEqual([A, B])
+  })
+})

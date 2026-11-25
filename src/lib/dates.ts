@@ -110,3 +110,22 @@ export function getGreeting(date: Date): string {
   if (hour >= 12 && hour < 18) return 'Boa tarde'
   return 'Boa noite'
 }
+
+function shiftYears(date: Date, years: number): Date {
+  const year = date.getFullYear() + years
+  const month = date.getMonth()
+  const lastDay = new Date(year, month + 1, 0).getDate()
+  return new Date(year, month, Math.min(date.getDate(), lastDay))
+}
+
+/**
+ * Janela de datas aceita para despesas e acertos: de 1 ano antes do início a 1 ano depois do fim
+ * da viagem (igual aos triggers do banco; 29/02 vira 28/02 em ano não bissexto, como o Postgres).
+ * Retorna `null` se alguma data for inválida.
+ */
+export function tripDateWindow(start: string, end: string): { min: string; max: string } | null {
+  const startDate = parseDateOnly(start)
+  const endDate = parseDateOnly(end)
+  if (!startDate || !endDate) return null
+  return { min: toDateOnly(shiftYears(startDate, -1)), max: toDateOnly(shiftYears(endDate, 1)) }
+}

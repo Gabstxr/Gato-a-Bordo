@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { currencyFractionDigits, formatCents, parseMoneyToCents } from './money'
+import { centsToInput, currencyFractionDigits, formatCents, parseMoneyToCents } from './money'
 
 describe('parseMoneyToCents', () => {
   it.each([
@@ -116,5 +116,15 @@ describe('parseMoneyToCents: casos-limite', () => {
   it('rejeita um centavo acima de Number.MAX_SAFE_INTEGER', () => {
     expect(parseMoneyToCents('90.071.992.547.409,92')).toBeNull()
     expect(parseMoneyToCents('90071992547409,92')).toBeNull()
+  })
+})
+
+describe('centsToInput', () => {
+  it('gera texto que parseMoneyToCents lê de volta (ida e volta)', () => {
+    for (const cents of [0, 5, 99, 100, 123456, 1_000_000_000_000]) {
+      expect(parseMoneyToCents(centsToInput(cents))).toBe(cents)
+    }
+    expect(centsToInput(123456)).toBe('1234,56')
+    expect(centsToInput(5)).toBe('0,05')
   })
 })
