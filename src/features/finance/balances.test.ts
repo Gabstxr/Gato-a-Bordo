@@ -1,0 +1,425 @@
+import { describe, expect, it } from 'vitest'
+import { computeBalancesFromStored } from './balances'
+import { MAX_CENTS, MAX_SPLITS } from './cents'
+import { splitExpense } from './split'
+import { computeBalancesByResplit, ctxOf, household, person, unwrap } from './test-helpers'
+import type { Expense, PersonBalance, Settlement, StoredExpense } from './types'
+
+const members = ['a', 'b', 'c']
+const none = new Map<string, string>()
+
+function equal(id: string, paidBy: string, amountCents: number, ids: string[]): Expense {
+  return { id, paidBy, amountCents, splitMode: 'equal', participants: ids.map(person) }
+}
+
+function balancesOf(
+  expenses: Expense[],
+  settlements: Settlement[] = [],
+  households: ReadonlyMap<string, string> = none,
+): Record<string, number> {
+  const result = unwrap(computeBalancesByResplit({ expenses, settlements, members, households }))
+  return Object.fromEntries(result.map((b) => [b.userId, b.balanceCents]))
+}
+
+describe('computeBalancesByResplit (helper de teste: divide e calcula)', () => {
+  it('quem pagou também participa: recebe só a parte dos outros', () => {
+    expect(balancesOf([equal('e1', 'a', 9000, ['a', 'b', 'c'])])).toEqual({
+      a: 6000,
+      b: -3000,
+      c: -3000,
+    })
+  })
+
+  it('quem pagou não participa: recebe o total', () => {
+    expect(balancesOf([equal('e1', 'a', 9000, ['b', 'c'])])).toEqual({
+      a: 9000,
+      b: -4500,
+      c: -4500,
+    })
+  })
+
+  it('exemplo do CLAUDE.md: R$ 300,00 entre casal A+B e C (paga C); casal deve 20000', () => {
+    const households = new Map([
+      ['a', 'h1'],
+      ['b', 'h1'],
+    ])
+    const expense: Expense = {
+      id: 'e1',
+      paidBy: 'c',
+      amountCents: 30000,
+      splitMode: 'equal',
+      participants: [household('h1'), person('c')],
+    }
+    const result = unwrap(
+      computeBalancesByResplit({ expenses: [expense], settlements: [], members, households }),
+    )
+    expect(result.map((b) => [b.userId, b.owedCents])).toEqual([
+      ['a', 10000],
+      ['b', 10000],
+      ['c', 10000],
+    ])
+    expect(balancesOf([expense], [], households)).toEqual({ a: -10000, b: -10000, c: 20000 })
+  })
+
+  it('expõe pago, devido e acertos separadamente', () => {
+    const result = unwrap(
+      computeBalancesByResplit({
+        expenses: [equal('e1', 'a', 1000, ['a', 'b'])],
+        settlements: [{ id: 's1', fromUserId: 'b', toUserId: 'a', amountCents: 200 }],
+        members: ['b', 'a'],
+        households: none,
+      }),
+    )
+    const expected: PersonBalance[] = [
+      {
+        userId: 'a',
+        paidCents: 1000,
+        owedCents: 500,
+        settlementsReceivedCents: 200,
+        settlementsPaidCents: 0,
+        balanceCents: 300,
+      },
+      {
+        userId: 'b',
+        paidCents: 0,
+        owedCents: 500,
+        settlementsReceivedCents: 0,
+        settlementsPaidCents: 200,
+        balanceCents: -300,
+      },
+    ]
+    expect(result).toEqual(expected)
+  })
+
+  it('acerto parcial reduz a dívida sem zerá-la', () => {
+    const expenses = [equal('e1', 'a', 3000, ['a', 'b', 'c'])]
+    expect(balancesOf(expenses)).toEqual({ a: 2000, b: -1000, c: -1000 })
+    expect(
+      balancesOf(expenses, [{ id: 's2', fromUserId: 'b', toUserId: 'a', amountCents: 400 }]),
+    ).toEqual({
+      a: 1600,
+      b: -600,
+      c: -1000,
+    })
+  })
+
+  it('acerto total zera o saldo', () => {
+    const expenses = [equal('e1', 'a', 3000, ['a', 'b', 'c'])]
+    const settlements = [
+      { id: 's3', fromUserId: 'b', toUserId: 'a', amountCents: 1000 },
+      { id: 's4', fromUserId: 'c', toUserId: 'a', amountCents: 1000 },
+    ]
+    expect(balancesOf(expenses, settlements)).toEqual({ a: 0, b: 0, c: 0 })
+  })
+
+  it('acerto maior que a dívida inverte o sinal do saldo', () => {
+    const expenses = [equal('e1', 'a', 2000, ['a', 'b'])]
+    expect(balancesOf(expenses)).toEqual({ a: 1000, b: -1000, c: 0 })
+    expect(
+      balancesOf(expenses, [{ id: 's5', fromUserId: 'b', toUserId: 'a', amountCents: 1500 }]),
+    ).toEqual({
+      a: -500,
+      b: 500,
+      c: 0,
+    })
+  })
+
+  it('sem despesas nem acertos, todos os saldos são zero', () => {
+    expect(balancesOf([])).toEqual({ a: 0, b: 0, c: 0 })
+  })
+
+  it('propaga o erro de domínio da despesa', () => {
+    const result = computeBalancesByResplit({
+      expenses: [equal('e9', 'a', 100, ['x'])],
+      settlements: [],
+      members,
+      households: none,
+    })
+    expect(result).toEqual({
+      ok: false,
+      error: { type: 'not_member', expenseId: 'e9', userId: 'x' },
+    })
+  })
+
+  it('valida acertos: valor, si mesmo e não membro', () => {
+    const run = (settlement: Settlement) =>
+      computeBalancesByResplit({
+        expenses: [],
+        settlements: [settlement],
+        members,
+        households: none,
+      })
+    expect(run({ id: 's6', fromUserId: 'a', toUserId: 'b', amountCents: 0 })).toEqual({
+      ok: false,
+      error: { type: 'settlement_invalid_amount', index: 0, value: 0 },
+    })
+    expect(run({ id: 's7', fromUserId: 'a', toUserId: 'b', amountCents: 1.5 }).ok).toBe(false)
+    expect(run({ id: 's8', fromUserId: 'a', toUserId: 'a', amountCents: 10 })).toEqual({
+      ok: false,
+      error: { type: 'settlement_self', index: 0, userId: 'a' },
+    })
+    expect(run({ id: 's9', fromUserId: 'a', toUserId: 'x', amountCents: 10 })).toEqual({
+      ok: false,
+      error: { type: 'settlement_not_member', index: 0, userId: 'x' },
+    })
+    expect(run({ id: 's10', fromUserId: 'a', toUserId: 'b', amountCents: 2 ** 60 })).toEqual({
+      ok: false,
+      error: { type: 'settlement_overflow', index: 0 },
+    })
+  })
+
+  it('overflow acumulado do pago: 9008 despesas de 10^12 pagas pela mesma pessoa', () => {
+    const expense = (i: number): StoredExpense => ({
+      id: `e${i}`,
+      paidBy: 'a',
+      amountCents: MAX_CENTS,
+      shares: [{ userId: 'b', amountCents: MAX_CENTS }],
+    })
+    const result = computeBalancesFromStored({
+      expenses: Array.from({ length: 9008 }, (_, i) => expense(i)),
+      settlements: [],
+      members,
+    })
+    expect(result).toEqual({ ok: false, error: { type: 'balance_overflow', userId: 'a' } })
+  })
+
+  it('overflow no devido acumulado de uma pessoa', () => {
+    const expense = (i: number): StoredExpense => ({
+      id: `e${i}`,
+      paidBy: i % 2 === 0 ? 'a' : 'b',
+      amountCents: MAX_CENTS,
+      shares: [{ userId: 'c', amountCents: MAX_CENTS }],
+    })
+    const result = computeBalancesFromStored({
+      expenses: Array.from({ length: 9008 }, (_, i) => expense(i)),
+      settlements: [],
+      members,
+    })
+    expect(result).toEqual({ ok: false, error: { type: 'balance_overflow', userId: 'c' } })
+  })
+
+  it('despesa exatamente no teto de 10^12 funciona', () => {
+    expect(balancesOf([equal('e1', 'a', MAX_CENTS, ['b'])])).toEqual({
+      a: MAX_CENTS,
+      b: -MAX_CENTS,
+      c: 0,
+    })
+  })
+
+  it('by_amount com parte de 0 centavo não derruba os saldos da viagem', () => {
+    const expense: Expense = {
+      id: 'e1',
+      paidBy: 'a',
+      amountCents: 1000,
+      splitMode: 'by_amount',
+      participants: [
+        { userId: 'a', amountCents: 1000 },
+        { userId: 'b', amountCents: 0 },
+      ],
+    }
+    expect(balancesOf([expense, equal('e2', 'b', 300, ['a', 'b', 'c'])])).toEqual({
+      a: -100,
+      b: 200,
+      c: -100,
+    })
+  })
+})
+
+describe('computeBalancesFromStored', () => {
+  const stored = (
+    id: string,
+    paidBy: string,
+    amountCents: number,
+    shares: [string, number][],
+  ): StoredExpense => ({
+    id,
+    paidBy,
+    amountCents,
+    shares: shares.map(([userId, cents]) => ({ userId, amountCents: cents })),
+  })
+  const run = (expenses: StoredExpense[], settlements: Settlement[] = []) =>
+    computeBalancesFromStored({ expenses, settlements, members })
+  const balancesFrom = (expenses: StoredExpense[], settlements: Settlement[] = []) =>
+    Object.fromEntries(unwrap(run(expenses, settlements)).map((b) => [b.userId, b.balanceCents]))
+
+  it('respeita partes válidas fora do padrão: equal gravado como [0, 1, 1] não é redividido', () => {
+    // splitExpense daria [1, 1, 0]; o que vale é o que está gravado.
+    const expenses = [
+      stored('e1', 'a', 2, [
+        ['a', 0],
+        ['b', 1],
+        ['c', 1],
+      ]),
+    ]
+    const result = unwrap(run(expenses))
+    expect(result.map((b) => [b.userId, b.owedCents, b.balanceCents])).toEqual([
+      ['a', 0, 2],
+      ['b', 1, -1],
+      ['c', 1, -1],
+    ])
+  })
+
+  it('usa as partes gravadas mesmo quando diferem de uma divisão igual', () => {
+    expect(
+      balancesFrom([
+        stored('e1', 'a', 1000, [
+          ['a', 700],
+          ['b', 300],
+        ]),
+      ]),
+    ).toEqual({ a: 300, b: -300, c: 0 })
+  })
+
+  it('mesmo resultado que dividir e gravar (ida e volta com splitExpense)', () => {
+    const e = equal('e1', 'a', 100, ['a', 'b', 'c'])
+    const parts = unwrap(splitExpense(e, ctxOf(members)))
+    const shares: [string, number][] = parts.map((p) => [p.userId, p.amountCents])
+    expect(balancesFrom([stored('e1', 'a', 100, shares)])).toEqual(balancesOf([e]))
+  })
+
+  it('acertos: A deve 5000 e paga 5000 a B; os dois saldos vão a zero', () => {
+    const expenses = [
+      stored('e1', 'b', 10000, [
+        ['a', 5000],
+        ['b', 5000],
+      ]),
+    ]
+    expect(balancesFrom(expenses)).toEqual({ a: -5000, b: 5000, c: 0 })
+    expect(
+      balancesFrom(expenses, [{ id: 's11', fromUserId: 'a', toUserId: 'b', amountCents: 5000 }]),
+    ).toEqual({ a: 0, b: 0, c: 0 })
+  })
+
+  it('ignora membros repetidos', () => {
+    const result = computeBalancesFromStored({
+      expenses: [],
+      settlements: [],
+      members: ['b', 'a', 'b'],
+    })
+    expect(unwrap(result).map((b) => b.userId)).toEqual(['a', 'b'])
+  })
+
+  describe('validação (só regras do servidor)', () => {
+    const fail = (expense: StoredExpense) => {
+      const result = run([expense])
+      return result.ok ? null : result.error
+    }
+
+    it('rejeita id de despesa repetido', () => {
+      const e = stored('e1', 'a', 100, [['a', 100]])
+      expect(run([e, e])).toEqual({ ok: false, error: { type: 'duplicate_id', id: 'e1' } })
+    })
+
+    it('rejeita id de acerto repetido', () => {
+      const s: Settlement = { id: 'x1', fromUserId: 'a', toUserId: 'b', amountCents: 10 }
+      expect(run([], [s, { ...s, amountCents: 20 }])).toEqual({
+        ok: false,
+        error: { type: 'duplicate_id', id: 'x1' },
+      })
+    })
+
+    it('soma das partes diferente do total', () => {
+      expect(fail(stored('e1', 'a', 100, [['a', 99]]))).toEqual({
+        type: 'amount_mismatch',
+        expenseId: 'e1',
+        expectedCents: 100,
+        actualCents: 99,
+      })
+    })
+
+    it('parte negativa ou fracionada é invalid_amount; zero é aceito', () => {
+      for (const value of [-1, 0.5, Number.NaN]) {
+        expect(
+          fail(
+            stored('e1', 'a', 100, [
+              ['a', 100],
+              ['b', value],
+            ]),
+          ),
+        ).toEqual({ type: 'invalid_amount', expenseId: 'e1', userId: 'b', value })
+      }
+      expect(
+        run([
+          stored('e1', 'a', 100, [
+            ['a', 100],
+            ['b', 0],
+          ]),
+        ]).ok,
+      ).toBe(true)
+    })
+
+    it('total inválido, pagador e participantes fora da viagem, duplicado e vazio', () => {
+      expect(fail(stored('e1', 'a', 0, [['a', 0]]))).toEqual({
+        type: 'invalid_amount',
+        expenseId: 'e1',
+        userId: null,
+        value: 0,
+      })
+      expect(fail(stored('e1', 'x', 10, [['a', 10]]))).toEqual({
+        type: 'payer_not_member',
+        expenseId: 'e1',
+        userId: 'x',
+      })
+      expect(fail(stored('e1', 'a', 10, [['x', 10]]))).toEqual({
+        type: 'not_member',
+        expenseId: 'e1',
+        userId: 'x',
+      })
+      expect(
+        fail(
+          stored('e1', 'a', 10, [
+            ['a', 5],
+            ['a', 5],
+          ]),
+        ),
+      ).toEqual({ type: 'duplicate_participant', expenseId: 'e1', userId: 'a' })
+      expect(fail(stored('e1', 'a', 10, []))).toEqual({
+        type: 'empty_participants',
+        expenseId: 'e1',
+      })
+    })
+
+    it('limite de 10^12 no total e na parte: no limite aceita, +1 é overflow', () => {
+      expect(run([stored('e1', 'a', MAX_CENTS, [['a', MAX_CENTS]])]).ok).toBe(true)
+      expect(fail(stored('e1', 'a', MAX_CENTS + 1, [['a', MAX_CENTS + 1]]))).toEqual({
+        type: 'overflow',
+        expenseId: 'e1',
+      })
+      expect(
+        fail(
+          stored('e1', 'a', MAX_CENTS, [
+            ['a', MAX_CENTS + 1],
+            ['b', 0],
+          ]),
+        ),
+      ).toEqual({ type: 'overflow', expenseId: 'e1' })
+    })
+
+    it('limite de 100 partes: 100 aceita, 101 é too_many_participants', () => {
+      const many = (n: number) => {
+        const ids = Array.from({ length: n }, (_, i) => `u${String(i).padStart(3, '0')}`)
+        const parts: [string, number][] = ids.map((id) => [id, 1])
+        return computeBalancesFromStored({
+          expenses: [stored('e1', 'u000', n, parts)],
+          settlements: [],
+          members: ids,
+        })
+      }
+      expect(many(MAX_SPLITS).ok).toBe(true)
+      expect(many(MAX_SPLITS + 1)).toEqual({
+        ok: false,
+        error: { type: 'too_many_participants', expenseId: 'e1', count: 101, max: 100 },
+      })
+    })
+
+    it('acerto no teto de 10^12 aceita; +1 é settlement_overflow', () => {
+      const settle = (amountCents: number) =>
+        run([], [{ id: 's12', fromUserId: 'a', toUserId: 'b', amountCents }])
+      expect(settle(MAX_CENTS).ok).toBe(true)
+      expect(settle(MAX_CENTS + 1)).toEqual({
+        ok: false,
+        error: { type: 'settlement_overflow', index: 0 },
+      })
+    })
+  })
+})

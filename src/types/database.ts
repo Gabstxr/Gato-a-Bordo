@@ -1,6 +1,7 @@
 // Escrito à mão até o Supabase CLI estar disponível; regenerar com `npm run db:types`.
 // Corresponde a supabase/migrations/20261120000001_profiles_trips_members.sql,
-// 20261120000002_storage_trip_covers.sql e 20261124000001_trip_invites.sql.
+// 20261120000002_storage_trip_covers.sql, 20261124000001_trip_invites.sql e
+// 20261125000001_finance.sql.
 // Formato de `supabase gen types typescript`.
 //
 // trip_invites.token_hash aparece no Row porque o gen types lista todas as colunas, mas a
@@ -8,12 +9,145 @@
 // `select('*')` nessa tabela (dá "permission denied"); liste as colunas explicitamente.
 // Pela API, a única escrita em trip_invites é `update({ revoked_at })` pelo owner; a criação
 // é pela RPC create_trip_invite. trip_members não aceita mais INSERT pela API.
+//
+// Financeiro: expenses e expense_splits NÃO aceitam INSERT/UPDATE pela API; grave pelas RPCs
+// create_expense/update_expense (p_splits: [{ user_id, amount_cents, shares? }]) e apague com
+// `delete` em expenses (owner/editor). settlements: insert (sem created_by) e delete, sem
+// update. trip_members: owner/editor alteram só household_id por `update`, sem mudar role.
+// amount_cents (bigint) chega como number; o banco limita os valores a 10^12 (< 2^53).
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
   public: {
     Tables: {
+      expense_splits: {
+        Row: {
+          amount_cents: number
+          expense_id: string
+          shares: number | null
+          trip_id: string
+          user_id: string
+        }
+        Insert: {
+          amount_cents: number
+          expense_id: string
+          shares?: number | null
+          trip_id: string
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          expense_id?: string
+          shares?: number | null
+          trip_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'expense_splits_expense_fkey'
+            columns: ['expense_id', 'trip_id']
+            isOneToOne: false
+            referencedRelation: 'expenses'
+            referencedColumns: ['id', 'trip_id']
+          },
+          {
+            foreignKeyName: 'expense_splits_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'expense_splits_user_member_fkey'
+            columns: ['trip_id', 'user_id']
+            isOneToOne: false
+            referencedRelation: 'trip_members'
+            referencedColumns: ['trip_id', 'user_id']
+          },
+        ]
+      }
+      expenses: {
+        Row: {
+          amount_cents: number
+          category: string
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          paid_by: string
+          spent_on: string
+          split_mode: Database['public']['Enums']['expense_split_mode']
+          trip_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          amount_cents: number
+          category: string
+          created_at?: string
+          created_by?: string | null
+          description: string
+          id?: string
+          paid_by: string
+          spent_on: string
+          split_mode: Database['public']['Enums']['expense_split_mode']
+          trip_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          paid_by?: string
+          spent_on?: string
+          split_mode?: Database['public']['Enums']['expense_split_mode']
+          trip_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'expenses_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'expenses_paid_by_fkey'
+            columns: ['paid_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'expenses_paid_by_member_fkey'
+            columns: ['trip_id', 'paid_by']
+            isOneToOne: false
+            referencedRelation: 'trip_members'
+            referencedColumns: ['trip_id', 'user_id']
+          },
+          {
+            foreignKeyName: 'expenses_trip_id_fkey'
+            columns: ['trip_id']
+            isOneToOne: false
+            referencedRelation: 'trips'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'expenses_updated_by_fkey'
+            columns: ['updated_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -37,6 +171,120 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      settlements: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          created_by: string | null
+          from_user_id: string
+          id: string
+          note: string | null
+          paid_at: string
+          to_user_id: string
+          trip_id: string
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          created_by?: string | null
+          from_user_id: string
+          id?: string
+          note?: string | null
+          paid_at?: string
+          to_user_id: string
+          trip_id: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          created_by?: string | null
+          from_user_id?: string
+          id?: string
+          note?: string | null
+          paid_at?: string
+          to_user_id?: string
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'settlements_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'settlements_from_member_fkey'
+            columns: ['trip_id', 'from_user_id']
+            isOneToOne: false
+            referencedRelation: 'trip_members'
+            referencedColumns: ['trip_id', 'user_id']
+          },
+          {
+            foreignKeyName: 'settlements_from_user_id_fkey'
+            columns: ['from_user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'settlements_to_member_fkey'
+            columns: ['trip_id', 'to_user_id']
+            isOneToOne: false
+            referencedRelation: 'trip_members'
+            referencedColumns: ['trip_id', 'user_id']
+          },
+          {
+            foreignKeyName: 'settlements_to_user_id_fkey'
+            columns: ['to_user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'settlements_trip_id_fkey'
+            columns: ['trip_id']
+            isOneToOne: false
+            referencedRelation: 'trips'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      trip_households: {
+        Row: {
+          created_at: string
+          id: string
+          kind: Database['public']['Enums']['household_kind']
+          name: string
+          trip_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: Database['public']['Enums']['household_kind']
+          name: string
+          trip_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: Database['public']['Enums']['household_kind']
+          name?: string
+          trip_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'trip_households_trip_id_fkey'
+            columns: ['trip_id']
+            isOneToOne: false
+            referencedRelation: 'trips'
+            referencedColumns: ['id']
+          },
+        ]
       }
       trip_invites: {
         Row: {
@@ -101,24 +349,34 @@ export type Database = {
       }
       trip_members: {
         Row: {
+          household_id: string | null
           joined_at: string
           role: Database['public']['Enums']['trip_role']
           trip_id: string
           user_id: string
         }
         Insert: {
+          household_id?: string | null
           joined_at?: string
           role?: Database['public']['Enums']['trip_role']
           trip_id: string
           user_id: string
         }
         Update: {
+          household_id?: string | null
           joined_at?: string
           role?: Database['public']['Enums']['trip_role']
           trip_id?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: 'trip_members_household_fkey'
+            columns: ['household_id', 'trip_id']
+            isOneToOne: false
+            referencedRelation: 'trip_households'
+            referencedColumns: ['id', 'trip_id']
+          },
           {
             foreignKeyName: 'trip_members_trip_id_fkey'
             columns: ['trip_id']
@@ -194,6 +452,19 @@ export type Database = {
         Args: { p_token: string }
         Returns: string
       }
+      create_expense: {
+        Args: {
+          p_amount_cents: number
+          p_category: string
+          p_description: string
+          p_paid_by: string
+          p_split_mode: Database['public']['Enums']['expense_split_mode']
+          p_splits: Json
+          p_spent_on: string
+          p_trip_id: string
+        }
+        Returns: string
+      }
       create_trip_invite: {
         Args: {
           p_role: Database['public']['Enums']['trip_role']
@@ -222,8 +493,23 @@ export type Database = {
           trip_title: string | null
         }[]
       }
+      update_expense: {
+        Args: {
+          p_amount_cents: number
+          p_category: string
+          p_description: string
+          p_expense_id: string
+          p_paid_by: string
+          p_split_mode: Database['public']['Enums']['expense_split_mode']
+          p_splits: Json
+          p_spent_on: string
+        }
+        Returns: string
+      }
     }
     Enums: {
+      expense_split_mode: 'equal' | 'by_amount' | 'by_share'
+      household_kind: 'couple' | 'family'
       trip_role: 'owner' | 'editor' | 'viewer'
     }
     CompositeTypes: {
@@ -346,6 +632,8 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      expense_split_mode: ['equal', 'by_amount', 'by_share'],
+      household_kind: ['couple', 'family'],
       trip_role: ['owner', 'editor', 'viewer'],
     },
   },

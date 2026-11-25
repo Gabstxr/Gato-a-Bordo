@@ -17,6 +17,8 @@ import {
 const RLS_VIOLATION = { code: '42501', message: expect.stringMatching(/row-level security/) }
 const PERMISSION_DENIED = { code: '42501', message: expect.stringMatching(/permission denied/) }
 const CHECK_VIOLATION = { code: '23514' }
+// Trigger trip_members_guard_role_change: só o owner da viagem troca role.
+const ROLE_CHANGE_NOT_ALLOWED = { code: '42501', message: 'role_change_not_allowed' }
 
 let db: PGlite
 
@@ -299,7 +301,7 @@ describe('anon', () => {
 })
 
 describe('helpers SECURITY DEFINER', () => {
-  it('no schema public, só as RPCs de convite são executáveis, e só por authenticated', async () => {
+  it('no schema public, só as RPCs (convite e despesa) são executáveis, e só por authenticated', async () => {
     const forAnon = await superSelect<{ name: string }>(
       `select p.proname as name
        from pg_proc p
@@ -318,9 +320,31 @@ describe('helpers SECURITY DEFINER', () => {
     )
     expect(forAuthenticated.map((r) => r.name)).toEqual([
       'accept_trip_invite',
+      'create_expense',
       'create_trip_invite',
       'get_trip_invite',
+      'update_expense',
     ])
+  })
+
+  it('funções de trigger (inclusive a trava de troca de papel) não são executáveis pela API', async () => {
+    const guard = await superSelect<{ name: string }>(
+      `select p.proname as name
+         from pg_proc p
+        where p.oid = 'public.trip_members_guard_role_change()'::regprocedure
+          and p.prorettype = 'trigger'::regtype`,
+    )
+    expect(guard).toEqual([{ name: 'trip_members_guard_role_change' }])
+    const executable = await superSelect<{ name: string }>(
+      `select p.oid::regprocedure::text as name
+         from pg_proc p
+        where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+          and p.prorettype = 'trigger'::regtype
+          and (has_function_privilege('authenticated', p.oid, 'execute')
+               or has_function_privilege('anon', p.oid, 'execute'))
+        order by 1`,
+    )
+    expect(executable).toEqual([])
   })
 
   it('todos têm search_path vazio', async () => {
@@ -526,11 +550,15 @@ describe('papéis: viewer, editor e owner', () => {
       "update public.trip_members set role = 'viewer' where trip_id = $1 and user_id = $2"
     const deleteOwnerRow = 'delete from public.trip_members where trip_id = $1 and user_id = $2'
 
-    // O próprio owner não rebaixa nem apaga a sua linha.
-    expect(await mutateAs(db, a, updateOwnerRow, [trip, a])).toBe(0)
+    // O próprio owner não rebaixa nem apaga a sua linha. Desde a migration financeira, owner
+    // e editor passam no USING da política de núcleo (household_id), então a troca de role
+    // é recusada (WITH CHECK para o owner; trigger para o editor) em vez de afetar 0 linhas.
+    await expect(mutateAs(db, a, updateOwnerRow, [trip, a])).rejects.toMatchObject(RLS_VIOLATION)
     expect(await mutateAs(db, a, deleteOwnerRow, [trip, a])).toBe(0)
     // Editor também não.
-    expect(await mutateAs(db, b, updateOwnerRow, [trip, a])).toBe(0)
+    await expect(mutateAs(db, b, updateOwnerRow, [trip, a])).rejects.toMatchObject(
+      ROLE_CHANGE_NOT_ALLOWED,
+    )
     expect(await mutateAs(db, b, deleteOwnerRow, [trip, a])).toBe(0)
     // Owner não cria outro owner nem promove alguém a owner.
     await expect(
@@ -607,14 +635,15 @@ describe('papéis: viewer, editor e owner', () => {
     await addMember(db, a, trip, b, 'editor')
     await addMember(db, a, trip, c, 'viewer')
 
-    expect(
-      await mutateAs(
+    // Editor passa no USING da política de núcleo; a troca de role cai no trigger de guarda.
+    await expect(
+      mutateAs(
         db,
         b,
         "update public.trip_members set role = 'editor' where trip_id = $1 and user_id = $2",
         [trip, c],
       ),
-    ).toBe(0)
+    ).rejects.toMatchObject(ROLE_CHANGE_NOT_ALLOWED)
     expect(
       await mutateAs(db, b, 'delete from public.trip_members where trip_id = $1 and user_id = $2', [
         trip,
@@ -622,7 +651,9 @@ describe('papéis: viewer, editor e owner', () => {
       ]),
     ).toBe(0)
     // Nem com um comando sem filtro.
-    expect(await mutateAs(db, b, "update public.trip_members set role = 'viewer'")).toBe(0)
+    await expect(
+      mutateAs(db, b, "update public.trip_members set role = 'viewer'"),
+    ).rejects.toMatchObject(ROLE_CHANGE_NOT_ALLOWED)
 
     const rows = await superSelect<{ user_id: string; role: string }>(
       'select user_id, role from public.trip_members where trip_id = $1 order by role',

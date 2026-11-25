@@ -5,7 +5,11 @@
     "lib": ["ES2023"],
     "types": ["node"],
     "skipLibCheck": true,
-    "module": "nodenext",
+    /* bundler (como o Vitest/Vite resolve): o contrato importa o motor de src/features/finance,
+       que usa imports sem extensão e o alias @/. */
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "paths": { "@/*": ["./src/*"] },
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",

@@ -1,6 +1,6 @@
 # Tripbook — CLAUDE.md
 
-> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. **Ainda não há projeto Supabase real**: sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Convites por link (uso único, 7 dias) e a aba Pessoas (papéis, remover, sair) existem. Módulos financeiro, roteiro, lugares e diário ainda não existem. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
+> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. **Ainda não há projeto Supabase real**: sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Convites por link (uso único, 7 dias) e a aba Pessoas (papéis, remover, sair) existem. O módulo financeiro tem banco e motor de cálculo, mas ainda não tem telas. Roteiro, lugares e diário ainda não existem. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
 
 ## Objetivo
 
@@ -108,15 +108,6 @@ Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorado
 - **Tipos escritos à mão:** em `get_trip_invite`, os campos da viagem são `string | null` (vêm nulos para convite inválido de não membro). O `gen types` marca como não nulos; reaplicar o ajuste depois de `npm run db:types`.
 - **Duplicação ao criar:** a criação de viagem não é idempotente; um timeout seguido de reenvio pode duplicar. Uma solução é gerar o `id` no cliente, o que exige grant de insert em `id`.
 
-### Proposta (ainda não implementado)
-
-| Tabela           | Campos principais                                                                             | Observações                                                            |
-| ---------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `expenses`       | `id`, `trip_id`, `paid_by`, `amount_cents`, `currency`, `category`, `description`, `spent_at` | `CHECK (amount_cents > 0)`                                             |
-| `expense_splits` | `expense_id`, `user_id`, `amount_cents`                                                       | soma das partes = `expenses.amount_cents` (validada em função/trigger) |
-
-Realtime previsto em `expenses` e `expense_splits`.
-
 ### Conectar a um projeto Supabase (passo do usuário)
 
 1. Criar o projeto no painel do Supabase.
@@ -125,35 +116,52 @@ Realtime previsto em `expenses` e `expense_splits`.
 4. Em Auth → URL Configuration, incluir `<origem>/entrar` nos redirects permitidos.
 5. Regenerar os tipos com `npm run db:types`, ou com `--project-id` no projeto remoto.
 
-### Divisão por casal e saldos (requisito; modelagem em proposta)
+### Módulo financeiro (banco e motor implementados; telas ainda não)
 
 Nem toda despesa é dividida por pessoa: às vezes a divisão é **por casal** (ou outro núcleo, como uma família). O módulo financeiro precisa mostrar **quanto cada um deve ou tem a receber**.
 
-Tabelas e colunas a acrescentar ao modelo:
+Banco (`supabase/migrations/20261125000001_finance.sql`):
 
-| Tabela / coluna             | Campos principais                                                        | Observações                                                                             |
-| --------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `trip_households`           | `id`, `trip_id`, `name`, `kind` (`couple`/`family`/`individual`)         | núcleo de divisão dentro da viagem; um membro pertence a no máximo um núcleo por viagem |
-| `trip_members.household_id` | FK para `trip_households` (nullable)                                     | membro sem núcleo é tratado como núcleo de uma pessoa                                   |
-| `expenses.split_mode`       | `equal` / `by_amount` / `by_share`                                       | modo escolhido em cada despesa                                                          |
-| `expense_splits`            | `expense_id`, `user_id`, `amount_cents`                                  | sempre por pessoa; a soma continua igual a `expenses.amount_cents`                      |
-| `settlements`               | `id`, `trip_id`, `from_user_id`, `to_user_id`, `amount_cents`, `paid_at` | acertos já pagos; entram no cálculo do saldo                                            |
+| Tabela / coluna             | Campos principais                                                                                                    | Regras                                                                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `trip_households`           | `id`, `trip_id`, `name`, `kind` (`couple`/`family`)                                                                  | owner/editor gerenciam; casal tem no máximo 2 membros; nome único por viagem                                                        |
+| `trip_members.household_id` | FK composta para núcleo da mesma viagem (nullable)                                                                   | membro sem núcleo é núcleo de si mesmo; owner/editor alteram só essa coluna (trigger impede troca de `role` por esse caminho)       |
+| `expenses`                  | `paid_by`, `amount_cents` (≤ 10^12), `description`, `category`, `spent_on`, `split_mode`, `created_by`, `updated_by` | escrita **só** pelas RPCs `create_expense`/`update_expense` (owner/editor); membros leem; owner/editor apagam                       |
+| `expense_splits`            | `expense_id`, `trip_id`, `user_id`, `amount_cents` (≥ 0), `shares` (só em `by_share`, ≤ 1000)                        | sempre por pessoa; até 100 partes; soma = total garantida por constraint trigger deferred; `equal` com diferença ≤ 1 centavo        |
+| `settlements`               | `from_user_id`, `to_user_id`, `amount_cents` (≤ 10^12), `paid_at`, `created_by`                                      | registram owner/editor ou o próprio `from_user_id`; apagam owner/editor, quem criou ou **quem recebe** (para contestar); sem UPDATE |
+
+- Remover membro (ou ele sair) com despesas, partes ou acertos é bloqueado com `member_has_finance`.
+- Realtime em `expenses` e `settlements`; `expense_splits` fica de fora (DELETE do Realtime não passa pela RLS). Toda mudança de partes atualiza `expenses.updated_at`.
+- **Risco aceito, decisão de produto:** um leitor pode registrar "paguei X a Y". O recebedor pode apagar o acerto. Um fluxo de confirmação (`confirmed_at`) é a alternativa mais forte.
+- `create_expense`/`update_expense` releem o papel com `FOR SHARE` depois de travar a despesa. A concorrência real dessas travas só foi verificada pelo código da função (o PGlite tem uma conexão só); falta o teste com duas conexões no Postgres local do Supabase CLI.
+- Despesa paga por viewer é permitida (`paid_by` só precisa ser membro). Decisão de produto pode revisar.
+
+Motor (`src/features/finance`):
+
+- `splitExpense` e `buildExpenseSplitsPayload` montam as partes ao criar ou editar (o payload é exatamente o `p_splits` das RPCs; teste de contrato em `supabase/tests/finance-contract.test.ts`).
+- `computeBalancesFromStored` calcula os saldos a partir das partes **gravadas** (fonte de verdade), nunca redividindo. Recusa ids repetidos de despesa ou acerto. Despesas e partes devem vir de uma leitura consistente (um único SELECT com embed `expenses?select=*,expense_splits(*)`, ou RPC/view).
+- Limites iguais aos do banco em `cents.ts`: `MAX_CENTS` (10^12), `MAX_SPLITS` (100), `MAX_SHARES` (1000).
+- Uma sugestão de acerto pode passar de `MAX_CENTS`; ao registrar, fatie com `chunkSettlementAmount`.
 
 Regras de cálculo:
 
-- **Saldo** = total pago − total devido + acertos recebidos − acertos pagos. Saldo positivo significa ter a receber; negativo, dever. A soma de todos os saldos da viagem é sempre zero (invariante, que deve ser testado).
+- **Saldo** = total pago − total devido + acertos pagos − acertos recebidos. Saldo positivo significa ter a receber; negativo, dever.
+  - Exemplo: A deve R$ 50 e paga R$ 50 a B. O saldo de A vai de −5000 para 0 (soma o acerto pago), e o de B vai de +5000 para 0 (subtrai o acerto recebido).
+  - A versão anterior deste documento tinha os sinais dos acertos invertidos; o motor implementa a fórmula correta e a testa. A soma de todos os saldos da viagem é sempre zero (invariante, que deve ser testado).
 - **Divisão por casal (decidido): o casal vale 2 cotas, 1 por pessoa.** Escolher um casal numa despesa é um atalho que inclui os dois membros como participantes. O cálculo continua por pessoa, então a despesa não precisa de um modo de divisão próprio para casal e o banco guarda só partes individuais. O núcleo serve para **agrupar**: o saldo do casal é a soma dos saldos dos membros, e o casal pode receber uma sugestão de acerto consolidada.
   - Exemplo: R$ 300,00 entre um casal (A, B) e uma pessoa (C) dá 3 cotas de R$ 100,00. A e B devem R$ 100,00 cada, e o casal deve R$ 200,00 no total.
 - **Centavos:** tudo em inteiros. O resto da divisão (ex.: R$ 100,00 / 3) é distribuído 1 centavo por vez em ordem estável (por `id`), para que o resultado seja determinístico.
-- **Sugestão de acertos:** calcular "quem paga quem" com o menor número de transferências, a partir dos saldos. É só exibição até alguém registrar um `settlement`.
+- **Sugestão de acertos:** calcular "quem paga quem" a partir dos saldos com um algoritmo guloso (maior devedor ↔ maior credor), que usa **no máximo n−1 transferências**. Não garante o mínimo absoluto, que é um problema NP-difícil. Duas visões: por pessoa e por núcleo (sem transferências dentro do casal). É só exibição até alguém registrar um `settlement`.
 - O cálculo é **lógica pura e isolada** (ex.: `src/features/finance/balances.ts`), com testes unitários obrigatórios antes de qualquer UI. O banco valida as somas; a UI nunca é a única barreira.
 
-**Decisões em aberto (confirmar com o produto antes de implementar):**
+**Decisões do módulo financeiro:**
 
-1. ~~Quantas cotas vale o casal?~~ **Decidido: 2 cotas (1 por pessoa).**
-2. O saldo exibido é **por pessoa, por casal ou ambos**?
-3. Uma despesa pode ser paga "pelo casal", ou sempre por uma pessoa?
-4. O núcleo é fixo na viagem, ou pode variar por despesa?
+1. **Cotas do casal:** decidido pelo produto, 2 cotas (1 por pessoa).
+2. **Exibição do saldo:** por pessoa **e** por casal. Padrão adotado pelo coordenador; o produto pode revisar.
+3. **Quem paga:** a despesa é sempre paga por **uma pessoa**, nunca "pelo casal". Padrão adotado; o produto pode revisar.
+4. **Núcleo:** fixo na viagem (`trip_members.household_id`); não varia por despesa. Padrão adotado; o produto pode revisar.
+5. **Moeda:** uma moeda por viagem (`trips.currency`); sem conversão de câmbio.
+6. **Quem calcula:** o cliente calcula as partes com o motor puro (`src/features/finance`). O servidor não recalcula, só valida: soma igual ao total, participantes membros, partes não negativas.
 
 ## Design system
 
