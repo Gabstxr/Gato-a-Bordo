@@ -10,6 +10,7 @@ import { AuthPageLayout } from '@/features/auth/auth-page-layout'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
 import { SignUpForm } from '@/features/auth/sign-up-form'
 import { useAuth } from '@/features/auth/use-auth'
+import { resolvePostAuthDestination } from '@/features/members/pending-invite'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { getSafeRedirect, REDIRECT_PARAM } from '@/lib/safe-redirect'
 
@@ -21,7 +22,10 @@ export function SignUpPage() {
   const destination = getSafeRedirect(rawDestination)
   const [pendingEmail, setPendingEmail] = useState<string | null>(null)
 
-  if (auth.status === 'signed-in') return <Navigate to={destination} replace />
+  // Sem `para` explícito, um convite pendente leva de volta a /convite (sem token na URL).
+  if (auth.status === 'signed-in') {
+    return <Navigate to={resolvePostAuthDestination(rawDestination)} replace />
+  }
 
   if (auth.status === 'unconfigured') {
     return (

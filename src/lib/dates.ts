@@ -66,6 +66,33 @@ export function tripDurationDays(start: string, end: string): number | null {
   return Math.round((endUtc - startUtc) / MS_PER_DAY) + 1
 }
 
+const instantFormatter = new Intl.DateTimeFormat('pt-BR', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+const instantWithYearFormatter = new Intl.DateTimeFormat('pt-BR', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/**
+ * Instante ISO 8601 no fuso local, ex.: "24 de nov., 14:30". Inclui o ano quando o instante
+ * não é do ano de `now`. Vazio se for inválido.
+ */
+export function formatInstant(value: string, now: Date = new Date()): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.getFullYear() === now.getFullYear()
+    ? instantFormatter.format(date)
+    : instantWithYearFormatter.format(date)
+}
+
 /** Ex.: "1 dia", "8 dias". */
 export function formatDuration(days: number): string {
   return days === 1 ? '1 dia' : `${String(days)} dias`

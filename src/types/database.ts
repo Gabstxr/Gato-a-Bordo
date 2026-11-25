@@ -1,6 +1,13 @@
 // Escrito à mão até o Supabase CLI estar disponível; regenerar com `npm run db:types`.
-// Corresponde a supabase/migrations/20261120000001_profiles_trips_members.sql e
-// 20261120000002_storage_trip_covers.sql. Formato de `supabase gen types typescript`.
+// Corresponde a supabase/migrations/20261120000001_profiles_trips_members.sql,
+// 20261120000002_storage_trip_covers.sql e 20261124000001_trip_invites.sql.
+// Formato de `supabase gen types typescript`.
+//
+// trip_invites.token_hash aparece no Row porque o gen types lista todas as colunas, mas a
+// leitura é NEGADA por GRANT de coluna: nunca selecione token_hash nem use `.select()` /
+// `select('*')` nessa tabela (dá "permission denied"); liste as colunas explicitamente.
+// Pela API, a única escrita em trip_invites é `update({ revoked_at })` pelo owner; a criação
+// é pela RPC create_trip_invite. trip_members não aceita mais INSERT pela API.
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
@@ -30,6 +37,67 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      trip_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          role: Database['public']['Enums']['trip_role']
+          token_hash: string
+          trip_id: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          role: Database['public']['Enums']['trip_role']
+          token_hash: string
+          trip_id: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          role?: Database['public']['Enums']['trip_role']
+          token_hash?: string
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'trip_invites_accepted_by_fkey'
+            columns: ['accepted_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'trip_invites_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'trip_invites_trip_id_fkey'
+            columns: ['trip_id']
+            isOneToOne: false
+            referencedRelation: 'trips'
+            referencedColumns: ['id']
+          },
+        ]
       }
       trip_members: {
         Row: {
@@ -122,7 +190,38 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      accept_trip_invite: {
+        Args: { p_token: string }
+        Returns: string
+      }
+      create_trip_invite: {
+        Args: {
+          p_role: Database['public']['Enums']['trip_role']
+          p_trip_id: string
+        }
+        Returns: {
+          expires_at: string
+          invite_id: string
+          token: string
+        }[]
+      }
+      get_trip_invite: {
+        Args: { p_token: string }
+        // Ajuste manual: o gen types marca colunas de RETURNS TABLE como não nulas, mas os
+        // dados da viagem vêm null quando status ≠ 'valid' e o usuário não é membro.
+        // Reaplicar após `npm run db:types`.
+        Returns: {
+          already_member: boolean
+          end_date: string | null
+          invited_by_name: string | null
+          role: Database['public']['Enums']['trip_role']
+          start_date: string | null
+          status: string
+          trip_destination: string | null
+          trip_id: string | null
+          trip_title: string | null
+        }[]
+      }
     }
     Enums: {
       trip_role: 'owner' | 'editor' | 'viewer'

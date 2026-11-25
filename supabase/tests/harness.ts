@@ -234,7 +234,43 @@ export async function createTrip(
   return firstRow(rows, 'createTrip').id
 }
 
-/** Owner `ownerId` adiciona `userId` à viagem com o papel informado (via RLS). */
+export interface CreatedInvite {
+  invite_id: string
+  token: string
+  expires_at: string
+}
+
+/** Owner `ownerId` cria um convite pela RPC create_trip_invite (permissões reais). */
+export async function createInvite(
+  db: PGlite,
+  ownerId: string,
+  tripId: string,
+  role: 'editor' | 'viewer',
+): Promise<CreatedInvite> {
+  const rows = await queryAs<CreatedInvite>(
+    db,
+    ownerId,
+    'select invite_id, token, expires_at from public.create_trip_invite($1, $2)',
+    [tripId, role],
+  )
+  return firstRow(rows, 'createInvite')
+}
+
+/** `userId` aceita o convite pela RPC accept_trip_invite e recebe o trip_id. */
+export async function acceptInvite(db: PGlite, userId: string, token: string): Promise<string> {
+  const rows = await queryAs<{ trip_id: string }>(
+    db,
+    userId,
+    'select public.accept_trip_invite($1) as trip_id',
+    [token],
+  )
+  return firstRow(rows, 'acceptInvite').trip_id
+}
+
+/**
+ * Adiciona `userId` à viagem pelo único caminho da API: o owner `ownerId` cria um convite
+ * e `userId` o aceita. Falha se `ownerId` não for owner da viagem.
+ */
 export async function addMember(
   db: PGlite,
   ownerId: string,
@@ -242,10 +278,6 @@ export async function addMember(
   userId: string,
   role: 'editor' | 'viewer',
 ): Promise<void> {
-  await mutateAs(
-    db,
-    ownerId,
-    'insert into public.trip_members (trip_id, user_id, role) values ($1, $2, $3)',
-    [tripId, userId, role],
-  )
+  const invite = await createInvite(db, ownerId, tripId, role)
+  await acceptInvite(db, userId, invite.token)
 }

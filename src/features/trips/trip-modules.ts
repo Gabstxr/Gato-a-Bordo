@@ -1,6 +1,7 @@
-import { BookOpen, MapPin, NotebookPen, Route, Wallet, type LucideIcon } from 'lucide-react'
+import { BookOpen, MapPin, NotebookPen, Route, Users, Wallet, type LucideIcon } from 'lucide-react'
 
-export type TripModuleSlug = 'visao-geral' | 'financeiro' | 'roteiro' | 'lugares' | 'diario'
+export type TripModuleSlug =
+  'visao-geral' | 'financeiro' | 'roteiro' | 'lugares' | 'diario' | 'pessoas'
 
 export interface TripModule {
   slug: TripModuleSlug
@@ -71,11 +72,19 @@ export const TRIP_MODULES: readonly TripModule[] = [
       'Reler a viagem como um caderno',
     ],
   },
+  {
+    slug: 'pessoas',
+    path: 'pessoas',
+    label: 'Pessoas',
+    icon: Users,
+    description: 'Quem vai junto, com o papel de cada um, e os convites para o grupo.',
+    upcoming: [],
+  },
 ]
 
-/** Os quatro cadernos (todos os módulos menos a visão geral). */
+/** Os quatro cadernos (todos os módulos menos a visão geral e a aba de pessoas). */
 export const TRIP_NOTEBOOKS: readonly TripModule[] = TRIP_MODULES.filter(
-  (module) => module.slug !== 'visao-geral',
+  (module) => module.slug !== 'visao-geral' && module.slug !== 'pessoas',
 )
 
 /** Numeração editorial dos cadernos: "01", "02"... */

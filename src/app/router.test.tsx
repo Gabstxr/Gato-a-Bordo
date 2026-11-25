@@ -47,6 +47,21 @@ describe('app sem backend configurado', () => {
     expect(screen.getByText('Pré-visualização de layout')).toBeInTheDocument()
   })
 
+  it('/viagens/exemplo/pessoas: explica a aba, sem pessoas fictícias', () => {
+    renderApp('/viagens/exemplo/pessoas')
+    expect(
+      screen.getByRole('heading', { name: 'Aqui ficam as pessoas da viagem' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Pessoas' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('/convite sem backend: aviso de backend não configurado', () => {
+    renderApp('/convite')
+    expect(
+      screen.getByRole('heading', { name: 'Backend ainda não configurado' }),
+    ).toBeInTheDocument()
+  })
+
   it('/entrar: aviso em vez do formulário', () => {
     renderApp('/entrar')
     expect(

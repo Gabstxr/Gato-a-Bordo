@@ -1,6 +1,6 @@
 # Tripbook — CLAUDE.md
 
-> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. **Ainda não há projeto Supabase real**: sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Módulos financeiro, roteiro, lugares, diário e convites ainda não existem. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
+> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. **Ainda não há projeto Supabase real**: sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Convites por link (uso único, 7 dias) e a aba Pessoas (papéis, remover, sair) existem. Módulos financeiro, roteiro, lugares e diário ainda não existem. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
 
 ## Objetivo
 
@@ -90,26 +90,28 @@ Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorado
 
 ### Implementado (`supabase/migrations/20261120000001…` e `…0002…`)
 
-| Tabela / objeto      | Campos principais                                                                                                                | Regras                                                                                                                                    |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `profiles`           | `id` (= `auth.users.id`), `display_name`, `avatar_url` (só `https://`)                                                           | criado por trigger no cadastro; o usuário vê o próprio e o de quem divide viagem; atualiza só `display_name`/`avatar_url`                 |
-| `trips`              | `id`, `title`, `destination`, `start_date`, `end_date`, `currency` (ISO, padrão BRL), `budget_cents`, `cover_path`, `created_by` | membro lê; owner/editor atualizam; só owner apaga; `CHECK end_date >= start_date`; `cover_path` começa com `<id>/`; `created_by` imutável |
-| `trip_members`       | `trip_id`, `user_id`, `role` (`owner`/`editor`/`viewer`)                                                                         | criador vira owner por trigger; um único owner; owner gerencia os demais; ninguém mexe na linha de owner; editor/viewer podem sair        |
-| bucket `trip-covers` | caminho `<trip_id>/<arquivo>`                                                                                                    | privado, 5 MB, jpeg/png/webp; membro lê; owner/editor enviam                                                                              |
-| schema `private`     | `my_trip_ids()`, `my_trip_ids_with_role()`, `my_co_member_ids()`, `is_trip_member()`, `trip_role_of()`                           | helpers `SECURITY DEFINER` fora da API; políticas usam `= any(array(select …))` para usar índice                                          |
+| Tabela / objeto      | Campos principais                                                                                                                        | Regras                                                                                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles`           | `id` (= `auth.users.id`), `display_name`, `avatar_url` (só `https://`)                                                                   | criado por trigger no cadastro; o usuário vê o próprio e o de quem divide viagem; atualiza só `display_name`/`avatar_url`                           |
+| `trips`              | `id`, `title`, `destination`, `start_date`, `end_date`, `currency` (ISO, padrão BRL), `budget_cents`, `cover_path`, `created_by`         | membro lê; owner/editor atualizam; só owner apaga; `CHECK end_date >= start_date`; `cover_path` começa com `<id>/`; `created_by` imutável           |
+| `trip_members`       | `trip_id`, `user_id`, `role` (`owner`/`editor`/`viewer`)                                                                                 | criador vira owner por trigger; **sem INSERT pela API** (só convite); um único owner; owner muda papel e remove os demais; editor/viewer podem sair |
+| `trip_invites`       | `id`, `trip_id`, `role` (`editor`/`viewer`), `token_hash` (sha256), `created_by`, `expires_at` (+7 dias), `accepted_at/by`, `revoked_at` | só o owner lê e revoga; `token_hash` nunca legível pela API (grant por coluna); sem INSERT/DELETE direto; até 50 pendentes por viagem               |
+| RPCs de convite      | `create_trip_invite(trip, role)`, `get_trip_invite(token)`, `accept_trip_invite(token)`                                                  | `SECURITY DEFINER`, só `authenticated`, sempre POST; erros estáveis em `message` (`invite_expired`, `invite_used`, `already_member`…)               |
+| bucket `trip-covers` | caminho `<trip_id>/<arquivo>`                                                                                                            | privado, 5 MB, jpeg/png/webp; membro lê; owner/editor enviam                                                                                        |
+| schema `private`     | `my_trip_ids()`, `my_trip_ids_with_role()`, `my_co_member_ids()`, `is_trip_member()`, `trip_role_of()`                                   | helpers `SECURITY DEFINER` fora da API; políticas usam `= any(array(select …))` para usar índice                                                    |
 
 **Pendências de produto no banco:**
 
 - **Excluir conta:** `trips.created_by ON DELETE RESTRICT` impede apagar quem criou viagens. Falta decidir entre transferir a posse e apagar as viagens.
 - **Capas órfãs:** ao apagar uma viagem, a capa continua no Storage. A limpeza precisa de Edge Function ou job com `service_role`.
-- **Membros sem convite:** hoje o owner adiciona membros direto por `user_id`. Isso deve ser substituído pelo fluxo de `trip_invites` com aceite.
+- **Concorrência real no aceite:** o PGlite tem uma conexão só; o `FOR UPDATE` do `accept_trip_invite` precisa de um teste com duas conexões no Postgres local do Supabase CLI.
+- **Tipos escritos à mão:** em `get_trip_invite`, os campos da viagem são `string | null` (vêm nulos para convite inválido de não membro). O `gen types` marca como não nulos; reaplicar o ajuste depois de `npm run db:types`.
 - **Duplicação ao criar:** a criação de viagem não é idempotente; um timeout seguido de reenvio pode duplicar. Uma solução é gerar o `id` no cliente, o que exige grant de insert em `id`.
 
 ### Proposta (ainda não implementado)
 
 | Tabela           | Campos principais                                                                             | Observações                                                            |
 | ---------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `trip_invites`   | `id`, `trip_id`, `email`, `role`, `token`, `expires_at`, `accepted_at`                        | aceite via função segura                                               |
 | `expenses`       | `id`, `trip_id`, `paid_by`, `amount_cents`, `currency`, `category`, `description`, `spent_at` | `CHECK (amount_cents > 0)`                                             |
 | `expense_splits` | `expense_id`, `user_id`, `amount_cents`                                                       | soma das partes = `expenses.amount_cents` (validada em função/trigger) |
 

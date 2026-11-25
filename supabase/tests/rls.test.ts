@@ -299,16 +299,28 @@ describe('anon', () => {
 })
 
 describe('helpers SECURITY DEFINER', () => {
-  it('nenhum fica no schema public executável por anon ou authenticated', async () => {
-    const rows = await superSelect<{ name: string }>(
+  it('no schema public, só as RPCs de convite são executáveis, e só por authenticated', async () => {
+    const forAnon = await superSelect<{ name: string }>(
       `select p.proname as name
        from pg_proc p
        where p.pronamespace = 'public'::regnamespace
          and p.prosecdef
-         and (has_function_privilege('anon', p.oid, 'execute')
-              or has_function_privilege('authenticated', p.oid, 'execute'))`,
+         and has_function_privilege('anon', p.oid, 'execute')`,
     )
-    expect(rows).toEqual([])
+    expect(forAnon).toEqual([])
+    const forAuthenticated = await superSelect<{ name: string }>(
+      `select p.proname as name
+       from pg_proc p
+       where p.pronamespace = 'public'::regnamespace
+         and p.prosecdef
+         and has_function_privilege('authenticated', p.oid, 'execute')
+       order by 1`,
+    )
+    expect(forAuthenticated.map((r) => r.name)).toEqual([
+      'accept_trip_invite',
+      'create_trip_invite',
+      'get_trip_invite',
+    ])
   })
 
   it('todos têm search_path vazio', async () => {
@@ -378,7 +390,7 @@ describe('papéis: viewer, editor e owner', () => {
         ),
       ).toBe(0)
     }
-    // Também não pode se reinserir nem inserir outra pessoa.
+    // Também não pode se reinserir nem inserir outra pessoa (sem GRANT de INSERT).
     const c = await signUp(db, 'c')
     await expect(
       mutateAs(
@@ -387,7 +399,7 @@ describe('papéis: viewer, editor e owner', () => {
         "insert into public.trip_members (trip_id, user_id, role) values ($1, $2, 'editor')",
         [trip, c],
       ),
-    ).rejects.toMatchObject(RLS_VIOLATION)
+    ).rejects.toMatchObject(PERMISSION_DENIED)
 
     const rows = await superSelect<{ role: string }>(
       'select role from public.trip_members where trip_id = $1 and user_id = $2',
@@ -408,8 +420,46 @@ describe('papéis: viewer, editor e owner', () => {
           'insert into public.trip_members (trip_id, user_id, role) values ($1, $2, $3)',
           [trip, b, role],
         ),
-      ).rejects.toMatchObject(RLS_VIOLATION)
+      ).rejects.toMatchObject(PERMISSION_DENIED)
     }
+    expect(
+      await superSelect('select 1 from public.trip_members where trip_id = $1 and user_id = $2', [
+        trip,
+        b,
+      ]),
+    ).toHaveLength(0)
+  })
+
+  it('owner NÃO consegue inserir membro diretamente (só por convite)', async () => {
+    const a = await signUp(db, 'a')
+    const b = await signUp(db, 'b')
+    const trip = await createTrip(db, a)
+    for (const role of ['viewer', 'editor']) {
+      await expect(
+        mutateAs(
+          db,
+          a,
+          'insert into public.trip_members (trip_id, user_id, role) values ($1, $2, $3)',
+          [trip, b, role],
+        ),
+      ).rejects.toMatchObject(PERMISSION_DENIED)
+    }
+    // Nem a política antiga nem o GRANT de INSERT (tabela ou coluna) existem mais.
+    const policies = await superSelect(
+      "select 1 from pg_policies where tablename = 'trip_members' and cmd = 'INSERT'",
+    )
+    expect(policies).toHaveLength(0)
+    const privileges = await superSelect<{ table_insert: boolean; column_insert: boolean }>(
+      `select has_table_privilege('authenticated', 'public.trip_members', 'insert') as table_insert,
+              has_any_column_privilege('authenticated', 'public.trip_members', 'insert') as column_insert`,
+    )
+    expect(privileges).toEqual([{ table_insert: false, column_insert: false }])
+    expect(
+      await superSelect('select 1 from public.trip_members where trip_id = $1 and user_id = $2', [
+        trip,
+        b,
+      ]),
+    ).toHaveLength(0)
   })
 
   it('owner promove B a editor: B atualiza, mas não apaga nem gerencia membros', async () => {
@@ -441,7 +491,7 @@ describe('papéis: viewer, editor e owner', () => {
         "insert into public.trip_members (trip_id, user_id, role) values ($1, $2, 'viewer')",
         [trip, c],
       ),
-    ).rejects.toMatchObject(RLS_VIOLATION)
+    ).rejects.toMatchObject(PERMISSION_DENIED)
 
     const rows = await superSelect<{ title: string }>(
       'select title from public.trips where id = $1',
@@ -490,7 +540,7 @@ describe('papéis: viewer, editor e owner', () => {
         "insert into public.trip_members (trip_id, user_id, role) values ($1, $2, 'owner')",
         [trip, c],
       ),
-    ).rejects.toMatchObject(RLS_VIOLATION)
+    ).rejects.toMatchObject(PERMISSION_DENIED)
     await expect(
       mutateAs(
         db,
@@ -531,7 +581,7 @@ describe('papéis: viewer, editor e owner', () => {
         "insert into public.trip_members (trip_id, user_id, role) values ($1, $2, 'viewer')",
         [tripA, b],
       ),
-    ).rejects.toMatchObject(RLS_VIOLATION)
+    ).rejects.toMatchObject(PERMISSION_DENIED)
     // Nem altera o papel de membro da viagem alheia.
     expect(
       await mutateAs(
@@ -594,15 +644,35 @@ describe('papéis: viewer, editor e owner', () => {
     const upsert = `insert into public.trip_members (trip_id, user_id, role) values ($1, $2, $3)
        on conflict (trip_id, user_id) do update set role = excluded.role`
 
+    // Sem GRANT de INSERT, todo upsert é negado antes da RLS, inclusive o do owner.
     // Owner tentando promover um membro existente ou criar um owner novo.
-    await expect(mutateAs(db, a, upsert, [trip, b, 'owner'])).rejects.toMatchObject(RLS_VIOLATION)
-    await expect(mutateAs(db, a, upsert, [trip, c, 'owner'])).rejects.toMatchObject(RLS_VIOLATION)
+    await expect(mutateAs(db, a, upsert, [trip, b, 'owner'])).rejects.toMatchObject(
+      PERMISSION_DENIED,
+    )
+    await expect(mutateAs(db, a, upsert, [trip, c, 'owner'])).rejects.toMatchObject(
+      PERMISSION_DENIED,
+    )
     // Editor tentando se promover a owner.
-    await expect(mutateAs(db, b, upsert, [trip, b, 'owner'])).rejects.toMatchObject(RLS_VIOLATION)
+    await expect(mutateAs(db, b, upsert, [trip, b, 'owner'])).rejects.toMatchObject(
+      PERMISSION_DENIED,
+    )
     // Owner tentando se rebaixar pela própria linha.
-    await expect(mutateAs(db, a, upsert, [trip, a, 'viewer'])).rejects.toMatchObject(RLS_VIOLATION)
-    // Caminho legítimo: owner troca o papel de B para viewer via upsert.
-    expect(await mutateAs(db, a, upsert, [trip, b, 'viewer'])).toBe(1)
+    await expect(mutateAs(db, a, upsert, [trip, a, 'viewer'])).rejects.toMatchObject(
+      PERMISSION_DENIED,
+    )
+    // Nem o upsert "legítimo" de troca de papel passa mais.
+    await expect(mutateAs(db, a, upsert, [trip, b, 'viewer'])).rejects.toMatchObject(
+      PERMISSION_DENIED,
+    )
+    // Caminho legítimo: owner troca o papel de B para viewer via update.
+    expect(
+      await mutateAs(
+        db,
+        a,
+        "update public.trip_members set role = 'viewer' where trip_id = $1 and user_id = $2",
+        [trip, b],
+      ),
+    ).toBe(1)
 
     const rows = await superSelect<{ user_id: string; role: string }>(
       'select user_id, role from public.trip_members where trip_id = $1 order by role',

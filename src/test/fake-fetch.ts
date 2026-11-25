@@ -5,7 +5,7 @@ export interface FakeRoute {
   /** Trecho do caminho da URL (ex.: '/rest/v1/trips'). */
   path: string
   /** Resposta; `'network-error'` simula falha de rede (fetch rejeita). */
-  respond: { status: number; body?: unknown } | 'network-error'
+  respond: { status: number; body?: unknown; headers?: Record<string, string> } | 'network-error'
 }
 
 /**
@@ -19,10 +19,10 @@ export function fakeFetch(routes: readonly FakeRoute[]) {
     const route = routes.find((item) => item.method === method && url.pathname.includes(item.path))
     if (!route) return Response.json({ message: 'rota não prevista no teste' }, { status: 500 })
     if (route.respond === 'network-error') throw new TypeError('Failed to fetch')
-    const { status, body } = route.respond
+    const { status, body, headers } = route.respond
     return status === 204 || body === undefined
-      ? new Response(null, { status })
-      : Response.json(body, { status })
+      ? new Response(null, { status, ...(headers ? { headers } : {}) })
+      : Response.json(body, { status, ...(headers ? { headers } : {}) })
   })
 }
 

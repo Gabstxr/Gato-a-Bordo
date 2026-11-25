@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatDateRange,
   formatDuration,
+  formatInstant,
   getGreeting,
   parseDateOnly,
   toDateOnly,
@@ -109,5 +110,23 @@ describe('getGreeting', () => {
   it('muda de faixa exatamente na hora cheia', () => {
     expect(getGreeting(at(11, 59))).toBe('Bom dia')
     expect(getGreeting(at(17, 59))).toBe('Boa tarde')
+  })
+})
+
+describe('formatInstant', () => {
+  const NOW = new Date(2026, 10, 24)
+
+  it('no ano atual: dia, mês e hora, sem ano', () => {
+    const text = formatInstant('2026-12-01T14:30:00', NOW)
+    expect(text).toMatch(/1.*dez.*14:30/)
+    expect(text).not.toContain('2026')
+  })
+
+  it('em outro ano: inclui o ano', () => {
+    expect(formatInstant('2027-01-05T14:30:00', NOW)).toContain('2027')
+  })
+
+  it('instante inválido vira texto vazio', () => {
+    expect(formatInstant('não é data', NOW)).toBe('')
   })
 })

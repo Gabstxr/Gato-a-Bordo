@@ -1,4 +1,5 @@
 import { reportError } from '@/lib/report-error'
+import { failureReasonFromStatus, type FailureReason } from '@/lib/request-failure'
 import type { TripbookClient } from '@/lib/supabase'
 import type { Database } from '@/types/database'
 
@@ -85,7 +86,7 @@ export async function fetchTrip(client: TripbookClient, tripId: string): Promise
  * `network`: a requisição não chegou ao servidor (a viagem pode ou não ter sido criada).
  * `server`: o servidor respondeu recusando (validação, permissão, erro interno).
  */
-export type CreateTripFailure = 'network' | 'server'
+export type CreateTripFailure = FailureReason
 
 export type CreateTripResult =
   | { ok: true; tripId: string; coverUploadFailed: boolean }
@@ -114,8 +115,7 @@ export async function createTrip(
     const { data, error, status } = await client.from('trips').insert(insert).select().single()
     if (error) {
       reportError(error, 'trips:create')
-      // O PostgREST devolve status 0 quando o fetch falhou (sem resposta do servidor).
-      return { ok: false, reason: status === 0 ? 'network' : 'server' }
+      return { ok: false, reason: failureReasonFromStatus(status) }
     }
     tripId = data.id
   } catch (error) {
