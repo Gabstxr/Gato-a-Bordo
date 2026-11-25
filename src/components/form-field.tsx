@@ -39,7 +39,7 @@ export function FormField({
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <Label htmlFor={id}>
+      <Label htmlFor={id} id={`${id}-rotulo`}>
         {label}
         {optional ? <span className="font-normal text-muted-foreground"> (opcional)</span> : null}
       </Label>

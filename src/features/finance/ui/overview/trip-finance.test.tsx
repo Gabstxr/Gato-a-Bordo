@@ -56,6 +56,7 @@ function member(
 const DINNER = {
   id: 'e1',
   paid_by: CAIO,
+  paid_by_household_id: null,
   amount_cents: 30000,
   description: 'Jantar',
   category: 'alimentacao',
@@ -392,6 +393,99 @@ describe('TripFinancePage: despesas', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(/Seu papel é de leitor/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Registrar/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('TripFinancePage: conta conjunta e seu custo', () => {
+  /** R$ 200 pagos pela conta do casal AB, divididos entre Ana e Beto. */
+  const JOINT_LUNCH = {
+    ...DINNER,
+    id: 'e2',
+    description: 'Almoço',
+    paid_by: ANA,
+    paid_by_household_id: COUPLE,
+    amount_cents: 20000,
+    expense_splits: [ANA, BETO].map((user_id) => ({ user_id, amount_cents: 10000, shares: null })),
+  }
+
+  it('rotula "pago por <núcleo> (conta conjunta)" e mostra seu custo na viagem', async () => {
+    renderPage(fakeFetch(routes({ expenses: [JOINT_LUNCH, DINNER] })))
+
+    const item = await screen.findByRole('link', { name: /Almoço/ })
+    expect(item).toHaveTextContent('pago por Casal AB (conta conjunta)')
+    expect(item).toHaveTextContent(/sua parte R\$\s*100,00/)
+    expect(screen.getByText(/Seu custo na viagem:/)).toHaveTextContent(/R\$\s*200,00/)
+  })
+
+  it('despesa conjunta entre os dois do casal não gera dívida entre eles', async () => {
+    renderPage(fakeFetch(routes({ expenses: [JOINT_LUNCH] })))
+    await screen.findByRole('heading', { name: 'Saldos' })
+    expect(screen.getByText(/Tudo certo: ninguém precisa pagar ninguém/)).toBeInTheDocument()
+  })
+
+  it('explica que o grupo com despesa conjunta fica com a composição travada', async () => {
+    renderPage(fakeFetch(routes()))
+    expect(await screen.findByText(/a composição fica travada/)).toBeInTheDocument()
+  })
+
+  it('household_has_joint_expenses ao mudar o grupo mostra a explicação em pt-BR', async () => {
+    const user = userEvent.setup()
+    const fetch = fakeFetch([
+      ...routes({ expenses: [JOINT_LUNCH] }),
+      {
+        method: 'PATCH',
+        path: PATH.members,
+        respond: { status: 400, body: { code: 'P0001', message: 'household_has_joint_expenses' } },
+      },
+    ])
+    renderPage(fetch)
+    await user.selectOptions(await screen.findByLabelText('Grupo de Caio'), COUPLE)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/composição está travada/)
+  })
+})
+
+describe('TripFinancePage: viagem de uma pessoa só', () => {
+  const SOLO_ROUTES: FakeRoute[] = [
+    {
+      method: 'GET',
+      path: PATH.members,
+      respond: { status: 200, body: [member(ANA, 'Ana', 'owner', '1', null)] },
+    },
+    { method: 'GET', path: PATH.households, respond: { status: 200, body: [] } },
+    {
+      method: 'GET',
+      path: PATH.expenses,
+      respond: {
+        status: 200,
+        body: [
+          {
+            ...DINNER,
+            paid_by: ANA,
+            amount_cents: 5000,
+            expense_splits: [{ user_id: ANA, amount_cents: 5000, shares: null }],
+          },
+        ],
+      },
+    },
+    { method: 'GET', path: PATH.settlements, respond: { status: 200, body: [] } },
+  ]
+
+  it('esconde saldos, sugestões, pagamentos e grupos; mantém total, orçamento e despesas; convida', async () => {
+    renderPage(fakeFetch(SOLO_ROUTES), { trip: { ...BASE_TRIP, budgetCents: 10000 } })
+
+    expect(await screen.findByRole('link', { name: /Jantar/ })).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Orçamento usado' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Saldos' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Quem paga quem' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Casais e famílias' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Pagamentos registrados' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText(/Convide quem vai com você/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir para Pessoas' })).toHaveAttribute(
+      'href',
+      `/viagens/${TRIP_ID}/pessoas`,
+    )
   })
 })
 

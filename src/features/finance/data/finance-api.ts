@@ -83,7 +83,7 @@ export interface FinanceSnapshot {
 }
 
 export const EXPENSE_SELECT =
-  'id,paid_by,amount_cents,description,category,spent_on,split_mode,created_at,updated_at,created_by,updated_by,expense_splits(user_id,amount_cents,shares)'
+  'id,paid_by,paid_by_household_id,amount_cents,description,category,spent_on,split_mode,created_at,updated_at,created_by,updated_by,expense_splits(user_id,amount_cents,shares)'
 
 export const SETTLEMENT_SELECT =
   'id,from_user_id,to_user_id,amount_cents,paid_at,note,created_by,created_at'
@@ -151,6 +151,8 @@ export async function fetchFinanceSnapshot(
     expenses: expenses.data.map((row): ExpenseView => ({
       id: row.id,
       paidBy: row.paid_by,
+      // Núcleo apagado entre as leituras paralelas: o motor recusa (erro transitório) e a tela refaz a busca.
+      paidByHouseholdId: row.paid_by_household_id,
       amountCents: row.amount_cents,
       shares: row.expense_splits.map((split) => ({
         userId: split.user_id,
@@ -196,7 +198,10 @@ export type FinanceCreateResult = { ok: true; id: string } | FinanceFailure
 export type CreateSettlementsResult = { ok: true; ids: string[] } | FinanceFailure
 
 export interface ExpenseInput {
+  /** Pessoa que pagou; numa conta conjunta, um membro do núcleo pagador. */
   paidBy: string
+  /** Conta conjunta: núcleo pagador; `null` quando uma pessoa paga. Sempre enviado à RPC. */
+  paidByHouseholdId: string | null
   /** Centavos, inteiro positivo. */
   amountCents: number
   description: string
@@ -293,6 +298,7 @@ export function createExpense(
       p_spent_on: input.spentOn,
       p_split_mode: input.splitMode,
       p_splits: [...input.splits],
+      p_paid_by_household_id: input.paidByHouseholdId ?? undefined,
     }),
   )
 }
@@ -313,6 +319,9 @@ export function updateExpense(
       p_spent_on: input.spentOn,
       p_split_mode: input.splitMode,
       p_splits: [...input.splits],
+      // null = pessoa. O tipo gerado do parâmetro não aceita null, então ele é omitido do JSON
+      // (undefined); o default da RPC é null e o update grava null: efeito idêntico.
+      p_paid_by_household_id: input.paidByHouseholdId ?? undefined,
     }),
   )
 }

@@ -581,7 +581,7 @@ describe('update_expense', () => {
     // Sem duas conexões no PGlite, a ordem é conferida no código-fonte da função. Comentários
     // são removidos e espaços normalizados; aliases de tabela não importam (`\w+`).
     const src = await functionSource(
-      'public.update_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb)',
+      'public.update_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid)',
     )
     const join = src.search(/join public\.trip_members \w+ on \w+\.trip_id = \w+\.trip_id/)
     const notFound = src.indexOf("message = 'expense_not_found'")
@@ -611,7 +611,7 @@ describe('update_expense', () => {
 
   it('create_expense trava a linha do autor em trip_members (FOR SHARE) ao checar o papel', async () => {
     const src = await functionSource(
-      'public.create_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb)',
+      'public.create_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid)',
     )
     const memberLock = src.search(
       /from public\.trip_members \w+ where [^;]*\.user_id = v_uid [^;]*\.role in \('owner', 'editor'\) for share;/,
@@ -1512,6 +1512,9 @@ describe('funções e RLS do módulo financeiro', () => {
           'public.trip_members_prevent_finance_orphans()'::regprocedure,
           'public.trip_members_check_household()'::regprocedure,
           'public.trip_households_check_kind()'::regprocedure,
+          'private.validate_expense_household(uuid, uuid, uuid)'::regprocedure,
+          'public.trip_households_prevent_joint_orphans()'::regprocedure,
+          'public.trip_members_guard_joint_household()'::regprocedure,
           'public.settlements_check_paid_at()'::regprocedure
         )
           and (has_function_privilege('authenticated', p.oid, 'execute')

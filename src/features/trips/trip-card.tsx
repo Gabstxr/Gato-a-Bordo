@@ -31,7 +31,8 @@ export function TripCard({ trip, headingLevel = 'h3', priority = false }: TripCa
   return (
     <article className="group relative rounded-lg has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-ring">
       <CoverImage
-        src={trip.coverUrl}
+        src={trip.cover?.url}
+        credit={trip.cover?.kind === 'unsplash' ? trip.cover.credit : undefined}
         alt=""
         ratio="4/3"
         tone={toneFor(trip.id)}

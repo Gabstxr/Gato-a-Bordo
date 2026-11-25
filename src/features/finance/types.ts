@@ -21,8 +21,10 @@ export type ParticipantRef =
 
 interface ExpenseBase {
   readonly id: string
-  /** Uma despesa é sempre paga por UMA pessoa. */
+  /** Uma despesa é sempre paga por UMA pessoa (numa conta conjunta, o titular, membro do núcleo). */
   readonly paidBy: UserId
+  /** Conta conjunta: núcleo pagador. Não altera as partes devidas, só quem pagou. */
+  readonly paidByHouseholdId?: HouseholdId | null
   readonly amountCents: number
 }
 
@@ -73,7 +75,14 @@ export type ExpenseSplitPayloadItem = {
 /** Despesa como está gravada: as partes são a fonte de verdade dos saldos. */
 export interface StoredExpense {
   readonly id: string
+  /** Pessoa que pagou; numa despesa conjunta, é membro do núcleo pagador (titular). */
   readonly paidBy: UserId
+  /**
+   * Conta conjunta: núcleo que pagou. Quando preenchido, o valor PAGO é distribuído igualmente
+   * entre os membros atuais do núcleo (resto de centavo 1 a 1, em ordem crescente de id);
+   * as partes devidas não mudam. `null` = paga a pessoa `paidBy`.
+   */
+  readonly paidByHouseholdId: HouseholdId | null
   readonly amountCents: number
   readonly shares: readonly Share[]
 }
@@ -128,6 +137,13 @@ export type SplitError =
   | {
       readonly type: 'unknown_household'
       readonly expenseId: string
+      readonly householdId: HouseholdId
+    }
+  /** `paidBy` de uma despesa conjunta não pertence ao núcleo pagador (ou o núcleo não tem membros). */
+  | {
+      readonly type: 'payer_not_in_household'
+      readonly expenseId: string
+      readonly userId: UserId
       readonly householdId: HouseholdId
     }
   | {

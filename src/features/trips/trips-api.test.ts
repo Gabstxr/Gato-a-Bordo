@@ -26,6 +26,9 @@ const TRIP_ROW = {
   currency: 'EUR',
   budget_cents: 450000,
   cover_path: null,
+  cover_url: null,
+  cover_credit_name: null,
+  cover_credit_url: null,
   created_by: '00000000-0000-4000-8000-000000000001',
   created_at: '2026-11-24T10:00:00Z',
   updated_at: '2026-11-24T10:00:00Z',
@@ -79,9 +82,35 @@ describe('createTrip', () => {
     })
   })
 
+  it('com capa do Unsplash: grava cover_url e o crédito no insert, sem usar o Storage', async () => {
+    const fetch = fakeFetch([INSERT_OK])
+    const result = await createTrip(testClient(fetch), VALUES, {
+      kind: 'unsplash',
+      photo: {
+        id: 'abc',
+        description: 'Praia',
+        imageUrl: 'https://images.unsplash.com/photo-1?w=1080&q=80',
+        thumbUrl: 'https://images.unsplash.com/photo-1?w=400',
+        photographerName: 'Ana Souza',
+        photographerUrl: 'https://unsplash.com/@ana?utm_source=tripbook&utm_medium=referral',
+        downloadLocation: 'https://api.unsplash.com/photos/abc/download',
+      },
+    })
+
+    expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: false })
+    expect(calledRoutes(fetch)).toEqual(['POST /rest/v1/trips'])
+    const body: unknown = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))
+    expect(body).toMatchObject({
+      cover_url: 'https://images.unsplash.com/photo-1?w=1080&q=80',
+      cover_credit_name: 'Ana Souza',
+      cover_credit_url: 'https://unsplash.com/@ana?utm_source=tripbook&utm_medium=referral',
+    })
+    expect(body).not.toHaveProperty('cover_path')
+  })
+
   it('com capa: envia para <id>/cover.<ext> e grava cover_path', async () => {
     const fetch = fakeFetch([INSERT_OK, UPLOAD_OK, UPDATE_OK])
-    const result = await createTrip(testClient(fetch), VALUES, cover())
+    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
 
     expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: false })
     expect(calledRoutes(fetch)).toEqual([
@@ -101,7 +130,7 @@ describe('createTrip', () => {
         respond: { status: 400, body: { code: '23514', message: 'check violation' } },
       },
     ])
-    const result = await createTrip(testClient(fetch), VALUES, cover())
+    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
 
     expect(result).toEqual({ ok: false, reason: 'server' })
     expect(calledRoutes(fetch)).toEqual(['POST /rest/v1/trips'])
@@ -123,7 +152,7 @@ describe('createTrip', () => {
         respond: { status: 403, body: { statusCode: '403', error: 'Unauthorized', message: 'x' } },
       },
     ])
-    const result = await createTrip(testClient(fetch), VALUES, cover())
+    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
 
     expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: true })
     expect(calledRoutes(fetch)).not.toContain('PATCH /rest/v1/trips')
@@ -140,7 +169,7 @@ describe('createTrip', () => {
       },
       REMOVE_OK,
     ])
-    const result = await createTrip(testClient(fetch), VALUES, cover())
+    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
 
     expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: true })
     expect(calledRoutes(fetch)).toEqual([
@@ -160,7 +189,7 @@ describe('createTrip', () => {
       { method: 'PATCH', path: '/rest/v1/trips', respond: 'network-error' },
       { method: 'DELETE', path: '/storage/v1/object/trip-covers', respond: 'network-error' },
     ])
-    const result = await createTrip(testClient(fetch), VALUES, cover())
+    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
 
     expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: true })
   })

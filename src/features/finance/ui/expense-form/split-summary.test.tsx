@@ -14,6 +14,7 @@ function raw(amount: string): ExpenseFormRaw {
     category: 'outros',
     spentOn: '2026-11-10',
     paidBy: A,
+    paidByHouseholdId: '',
     splitMode: 'by_amount',
     participants: { [A]: { included: true, amount, shares: '1' } },
   }

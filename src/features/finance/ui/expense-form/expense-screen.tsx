@@ -34,6 +34,7 @@ type ExpenseScreenProps = {
 function toInput(values: ExpenseFormValues): ExpenseInput {
   return {
     paidBy: values.paidBy,
+    paidByHouseholdId: values.paidByHouseholdId,
     amountCents: values.amountCents,
     description: values.description,
     category: values.category,

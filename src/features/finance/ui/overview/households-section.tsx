@@ -145,7 +145,10 @@ export function HouseholdsSection({
       </h3>
       <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
         Um casal ou família agrupa os saldos de quem vive junto e serve de atalho ao dividir uma
-        despesa: escolher o grupo inclui todos os membros dele.
+        despesa: escolher o grupo inclui todos os membros dele. Um grupo também pode pagar por conta
+        conjunta; enquanto tiver despesa conjunta, a composição fica travada (ninguém entra, sai ou
+        muda de grupo, e o grupo não pode ser apagado). Para mudar, edite essas despesas para
+        pagamento individual ou apague-as antes.
       </p>
 
       {mutation.error ? <FormAlert className="mt-4">{mutation.error}</FormAlert> : null}

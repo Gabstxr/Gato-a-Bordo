@@ -8,6 +8,7 @@ import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { SoloTripNotice } from '@/features/finance/ui/solo-trip-notice'
 import type { HouseholdMap } from '@/features/finance'
 import {
   EXPENSE_CATEGORIES,
@@ -23,14 +24,15 @@ import {
   type ExpenseFormInput,
   type ExpenseFormValues,
 } from './expense-form-schema'
-import { normalizeExpenseRaw } from './expense-form-values'
+import { normalizeExpenseRaw, soloExpenseValues } from './expense-form-values'
 import { ParticipantsFieldset } from './participants-fieldset'
+import { PayerField } from './payer-field'
 import { SplitModeFieldset } from './split-mode-fieldset'
 
 export type ExpenseSubmitResult = { ok: true } | { ok: false; message: string }
 
 type ExpenseFormProps = {
-  trip: { currency: string; startDate: string; endDate: string }
+  trip: { id: string; currency: string; startDate: string; endDate: string }
   members: readonly MemberView[]
   households: readonly HouseholdView[]
   householdMap: HouseholdMap
@@ -61,6 +63,9 @@ export function ExpenseForm({
   onSubmit,
 }: ExpenseFormProps) {
   const [formError, setFormError] = useState<string | null>(null)
+  // Viagem de uma pessoa só: a despesa é toda dela, sem escolher quem pagou nem como dividir.
+  const soloMember = members.length === 1 ? (members[0] ?? null) : null
+  const solo = soloMember !== null
   const groupErrorRef = useRef<HTMLParagraphElement>(null)
   const formErrorRef = useRef<HTMLDivElement>(null)
 
@@ -77,7 +82,7 @@ export function ExpenseForm({
 
   const form = useForm<ExpenseFormInput, unknown, ExpenseFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: initialValues,
+    defaultValues: soloMember ? soloExpenseValues(initialValues, soloMember.userId) : initialValues,
   })
   const {
     register,
@@ -88,7 +93,11 @@ export function ExpenseForm({
 
   const raw = useWatch({
     control,
-    compute: (values) => normalizeExpenseRaw(values, initialValues),
+    compute: (values) =>
+      normalizeExpenseRaw(
+        values,
+        soloMember ? soloExpenseValues(initialValues, soloMember.userId) : initialValues,
+      ),
   })
   const preview = useMemo(() => previewSplit(raw, rules), [raw, rules])
   const bounds = tripDateWindow(trip.startDate, trip.endDate)
@@ -170,37 +179,35 @@ export function ExpenseForm({
               </NativeSelect>
             )}
           </FormField>
-          <FormField
-            id="despesa-pagador"
-            label="Quem pagou"
-            hint="Uma pessoa paga; a divisão é feita abaixo."
-            error={errors.paidBy?.message}
-          >
-            {(control) => (
-              <NativeSelect {...control} {...register('paidBy')}>
-                {members.map((member) => (
-                  <option key={member.userId} value={member.userId}>
-                    {member.userId === currentUserId
-                      ? `${member.displayName} (você)`
-                      : member.displayName}
-                  </option>
-                ))}
-              </NativeSelect>
-            )}
-          </FormField>
+          {solo ? null : (
+            <PayerField
+              members={members}
+              households={households}
+              currentUserId={currentUserId}
+              paidBy={raw.paidBy}
+              paidByHouseholdId={raw.paidByHouseholdId}
+              error={errors.paidBy?.message}
+            />
+          )}
         </div>
 
-        <SplitModeFieldset />
+        {solo ? (
+          <SoloTripNotice tripId={trip.id} />
+        ) : (
+          <>
+            <SplitModeFieldset />
 
-        <ParticipantsFieldset
-          members={members}
-          households={households}
-          currentUserId={currentUserId}
-          rules={rules}
-          raw={raw}
-          preview={preview}
-          errorRef={groupErrorRef}
-        />
+            <ParticipantsFieldset
+              members={members}
+              households={households}
+              currentUserId={currentUserId}
+              rules={rules}
+              raw={raw}
+              preview={preview}
+              errorRef={groupErrorRef}
+            />
+          </>
+        )}
 
         {formError ? (
           <div ref={formErrorRef} tabIndex={-1} className="outline-none">

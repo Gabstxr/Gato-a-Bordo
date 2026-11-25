@@ -68,6 +68,7 @@ afterEach(() => {
 const DINNER = {
   id: EXPENSE_ID,
   paid_by: CAIO,
+  paid_by_household_id: null,
   amount_cents: 30000,
   description: 'Jantar',
   category: 'alimentacao',
@@ -87,6 +88,7 @@ const DINNER = {
 const COFFEE = {
   id: 'e2',
   paid_by: ANA,
+  paid_by_household_id: HOUSEHOLD_ID,
   amount_cents: 500,
   description: 'Café',
   category: 'categoria-antiga',
@@ -179,7 +181,7 @@ describe('fetchFinanceSnapshot', () => {
     )
     const expenses = callTo(fetch, PATHS.expenses)
     expect(expenses.searchParams.get('select')).toBe(
-      'id,paid_by,amount_cents,description,category,spent_on,split_mode,created_at,updated_at,created_by,updated_by,expense_splits(user_id,amount_cents,shares)',
+      'id,paid_by,paid_by_household_id,amount_cents,description,category,spent_on,split_mode,created_at,updated_at,created_by,updated_by,expense_splits(user_id,amount_cents,shares)',
     )
     expect(expenses.searchParams.get('order')).toBe('spent_on.desc,created_at.desc')
     expect(expenses.searchParams.get('trip_id')).toBe(`eq.${TRIP_ID}`)
@@ -223,6 +225,7 @@ describe('fetchFinanceSnapshot', () => {
     expect(snapshot.expenses[0]).toEqual({
       id: EXPENSE_ID,
       paidBy: CAIO,
+      paidByHouseholdId: null,
       amountCents: 30000,
       shares: [
         { userId: ANA, amountCents: 10000 },
@@ -240,7 +243,12 @@ describe('fetchFinanceSnapshot', () => {
       updatedBy: null,
     })
     // categoria fora da lista cai em "outros"; fora de by_share não há cotas
-    expect(snapshot.expenses[1]).toMatchObject({ category: 'outros', sharesPerUser: null })
+    expect(snapshot.expenses[1]).toMatchObject({
+      category: 'outros',
+      sharesPerUser: null,
+      paidBy: ANA,
+      paidByHouseholdId: HOUSEHOLD_ID,
+    })
     expect(snapshot.settlements).toEqual([
       {
         id: SETTLEMENT_ID,
@@ -290,6 +298,7 @@ describe('createExpense / updateExpense', () => {
     if (!payload.ok) throw new Error('payload inválido no teste')
     return {
       paidBy: CAIO,
+      paidByHouseholdId: null,
       amountCents: 30000,
       description: 'Jantar',
       category: 'alimentacao',
@@ -323,6 +332,35 @@ describe('createExpense / updateExpense', () => {
         { user_id: CAIO, amount_cents: 10000, shares: 1 },
       ],
     })
+  })
+
+  it('create_expense: conta conjunta envia o núcleo em p_paid_by_household_id', async () => {
+    const fetch = fakeFetch([
+      { method: 'POST', path: PATHS.createExpense, respond: { status: 200, body: EXPENSE_ID } },
+    ])
+    await createExpense(testClient(fetch), TRIP_ID, {
+      ...buildInput(),
+      paidBy: ANA,
+      paidByHouseholdId: HOUSEHOLD_ID,
+    })
+    expect(requestBody(fetch)).toMatchObject({
+      p_paid_by: ANA,
+      p_paid_by_household_id: HOUSEHOLD_ID,
+    })
+  })
+
+  it('update_expense: pessoa pagando omite o parâmetro (default null da RPC) e conjunta o envia', async () => {
+    const fetch = fakeFetch([
+      { method: 'POST', path: PATHS.updateExpense, respond: { status: 200, body: EXPENSE_ID } },
+    ])
+    await updateExpense(testClient(fetch), EXPENSE_ID, buildInput())
+    expect(requestBody(fetch)).not.toHaveProperty('p_paid_by_household_id')
+    await updateExpense(testClient(fetch), EXPENSE_ID, {
+      ...buildInput(),
+      paidBy: ANA,
+      paidByHouseholdId: HOUSEHOLD_ID,
+    })
+    expect(requestBody(fetch, 1)).toHaveProperty('p_paid_by_household_id', HOUSEHOLD_ID)
   })
 
   it('update_expense: POST com o id da despesa em vez da viagem', async () => {

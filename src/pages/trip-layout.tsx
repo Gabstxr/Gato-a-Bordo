@@ -89,7 +89,9 @@ export function TripLayout() {
       <header className="lg:mx-auto lg:max-w-5xl lg:px-12 lg:pt-10">
         <div className="relative">
           <CoverImage
-            src={trip.coverUrl}
+            src={trip.cover?.url}
+            credit={trip.cover?.kind === 'unsplash' ? trip.cover.credit : undefined}
+            creditPosition="top-right"
             alt=""
             ratio="none"
             priority

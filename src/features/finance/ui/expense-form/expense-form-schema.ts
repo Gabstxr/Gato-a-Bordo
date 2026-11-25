@@ -19,6 +19,7 @@ const expenseFormShape = z.object({
   category: z.string(),
   spentOn: z.string(),
   paidBy: z.string(),
+  paidByHouseholdId: z.string(),
   splitMode: z.enum(SPLIT_MODES),
   participants: z.record(z.string(), participantSchema),
 })

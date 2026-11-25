@@ -4,7 +4,8 @@ import { splitExpense } from '@/features/finance'
 import type { ExpenseView, MemberView } from '@/features/finance/data/finance-api'
 
 import { emptyParticipants, type ExpenseFormRaw } from './expense-form-model'
-import { normalizeExpenseRaw, valuesFromExpense } from './expense-form-values'
+import { payerForHousehold } from './expense-form-model'
+import { normalizeExpenseRaw, soloExpenseValues, valuesFromExpense } from './expense-form-values'
 
 const A = 'a-ana'
 const B = 'b-beto'
@@ -19,6 +20,7 @@ function expense(overrides: Partial<ExpenseView>): ExpenseView {
   return {
     id: 'e1',
     paidBy: C,
+    paidByHouseholdId: null,
     amountCents: 10000,
     description: 'Jantar',
     category: 'alimentacao',
@@ -102,6 +104,7 @@ describe('normalizeExpenseRaw', () => {
     category: 'outros',
     spentOn: '2026-11-10',
     paidBy: A,
+    paidByHouseholdId: '',
     splitMode: 'equal',
     participants: emptyParticipants([A, B], true),
   }
@@ -129,5 +132,38 @@ describe('normalizeExpenseRaw', () => {
   it('ignora participantes que não existem nos iniciais', () => {
     const result = normalizeExpenseRaw({ participants: { fantasma: { included: true } } }, initial)
     expect(Object.keys(result.participants)).toEqual([A, B])
+  })
+})
+
+describe('payerForHousehold', () => {
+  const inHousehold = (userId: string): MemberView => ({ ...member(userId), householdId: 'h1' })
+  const couple = [inHousehold(B), inHousehold(A), member(C)]
+
+  it('usa o usuário atual quando ele está no núcleo', () => {
+    expect(payerForHousehold('h1', couple, B)).toBe(B)
+  })
+
+  it('senão usa o primeiro membro do núcleo por id', () => {
+    expect(payerForHousehold('h1', couple, C)).toBe(A)
+  })
+
+  it('núcleo sem membros devolve null', () => {
+    expect(payerForHousehold('h9', couple, A)).toBeNull()
+  })
+})
+
+describe('soloExpenseValues', () => {
+  it('força pagador, divisão igual e só o próprio membro', () => {
+    const raw = valuesFromExpense(
+      expense({
+        paidByHouseholdId: 'h1',
+        splitMode: 'by_amount',
+        shares: [{ userId: A, amountCents: 10000 }],
+      }),
+      members,
+    )
+    const solo = soloExpenseValues(raw, A)
+    expect(solo).toMatchObject({ paidBy: A, paidByHouseholdId: '', splitMode: 'equal' })
+    expect(Object.keys(solo.participants)).toEqual([A])
   })
 })

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/use-auth'
 import { NewTripForm, type NewTripSubmitResult } from '@/features/trips/new-trip-form'
 import type { TripFormValues } from '@/features/trips/trip-form-schema'
+import type { CoverChoice } from '@/features/trips/types'
 import { createTrip, type CreateTripFailure } from '@/features/trips/trips-api'
 import { notifyTripsChanged } from '@/features/trips/trips-events'
 import { useDocumentTitle } from '@/hooks/use-document-title'
@@ -26,7 +27,7 @@ export function NewTripPage() {
   const client = auth.status === 'signed-in' ? auth.client : null
 
   const handleSubmit = useCallback(
-    async (values: TripFormValues, cover: File | null): Promise<NewTripSubmitResult> => {
+    async (values: TripFormValues, cover: CoverChoice | null): Promise<NewTripSubmitResult> => {
       if (!client) {
         return { ok: false, message: 'Sua sessão terminou. Entre de novo para criar a viagem.' }
       }

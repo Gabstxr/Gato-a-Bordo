@@ -1,11 +1,28 @@
 import type { Tables } from '@/types/database'
 
-import type { Trip } from './types'
+import type { Trip, TripCover } from './types'
 
 export type TripRow = Tables<'trips'>
 
-/** Converte a linha de `trips` (snake_case) no modelo da interface. Função pura. */
-export function mapTripRow(row: TripRow, coverUrl?: string): Trip {
+/** Capa da linha: foto do Unsplash (com crédito) ou a URL assinada do arquivo, se houver. */
+function mapCover(row: TripRow, signedUrl: string | undefined): TripCover | undefined {
+  // O banco garante crédito junto de `cover_url`; sem ele, a foto não é exibida.
+  if (row.cover_url && row.cover_credit_name && row.cover_credit_url) {
+    return {
+      kind: 'unsplash',
+      url: row.cover_url,
+      credit: { name: row.cover_credit_name, url: row.cover_credit_url },
+    }
+  }
+  if (signedUrl) return { kind: 'storage', url: signedUrl }
+  return undefined
+}
+
+/**
+ * Converte a linha de `trips` (snake_case) no modelo da interface. Função pura.
+ * `signedCoverUrl` é a URL assinada do `cover_path`, quando a viagem tem capa enviada.
+ */
+export function mapTripRow(row: TripRow, signedCoverUrl?: string): Trip {
   const trip: Trip = {
     id: row.id,
     title: row.title,
@@ -15,7 +32,8 @@ export function mapTripRow(row: TripRow, coverUrl?: string): Trip {
     currency: row.currency,
     budgetCents: row.budget_cents,
   }
-  if (coverUrl) trip.coverUrl = coverUrl
+  const cover = mapCover(row, signedCoverUrl)
+  if (cover) trip.cover = cover
   return trip
 }
 

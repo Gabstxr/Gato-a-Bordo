@@ -6,7 +6,12 @@ import { Label } from '@/components/ui/label'
 import type { HouseholdView, MemberView } from '@/features/finance/data/finance-api'
 import { formatCents } from '@/lib/money'
 
-import type { ExpenseFormRaw, ExpenseRules, SplitPreview } from './expense-form-model'
+import {
+  jointHasNoDebt,
+  type ExpenseFormRaw,
+  type ExpenseRules,
+  type SplitPreview,
+} from './expense-form-model'
 import type { ExpenseFormInput, ExpenseFormValues } from './expense-form-schema'
 import { HouseholdShortcut } from './household-shortcut'
 import { SplitSummary } from './split-summary'
@@ -50,6 +55,13 @@ export function ParticipantsFieldset({
   const partByUser = new Map(
     preview.kind === 'ok' ? preview.parts.map((part) => [part.userId, part.amountCents]) : [],
   )
+
+  const payerHousehold = households.find((household) => household.id === raw.paidByHouseholdId)
+  const jointNote = payerHousehold
+    ? jointHasNoDebt(raw, rules.ctx, preview)
+      ? `Pago pela conta conjunta de ${payerHousehold.name} — sem dívida entre vocês nesta despesa.`
+      : `Pago pela conta conjunta de ${payerHousehold.name}: o valor pago conta igualmente para cada pessoa do grupo e as partes devidas diferem disso, então pode sobrar um acerto entre vocês.`
+    : null
 
   const groups = households
     .map((household) => ({
@@ -179,7 +191,13 @@ export function ParticipantsFieldset({
         </p>
       ) : null}
 
-      <SplitSummary raw={raw} preview={preview} ctx={rules.ctx} currency={rules.currency} />
+      <SplitSummary
+        raw={raw}
+        preview={preview}
+        ctx={rules.ctx}
+        currency={rules.currency}
+        jointNote={jointNote}
+      />
     </fieldset>
   )
 }

@@ -126,11 +126,14 @@ function randomExpense(
   const id = `e${index}`
   const paidBy = members[randInt(rng, 0, members.length - 1)] as string
   const mode = randInt(rng, 0, 2)
+  // ~35% das despesas de quem tem núcleo são pagas pela conta conjunta do núcleo.
+  const payerHousehold = householdIds[groups.findIndex((group) => group.includes(paidBy))] ?? null
+  const joint = payerHousehold !== null && rng() < 0.35 ? { paidByHouseholdId: payerHousehold } : {}
 
   if (mode === 2) {
     const participants = randomAmountParts(rng, pickSome(rng, members))
     const amountCents = participants.reduce((sum, p) => sum + p.amountCents, 0)
-    return { id, paidBy, amountCents, splitMode: 'by_amount', participants }
+    return { id, paidBy, ...joint, amountCents, splitMode: 'by_amount', participants }
   }
 
   const amountCents = randomTotal(rng)
@@ -144,10 +147,13 @@ function randomExpense(
     if (householdId !== null && rng() < 0.5) refs.push(household(householdId))
     else for (const userId of pickSome(rng, group)) refs.push(person(userId))
   }
-  if (mode === 0) return { id, paidBy, amountCents, splitMode: 'equal', participants: refs }
+  if (mode === 0) {
+    return { id, paidBy, ...joint, amountCents, splitMode: 'equal', participants: refs }
+  }
   return {
     id,
     paidBy,
+    ...joint,
     amountCents,
     splitMode: 'by_share',
     participants: refs.map((ref) => ({ ...ref, shares: randomShares(rng) })),
@@ -239,6 +245,7 @@ export function toStoredExpenses(
     stored.push({
       id: expense.id,
       paidBy: expense.paidBy,
+      paidByHouseholdId: expense.paidByHouseholdId ?? null,
       amountCents: expense.amountCents,
       shares: parts.value.map(({ userId, amountCents }) => ({ userId, amountCents })),
     })
@@ -262,5 +269,6 @@ export function computeBalancesByResplit(
     expenses: stored.value,
     settlements: input.settlements,
     members: input.members,
+    households: input.households,
   })
 }

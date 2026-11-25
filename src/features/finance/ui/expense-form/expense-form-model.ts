@@ -1,6 +1,8 @@
 import {
   buildExpenseSplitsPayload,
   err,
+  membersOfHousehold,
+  splitPaid,
   MAX_CENTS,
   MAX_SHARES,
   MAX_SPLITS,
@@ -14,7 +16,12 @@ import {
   type SplitPart,
   type TripContext,
 } from '@/features/finance'
-import { isExpenseCategory, type ExpenseCategory } from '@/features/finance/data/finance-api'
+import { compareIds } from '@/features/finance/cents'
+import {
+  isExpenseCategory,
+  type ExpenseCategory,
+  type MemberView,
+} from '@/features/finance/data/finance-api'
 import { parseDateOnly, toDateOnly, tripDateWindow } from '@/lib/dates'
 import { formatCents, parseMoneyToCents } from '@/lib/money'
 
@@ -37,6 +44,8 @@ export interface ExpenseFormRaw {
   category: string
   spentOn: string
   paidBy: string
+  /** Conta conjunta: id do núcleo pagador; vazio quando uma pessoa paga. */
+  paidByHouseholdId: string
   splitMode: SplitModeValue
   /** Por `userId`. */
   participants: Record<string, ParticipantRaw>
@@ -109,7 +118,12 @@ function engineExpense(
   amountCents: number,
   issues: FormIssue[],
 ): Expense {
-  const base = { id: expenseId, paidBy: raw.paidBy, amountCents }
+  const base = {
+    id: expenseId,
+    paidBy: raw.paidBy,
+    paidByHouseholdId: raw.paidByHouseholdId === '' ? null : raw.paidByHouseholdId,
+    amountCents,
+  }
   const ids = includedIds(raw, ctx)
 
   if (raw.splitMode === 'by_amount') {
@@ -177,6 +191,7 @@ export function splitErrorToIssue(error: SplitError, rules: ExpenseRules): FormI
         message: 'Há alguém inválido na divisão. Atualize a página e tente de novo.',
       }
     case 'payer_not_member':
+    case 'payer_not_in_household':
       return { path: ['paidBy'], message: 'Escolha quem pagou entre as pessoas da viagem.' }
     case 'amount_mismatch': {
       const diff = error.expectedCents - error.actualCents
@@ -204,6 +219,49 @@ export function splitErrorToIssue(error: SplitError, rules: ExpenseRules): FormI
         message: `Uma despesa pode ter no máximo ${String(MAX_SPLITS)} pessoas.`,
       }
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Conta conjunta
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Titular (`paid_by`) ao escolher a conta conjunta de um núcleo: o usuário atual se ele está no
+ * núcleo; senão o primeiro membro do núcleo por id. `null` se o núcleo não tem membros.
+ */
+export function payerForHousehold(
+  householdId: string,
+  members: readonly MemberView[],
+  currentUserId: string,
+): string | null {
+  const ids = members
+    .filter((member) => member.householdId === householdId)
+    .map((member) => member.userId)
+    .sort(compareIds)
+  return ids.includes(currentUserId) ? currentUserId : (ids[0] ?? null)
+}
+
+/**
+ * Despesa conjunta sem dívida entre os membros do núcleo: a prévia está ok e, para cada pessoa,
+ * a parte devida é igual à parte paga (mesma distribuição do motor: `splitPaid`). Quem está
+ * fora do núcleo só entra se não deve nada.
+ */
+export function jointHasNoDebt(
+  raw: ExpenseFormRaw,
+  ctx: TripContext,
+  preview: SplitPreview,
+): boolean {
+  if (raw.paidByHouseholdId === '' || preview.kind !== 'ok') return false
+  const total = parseMoneyToCents(raw.amount)
+  if (total === null) return false
+  const owners = membersOfHousehold(raw.paidByHouseholdId, ctx.members, ctx.households)
+  if (owners.length === 0) return false
+  const paid = new Map(splitPaid(BigInt(total), [...owners].sort(compareIds)))
+  const owed = new Map(preview.parts.map((part) => [part.userId, BigInt(part.amountCents)]))
+  for (const id of new Set([...paid.keys(), ...owed.keys()])) {
+    if ((paid.get(id) ?? 0n) !== (owed.get(id) ?? 0n)) return false
+  }
+  return true
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -257,6 +315,8 @@ export interface ParsedExpense {
   category: ExpenseCategory
   spentOn: string
   paidBy: string
+  /** Conta conjunta: núcleo pagador; `null` quando uma pessoa paga. */
+  paidByHouseholdId: string | null
   splitMode: SplitModeValue
   /** Saída de `buildExpenseSplitsPayload` (o `p_splits` da RPC). */
   splits: ExpenseSplitPayloadItem[]
@@ -298,6 +358,14 @@ export function validateExpenseForm(
 
   if (!rules.ctx.members.includes(raw.paidBy)) {
     issues.push({ path: ['paidBy'], message: 'Escolha quem pagou.' })
+  } else if (
+    raw.paidByHouseholdId !== '' &&
+    rules.ctx.households.get(raw.paidBy) !== raw.paidByHouseholdId
+  ) {
+    issues.push({
+      path: ['paidBy'],
+      message: 'Escolha quem pagou entre as pessoas da conta conjunta.',
+    })
   }
 
   const category = isExpenseCategory(raw.category) ? raw.category : null
@@ -328,6 +396,7 @@ export function validateExpenseForm(
       category,
       spentOn: raw.spentOn,
       paidBy: raw.paidBy,
+      paidByHouseholdId: raw.paidByHouseholdId === '' ? null : raw.paidByHouseholdId,
       splitMode: raw.splitMode,
       splits,
     },

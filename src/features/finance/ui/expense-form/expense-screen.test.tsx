@@ -55,6 +55,7 @@ function financeRoutes(myRole: 'owner' | 'viewer', expenses: unknown[] = []): Fa
 const SAVED_BY_SHARE = {
   id: 'e1',
   paid_by: CAIO,
+  paid_by_household_id: null,
   amount_cents: 40000,
   description: 'Hospedagem',
   category: 'hospedagem',
@@ -168,7 +169,7 @@ describe('ExpenseScreen: nova despesa', () => {
     ])
     await fillBasics(user)
     await user.selectOptions(screen.getByLabelText('Categoria'), 'alimentacao')
-    await user.selectOptions(screen.getByLabelText('Quem pagou'), CAIO)
+    await user.selectOptions(screen.getByLabelText('Quem pagou'), `person:${CAIO}`)
     const date = screen.getByLabelText('Data')
     await user.clear(date)
     await user.type(date, '2026-11-10')
@@ -252,6 +253,170 @@ describe('ExpenseScreen: nova despesa', () => {
   })
 })
 
+describe('ExpenseScreen: conta conjunta', () => {
+  const editPath = `${LIST_PATH}/despesas/e1`
+
+  it('oferece "<núcleo> (conta conjunta)" em um grupo próprio, depois das pessoas', async () => {
+    renderScreen(financeRoutes('owner'))
+    const select = await screen.findByLabelText('Quem pagou')
+    expect(within(select).getByRole('group', { name: 'Pessoas' })).toBeInTheDocument()
+    const joint = within(select).getByRole('group', { name: 'Contas conjuntas' })
+    expect(within(joint).getByRole('option', { name: 'Ana e Beto (conta conjunta)' })).toBeVisible()
+  })
+
+  it('escolher a conta conjunta: paid_by = usuário atual, núcleo enviado e nota na prévia', async () => {
+    const user = userEvent.setup()
+    const { fetch } = renderScreen([
+      ...financeRoutes('owner'),
+      { method: 'POST', path: '/rest/v1/rpc/create_expense', respond: { status: 200, body: 'e9' } },
+    ])
+    await fillBasics(user, '200,00')
+    await user.selectOptions(screen.getByLabelText('Quem pagou'), `household:${COUPLE}`)
+    // Só o casal divide: sem dívida entre eles.
+    await user.click(screen.getByRole('checkbox', { name: 'Caio' }))
+    expect(
+      (
+        await screen.findAllByText(
+          /Pago pela conta conjunta de Ana e Beto — sem dívida entre vocês/,
+        )
+      ).length,
+    ).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('button', { name: 'Registrar despesa' }))
+    await waitFor(() => {
+      expect(rpcBody(fetch, 'create_expense')).toMatchObject({
+        p_paid_by: ME,
+        p_paid_by_household_id: COUPLE,
+        p_amount_cents: 20000,
+        p_splits: [
+          { user_id: ME, amount_cents: 10000 },
+          { user_id: BETO, amount_cents: 10000 },
+        ],
+      })
+    })
+  })
+
+  it('com participantes além do núcleo, a nota não diz "sem dívida"', async () => {
+    const user = userEvent.setup()
+    renderScreen(financeRoutes('owner'))
+    await fillBasics(user, '300,00')
+    await user.selectOptions(screen.getByLabelText('Quem pagou'), `household:${COUPLE}`)
+    expect(
+      (await screen.findAllByText(/Pago pela conta conjunta de Ana e Beto:/)).length,
+    ).toBeGreaterThan(0)
+    expect(screen.queryByText(/sem dívida entre vocês/)).not.toBeInTheDocument()
+  })
+
+  it('voltar para uma pessoa limpa o núcleo (não envia p_paid_by_household_id)', async () => {
+    const user = userEvent.setup()
+    const { fetch } = renderScreen([
+      ...financeRoutes('owner'),
+      { method: 'POST', path: '/rest/v1/rpc/create_expense', respond: { status: 200, body: 'e9' } },
+    ])
+    await fillBasics(user)
+    await user.selectOptions(screen.getByLabelText('Quem pagou'), `household:${COUPLE}`)
+    await user.selectOptions(screen.getByLabelText('Quem pagou'), `person:${CAIO}`)
+    await user.click(screen.getByRole('button', { name: 'Registrar despesa' }))
+    await waitFor(() => {
+      expect(rpcBody(fetch, 'create_expense')).toMatchObject({ p_paid_by: CAIO })
+    })
+    expect(rpcBody(fetch, 'create_expense')).not.toHaveProperty('p_paid_by_household_id')
+  })
+
+  it('edição preenche a conta conjunta e reenvia o núcleo', async () => {
+    const user = userEvent.setup()
+    const saved = {
+      ...SAVED_BY_SHARE,
+      paid_by: BETO,
+      paid_by_household_id: COUPLE,
+      split_mode: 'equal',
+      amount_cents: 20000,
+      expense_splits: [
+        { user_id: ME, amount_cents: 10000, shares: null },
+        { user_id: BETO, amount_cents: 10000, shares: null },
+      ],
+    }
+    const { fetch } = renderScreen(
+      [
+        ...financeRoutes('owner', [saved]),
+        {
+          method: 'POST',
+          path: '/rest/v1/rpc/update_expense',
+          respond: { status: 200, body: 'e1' },
+        },
+      ],
+      { expenseId: 'e1', path: editPath },
+    )
+    const select = await screen.findByLabelText('Quem pagou')
+    expect(select).toHaveValue(`household:${COUPLE}`)
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => {
+      expect(rpcBody(fetch, 'update_expense')).toMatchObject({
+        p_paid_by: BETO,
+        p_paid_by_household_id: COUPLE,
+      })
+    })
+  })
+
+  it('paid_by_not_in_household tem mensagem em pt-BR', async () => {
+    const user = userEvent.setup()
+    renderScreen([
+      ...financeRoutes('owner'),
+      {
+        method: 'POST',
+        path: '/rest/v1/rpc/create_expense',
+        respond: { status: 400, body: { message: 'paid_by_not_in_household', code: 'P0001' } },
+      },
+    ])
+    await fillBasics(user)
+    await user.click(screen.getByRole('button', { name: 'Registrar despesa' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/pessoa do grupo da conta conjunta/)
+  })
+})
+
+describe('ExpenseScreen: viagem de uma pessoa só', () => {
+  const soloRoutes: FakeRoute[] = [
+    {
+      method: 'GET',
+      path: '/rest/v1/trip_members',
+      respond: { status: 200, body: [member(ME, 'owner', 'Ana', null)] },
+    },
+    { method: 'GET', path: '/rest/v1/trip_households', respond: { status: 200, body: [] } },
+    { method: 'GET', path: '/rest/v1/expenses', respond: { status: 200, body: [] } },
+    { method: 'GET', path: '/rest/v1/settlements', respond: { status: 200, body: [] } },
+  ]
+
+  it('esconde quem pagou, participantes e modo; mostra o convite com link para Pessoas', async () => {
+    renderScreen(soloRoutes)
+    await screen.findByLabelText('Descrição')
+    expect(screen.queryByLabelText('Quem pagou')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.getByText(/Convide quem vai com você para dividir as despesas/)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Ir para Pessoas' })).toHaveAttribute(
+      'href',
+      `/viagens/${TRIP_ID}/pessoas`,
+    )
+  })
+
+  it('grava a despesa toda sua: paid_by = você e split igual só com você', async () => {
+    const user = userEvent.setup()
+    const { fetch } = renderScreen([
+      ...soloRoutes,
+      { method: 'POST', path: '/rest/v1/rpc/create_expense', respond: { status: 200, body: 'e9' } },
+    ])
+    await fillBasics(user, '50,00')
+    await user.click(screen.getByRole('button', { name: 'Registrar despesa' }))
+    await waitFor(() => {
+      expect(rpcBody(fetch, 'create_expense')).toMatchObject({
+        p_paid_by: ME,
+        p_split_mode: 'equal',
+        p_splits: [{ user_id: ME, amount_cents: 5000 }],
+      })
+    })
+  })
+})
+
 describe('ExpenseScreen: editar despesa', () => {
   const editPath = `${LIST_PATH}/despesas/e1`
 
@@ -261,7 +426,7 @@ describe('ExpenseScreen: editar despesa', () => {
     expect(await screen.findByLabelText('Descrição')).toHaveValue('Hospedagem')
     expect(screen.getByLabelText(/^Valor/)).toHaveValue('400,00')
     expect(screen.getByRole('radio', { name: /Por cotas/ })).toBeChecked()
-    expect(screen.getByLabelText('Quem pagou')).toHaveValue(CAIO)
+    expect(screen.getByLabelText('Quem pagou')).toHaveValue(`person:${CAIO}`)
     expect(screen.getByLabelText('Data')).toHaveValue('2026-11-10')
     expect(screen.getByRole('checkbox', { name: 'Ana (você)' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Beto' })).not.toBeChecked()

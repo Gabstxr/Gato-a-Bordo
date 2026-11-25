@@ -5,9 +5,12 @@ import {
   isSafeBigInt,
   MAX_SPLITS,
 } from './cents'
+import { membersOfHousehold } from './households'
 import { err, must, ok, type Result } from './result'
 import type {
   FinanceError,
+  HouseholdId,
+  HouseholdMap,
   PersonBalance,
   Settlement,
   SplitError,
@@ -19,6 +22,16 @@ export interface StoredBalanceInput {
   readonly expenses: readonly StoredExpense[]
   readonly settlements: readonly Settlement[]
   readonly members: readonly UserId[]
+  /**
+   * Pessoa -> núcleo (só de quem tem núcleo). Usado para distribuir o valor pago das despesas
+   * em conta conjunta entre os membros do núcleo.
+   */
+  readonly households: HouseholdMap
+  /**
+   * Ids de núcleos que existem na viagem. Opcional: se informado, uma despesa conjunta de um
+   * núcleo fora dele falha com `unknown_household`.
+   */
+  readonly knownHouseholdIds?: ReadonlySet<HouseholdId>
 }
 
 interface Totals {
@@ -32,6 +45,8 @@ interface Totals {
 function validateStoredExpense(
   expense: StoredExpense,
   members: ReadonlySet<UserId>,
+  households: HouseholdMap,
+  known: ReadonlySet<HouseholdId> | undefined,
 ): SplitError | null {
   const expenseId = expense.id
   const total = checkPositiveCents(expense.amountCents)
@@ -41,6 +56,16 @@ function validateStoredExpense(
   }
   if (!members.has(expense.paidBy)) {
     return { type: 'payer_not_member', expenseId, userId: expense.paidBy }
+  }
+  const householdId = expense.paidByHouseholdId
+  if (householdId !== null) {
+    if (known && !known.has(householdId)) {
+      return { type: 'unknown_household', expenseId, householdId }
+    }
+    // Pertencer ao núcleo implica que ele tem ao menos 1 membro (o próprio pagador).
+    if (households.get(expense.paidBy) !== householdId) {
+      return { type: 'payer_not_in_household', expenseId, userId: expense.paidBy, householdId }
+    }
   }
   if (expense.shares.length === 0) return { type: 'empty_participants', expenseId }
   if (expense.shares.length > MAX_SPLITS) {
@@ -79,10 +104,25 @@ function validateStoredExpense(
 }
 
 /**
+ * Distribui `total` igualmente entre `ids` (em ordem crescente de id); o resto de centavos vai
+ * 1 a 1 para os primeiros. A soma é exatamente `total`.
+ */
+export function splitPaid(total: bigint, ids: readonly UserId[]): [UserId, bigint][] {
+  const count = BigInt(ids.length)
+  const base = total / count
+  const rest = Number(total % count)
+  return ids.map((id, index): [UserId, bigint] => [id, base + (index < rest ? 1n : 0n)])
+}
+
+/**
  * Saldo por pessoa a partir das partes GRAVADAS (fonte de verdade); nunca redivide.
  * Partes válidas fora do padrão (ex.: `equal` gravado como [0, 1, 1]) são respeitadas.
  * Valida só as regras do servidor: total e acertos em 1..10^12, partes em 0..10^12, até 100
  * partes, soma das partes = total, participantes e pagador membros, sem duplicados.
+ *
+ * Conta conjunta: com `paidByHouseholdId`, o valor PAGO é distribuído igualmente entre os
+ * membros atuais do núcleo (resto 1 a 1 em ordem crescente de id); as partes devidas não mudam.
+ * Valida que o núcleo existe (se `knownHouseholdIds` vier) e que `paidBy` pertence a ele.
  *
  * Saldo = pago − devido + acertos pagos − acertos recebidos (positivo = a receber).
  * Quem RECEBE um acerto já foi reembolsado (a receber diminui); quem PAGA reduz a dívida.
@@ -107,11 +147,23 @@ export function computeBalancesFromStored(
   for (const expense of input.expenses) {
     if (expenseIds.has(expense.id)) return err({ type: 'duplicate_id', id: expense.id })
     expenseIds.add(expense.id)
-    const invalid = validateStoredExpense(expense, memberSet)
-    if (invalid) return err(invalid)
-    must(totals.get(expense.paidBy), 'pagador validado sem totais').paid += BigInt(
-      expense.amountCents,
+    const invalid = validateStoredExpense(
+      expense,
+      memberSet,
+      input.households,
+      input.knownHouseholdIds,
     )
+    if (invalid) return err(invalid)
+    if (expense.paidByHouseholdId === null) {
+      must(totals.get(expense.paidBy), 'pagador validado sem totais').paid += BigInt(
+        expense.amountCents,
+      )
+    } else {
+      const payers = membersOfHousehold(expense.paidByHouseholdId, memberIds, input.households)
+      for (const [userId, cents] of splitPaid(BigInt(expense.amountCents), payers)) {
+        must(totals.get(userId), 'membro do núcleo sem totais').paid += cents
+      }
+    }
     for (const share of expense.shares) {
       must(totals.get(share.userId), 'participante validado sem totais').owed += BigInt(
         share.amountCents,

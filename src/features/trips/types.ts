@@ -1,3 +1,5 @@
+import type { UnsplashPhoto } from '@/lib/unsplash'
+
 /**
  * Viagem, como a interface a consome (camelCase).
  * A linha do banco (`Tables<'trips'>`, de src/types/database.ts) é convertida por
@@ -15,6 +17,19 @@ export interface Trip {
   currency: string
   /** Orçamento em centavos, ou `null` quando não definido. */
   budgetCents: number | null
-  /** URL assinada (temporária) da capa no bucket `trip-covers`. */
-  coverUrl?: string
+  /** Capa da viagem, ou ausente quando não há (a interface mostra o placeholder). */
+  cover?: TripCover
 }
+
+/** Capa: arquivo no bucket `trip-covers` (URL assinada, temporária) ou foto do Unsplash. */
+export type TripCover =
+  { kind: 'storage'; url: string } | { kind: 'unsplash'; url: string; credit: PhotoCredit }
+
+/** Crédito obrigatório da foto do Unsplash (links já com UTM). */
+export interface PhotoCredit {
+  name: string
+  url: string
+}
+
+/** Capa escolhida no formulário de nova viagem. */
+export type CoverChoice = { kind: 'file'; file: File } | { kind: 'unsplash'; photo: UnsplashPhoto }

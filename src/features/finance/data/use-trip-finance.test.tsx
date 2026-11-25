@@ -26,6 +26,7 @@ function expense(splits: { user_id: string; amount_cents: number }[]) {
   return {
     id: 'e1',
     paid_by: C,
+    paid_by_household_id: null,
     amount_cents: 30000,
     description: 'Jantar',
     category: 'alimentacao',

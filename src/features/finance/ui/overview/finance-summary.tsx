@@ -4,10 +4,17 @@ type FinanceSummaryProps = {
   totalSpentCents: number
   budgetCents: number | null
   currency: string
+  /** Soma das partes devidas do usuário; omitido não mostra a linha. */
+  myCostCents?: number | undefined
 }
 
 /** Quanto já foi gasto e, havendo orçamento, quanto sobra (ou quanto passou). */
-export function FinanceSummary({ totalSpentCents, budgetCents, currency }: FinanceSummaryProps) {
+export function FinanceSummary({
+  totalSpentCents,
+  budgetCents,
+  currency,
+  myCostCents,
+}: FinanceSummaryProps) {
   const hasBudget = budgetCents !== null && budgetCents > 0
   const over = hasBudget && totalSpentCents > budgetCents
   const percent = hasBudget ? Math.min(100, Math.floor((totalSpentCents / budgetCents) * 100)) : 0
@@ -21,6 +28,15 @@ export function FinanceSummary({ totalSpentCents, budgetCents, currency }: Finan
         {formatCents(totalSpentCents, currency)}
       </p>
       <p className="mt-1 text-sm text-muted-foreground">gastos até agora pelo grupo</p>
+      {myCostCents === undefined ? null : (
+        <p className="mt-4 text-[0.9375rem]">
+          Seu custo na viagem:{' '}
+          <strong className="font-medium">{formatCents(myCostCents, currency)}</strong>
+          <span className="block text-xs text-muted-foreground">
+            A soma das suas partes, não importa quem pagou.
+          </span>
+        </p>
+      )}
 
       {hasBudget ? (
         <div className="mt-6 max-w-md">

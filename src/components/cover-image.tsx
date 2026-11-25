@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 
+import { UnsplashCredit } from '@/components/unsplash-credit'
 import { cn } from '@/lib/utils'
 
 export type CoverRatio = '21/9' | '16/9' | '3/2' | '4/3' | '4/5' | '1/1' | 'none'
@@ -16,6 +17,10 @@ type CoverImageProps = {
   tone?: CoverTone
   /** Legenda do placeholder. `null` esconde a legenda. */
   placeholderLabel?: string | null
+  /** Crédito da foto (Unsplash). Exibido sobre a imagem, só quando há `src`. */
+  credit?: { name: string; url: string }
+  /** Canto do crédito. Em cards, `bottom-left`; no topo da viagem, `top-right`. */
+  creditPosition?: 'bottom-left' | 'top-right'
   /** Carrega a imagem imediatamente (capas acima da dobra). */
   priority?: boolean
   className?: string
@@ -64,6 +69,8 @@ export function CoverImage({
   tone = 'forest',
   placeholderLabel = 'Sem foto de capa',
   priority = false,
+  credit,
+  creditPosition = 'bottom-left',
   className,
 }: CoverImageProps) {
   const rootClass = cn('relative overflow-hidden bg-muted', RATIO_CLASS[ratio], className)
@@ -78,6 +85,26 @@ export function CoverImage({
           decoding="async"
           className="absolute inset-0 size-full object-cover"
         />
+        {credit ? (
+          <div
+            className={cn(
+              'absolute z-10',
+              creditPosition === 'top-right'
+                ? 'max-w-[calc(100%-9rem)]'
+                : 'max-w-[calc(100%-1.5rem)]',
+              creditPosition === 'top-right' ? 'top-4 right-4' : 'bottom-3 left-3',
+            )}
+          >
+            <UnsplashCredit
+              name={credit.name}
+              url={credit.url}
+              tone="overlay"
+              compact={creditPosition === 'bottom-left'}
+              // Em cards, o card inteiro já é um link: o crédito vira texto e os links ficam na capa grande.
+              links={creditPosition !== 'bottom-left'}
+            />
+          </div>
+        ) : null}
       </div>
     )
   }

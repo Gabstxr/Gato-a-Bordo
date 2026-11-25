@@ -193,6 +193,7 @@ describe(`invariantes em ${SCENARIOS} cenários pseudoaleatórios (semente fixa)
           expenses: stored,
           settlements: s.settlements,
           members: s.members,
+          households: s.households,
         }),
       )
       const suggested: Settlement[] = []
@@ -207,6 +208,7 @@ describe(`invariantes em ${SCENARIOS} cenários pseudoaleatórios (semente fixa)
           expenses: stored,
           settlements: [...s.settlements, ...suggested],
           members: s.members,
+          households: s.households,
         }),
       )
       expect(
@@ -221,6 +223,34 @@ describe(`invariantes em ${SCENARIOS} cenários pseudoaleatórios (semente fixa)
         expect(creditor?.balanceCents, `seed ${seed}`).toBeGreaterThan(0)
       }
     }
+  })
+
+  it('conta conjunta: o pago do núcleo soma o total e só os membros do núcleo recebem pago', () => {
+    let joints = 0
+    for (let seed = 1; seed <= SCENARIOS; seed++) {
+      const s = generateScenario(createRng(seed))
+      const stored = unwrap(
+        toStoredExpenses(s.expenses, { members: s.members, households: s.households }),
+      )
+      const balances = unwrap(
+        computeBalancesFromStored({
+          expenses: stored,
+          settlements: [],
+          members: s.members,
+          households: s.households,
+        }),
+      )
+      const paidTotal = balances.reduce((acc, b) => acc + BigInt(b.paidCents), 0n)
+      expect(paidTotal, `seed ${seed}`).toBe(
+        stored.reduce((acc, e) => acc + BigInt(e.amountCents), 0n),
+      )
+      for (const e of stored) {
+        if (e.paidByHouseholdId === null) continue
+        joints++
+        expect(s.households.get(e.paidBy)).toBe(e.paidByHouseholdId)
+      }
+    }
+    expect(joints).toBeGreaterThan(50)
   })
 
   it('determinismo: a mesma entrada embaralhada produz a mesma saída', () => {

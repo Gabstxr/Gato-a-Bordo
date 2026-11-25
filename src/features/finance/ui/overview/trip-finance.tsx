@@ -24,6 +24,7 @@ import { BalancesSection, type BalanceView } from './balances-section'
 import { ExpensesSection } from './expenses-section'
 import { FinanceSummary } from './finance-summary'
 import { HouseholdsSection } from './households-section'
+import { SoloTripNotice } from '@/features/finance/ui/solo-trip-notice'
 import { SettlementsSection } from './settlements-section'
 import type { SettlementFormValues } from './settlement-schema'
 import { SuggestionsSection } from './suggestions-section'
@@ -91,6 +92,8 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
   const { members, households, expenses, settlements } = finance.data
   const { currency } = trip
   const canEdit = derived.canEditExpenses
+  // Uma pessoa só: sem saldos, sugestões, pagamentos nem grupos; convida quem vai junto.
+  const solo = members.length === 1
 
   async function register(values: SettlementFormValues): Promise<string | null> {
     setNotice(null)
@@ -143,63 +146,75 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
         totalSpentCents={derived.totalSpentCents}
         budgetCents={trip.budgetCents}
         currency={currency}
+        myCostCents={derived.myCostCents}
       />
 
-      <BalancesSection
-        derived={derived}
-        members={members}
-        households={households}
-        meId={userId}
-        currency={currency}
-        view={view}
-        onViewChange={setView}
-      />
+      {solo ? <SoloTripNotice tripId={trip.id} /> : null}
 
-      <SuggestionsSection
-        derived={derived}
-        members={members}
-        households={households}
-        meId={userId}
-        currency={currency}
-        view={view}
-        tripStartDate={trip.startDate}
-        tripEndDate={trip.endDate}
-        onRegister={register}
-      />
+      {solo ? null : (
+        <BalancesSection
+          derived={derived}
+          members={members}
+          households={households}
+          meId={userId}
+          currency={currency}
+          view={view}
+          onViewChange={setView}
+        />
+      )}
+
+      {solo ? null : (
+        <SuggestionsSection
+          derived={derived}
+          members={members}
+          households={households}
+          meId={userId}
+          currency={currency}
+          view={view}
+          tripStartDate={trip.startDate}
+          tripEndDate={trip.endDate}
+          onRegister={register}
+        />
+      )}
 
       <ExpensesSection
         expenses={expenses}
         members={members}
-        meId={userId}
-        currency={currency}
-        canEdit={canEdit}
-      />
-
-      <SettlementsSection
-        settlements={settlements}
-        members={members}
-        meId={userId}
-        currency={currency}
-        canEdit={canEdit}
-        onDelete={(id) => afterWrite(deleteSettlement(client, trip.id, id), 'Pagamento apagado.')}
-      />
-
-      <HouseholdsSection
         households={households}
-        members={members}
+        meId={userId}
+        currency={currency}
         canEdit={canEdit}
-        onCreate={(input) => afterWrite(createHousehold(client, trip.id, input), 'Grupo criado.')}
-        onRename={(id, name) =>
-          afterWrite(renameHousehold(client, trip.id, id, name), 'Nome atualizado.')
-        }
-        onDelete={(id) => afterWrite(deleteHousehold(client, trip.id, id), 'Grupo apagado.')}
-        onAssign={(memberId, householdId) =>
-          afterWrite(
-            setMemberHousehold(client, trip.id, memberId, householdId),
-            'Grupo da pessoa atualizado.',
-          )
-        }
       />
+
+      {solo ? null : (
+        <SettlementsSection
+          settlements={settlements}
+          members={members}
+          meId={userId}
+          currency={currency}
+          canEdit={canEdit}
+          onDelete={(id) => afterWrite(deleteSettlement(client, trip.id, id), 'Pagamento apagado.')}
+        />
+      )}
+
+      {solo ? null : (
+        <HouseholdsSection
+          households={households}
+          members={members}
+          canEdit={canEdit}
+          onCreate={(input) => afterWrite(createHousehold(client, trip.id, input), 'Grupo criado.')}
+          onRename={(id, name) =>
+            afterWrite(renameHousehold(client, trip.id, id, name), 'Nome atualizado.')
+          }
+          onDelete={(id) => afterWrite(deleteHousehold(client, trip.id, id), 'Grupo apagado.')}
+          onAssign={(memberId, householdId) =>
+            afterWrite(
+              setMemberHousehold(client, trip.id, memberId, householdId),
+              'Grupo da pessoa atualizado.',
+            )
+          }
+        />
+      )}
     </div>
   )
 }

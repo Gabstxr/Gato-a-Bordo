@@ -6,7 +6,7 @@ import type { Database } from '@/types/database'
 import { mapTripRow, mapTripRows, type TripRow } from './trip-mapper'
 import type { TripFormValues } from './trip-form-schema'
 import { coverExtension } from './trip-form-schema'
-import type { Trip } from './types'
+import type { CoverChoice, Trip } from './types'
 
 export const TRIP_COVERS_BUCKET = 'trip-covers'
 /** Validade das URLs assinadas das capas (segundos). */
@@ -23,7 +23,15 @@ type TripsTable = Database['public']['Tables']['trips']
 /** Colunas que o cliente pode inserir (sem `created_by`: o default é `auth.uid()`). */
 export type TripInsert = Pick<
   TripsTable['Insert'],
-  'title' | 'destination' | 'start_date' | 'end_date' | 'currency' | 'budget_cents'
+  | 'title'
+  | 'destination'
+  | 'start_date'
+  | 'end_date'
+  | 'currency'
+  | 'budget_cents'
+  | 'cover_url'
+  | 'cover_credit_name'
+  | 'cover_credit_url'
 >
 
 /** Colunas que o cliente pode atualizar (GRANT de coluna na migration). */
@@ -93,13 +101,14 @@ export type CreateTripResult =
   | { ok: false; reason: CreateTripFailure }
 
 /**
- * Cria a viagem e, se houver, envia a capa para `<id>/cover.<ext>` e grava `cover_path`.
- * Se a capa falhar, a viagem continua criada (`coverUploadFailed: true`).
+ * Cria a viagem. Capa de arquivo: envia para `<id>/cover.<ext>` e grava `cover_path`. Capa do
+ * Unsplash: grava `cover_url` e o crédito no próprio insert (hotlink, sem copiar para o Storage).
+ * Se o envio da capa falhar, a viagem continua criada (`coverUploadFailed: true`).
  */
 export async function createTrip(
   client: TripbookClient,
   values: TripFormValues,
-  cover: File | null,
+  cover: CoverChoice | null,
 ): Promise<CreateTripResult> {
   const insert: TripInsert = {
     title: values.title,
@@ -108,6 +117,11 @@ export async function createTrip(
     end_date: values.endDate,
     currency: values.currency,
     budget_cents: values.budgetCents,
+  }
+  if (cover?.kind === 'unsplash') {
+    insert.cover_url = cover.photo.imageUrl
+    insert.cover_credit_name = cover.photo.photographerName
+    insert.cover_credit_url = cover.photo.photographerUrl
   }
 
   let tripId: string
@@ -123,7 +137,8 @@ export async function createTrip(
     return { ok: false, reason: 'network' }
   }
 
-  const coverUploadFailed = cover ? !(await uploadCover(client, tripId, cover)) : false
+  const coverUploadFailed =
+    cover?.kind === 'file' ? !(await uploadCover(client, tripId, cover.file)) : false
   return { ok: true, tripId, coverUploadFailed }
 }
 

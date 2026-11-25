@@ -5,6 +5,7 @@ import {
   amountDifference,
   defaultSpentOn,
   emptyParticipants,
+  jointHasNoDebt,
   previewSplit,
 } from './expense-form-model'
 import { createExpenseFormSchema } from './expense-form-schema'
@@ -36,6 +37,7 @@ function raw(overrides: Partial<ExpenseFormRaw> = {}): ExpenseFormRaw {
     category: 'alimentacao',
     spentOn: '2027-05-04',
     paidBy: C,
+    paidByHouseholdId: '',
     splitMode: 'equal',
     participants: emptyParticipants([A, B, C], true),
     ...overrides,
@@ -228,5 +230,56 @@ describe('prévia', () => {
     expect(amountDifference(raw({ splitMode: 'by_amount', participants }), rules.ctx)).toBe(18000)
     participants[B] = { included: true, amount: '200,00', shares: '1' }
     expect(amountDifference(raw({ splitMode: 'by_amount', participants }), rules.ctx)).toBe(-2000)
+  })
+})
+
+describe('jointHasNoDebt', () => {
+  const ctx = rules.ctx
+  const joint = (overrides: Partial<ExpenseFormRaw>): ExpenseFormRaw =>
+    raw({
+      paidBy: A,
+      paidByHouseholdId: COUPLE,
+      amount: '200,00',
+      participants: { ...emptyParticipants([A, B, C], false), [A]: inc(), [B]: inc() },
+      ...overrides,
+    })
+  function inc() {
+    return { included: true, amount: '', shares: '1' }
+  }
+  const check = (r: ExpenseFormRaw) => jointHasNoDebt(r, ctx, previewSplit(r, rules))
+
+  it('equal só entre o casal: sem dívida', () => {
+    expect(check(joint({}))).toBe(true)
+  })
+
+  it('by_amount desigual (150/50): há dívida entre eles', () => {
+    const r = joint({
+      splitMode: 'by_amount',
+      participants: {
+        ...emptyParticipants([A, B, C], false),
+        [A]: { included: true, amount: '150,00', shares: '1' },
+        [B]: { included: true, amount: '50,00', shares: '1' },
+      },
+    })
+    expect(check(r)).toBe(false)
+  })
+
+  it('by_share desigual (3 x 1): há dívida; cotas iguais: não', () => {
+    const shares = (a: string, b: string) =>
+      joint({
+        splitMode: 'by_share',
+        participants: {
+          ...emptyParticipants([A, B, C], false),
+          [A]: { included: true, amount: '', shares: a },
+          [B]: { included: true, amount: '', shares: b },
+        },
+      })
+    expect(check(shares('3', '1'))).toBe(false)
+    expect(check(shares('2', '2'))).toBe(true)
+  })
+
+  it('com alguém de fora devendo, ou sem conta conjunta: false', () => {
+    expect(check(joint({ participants: emptyParticipants([A, B, C], true) }))).toBe(false)
+    expect(check(joint({ paidByHouseholdId: '' }))).toBe(false)
   })
 })

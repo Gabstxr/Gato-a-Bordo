@@ -1,6 +1,6 @@
 # Tripbook — CLAUDE.md
 
-> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. **Ainda não há projeto Supabase real**: sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Convites por link (uso único, 7 dias) e a aba Pessoas (papéis, remover, sair) existem. O módulo financeiro existe (banco, motor de cálculo e telas: despesas, saldos, acertos, núcleos e orçamento), ainda sem Realtime. Roteiro, lugares e diário ainda não existem. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
+> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. Projeto Supabase real ligado (4 migrations aplicadas; `20261126000001` ainda não). Sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Convites por link (uso único, 7 dias) e a aba Pessoas (papéis, remover, sair) existem. O módulo financeiro existe (banco, motor de cálculo e telas: despesas, saldos, acertos, núcleos e orçamento), ainda sem Realtime. Roteiro, lugares e diário ainda não existem. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
 
 ## Objetivo
 
@@ -132,6 +132,8 @@ Banco (`supabase/migrations/20261125000001_finance.sql`):
 
 - Remover membro (ou ele sair) com despesas, partes ou acertos é bloqueado com `member_has_finance`.
 - Realtime em `expenses` e `settlements`; `expense_splits` fica de fora (DELETE do Realtime não passa pela RLS). Toda mudança de partes atualiza `expenses.updated_at`.
+- Capa do Unsplash (migration `20261126000001`): `trips.cover_url` (só `https://images.unsplash.com/`), `cover_credit_name`, `cover_credit_url` (só `https://unsplash.com/`); uma fonte de capa só (`cover_path` ou `cover_url`). Hotlink e crédito obrigatórios pelas diretrizes do Unsplash.
+- **Risco aceito:** `VITE_UNSPLASH_ACCESS_KEY` e `VITE_GOOGLE_MAPS_API_KEY` vão no bundle. A do Google precisa de restrição por referrer e por API; a do Unsplash pode ter a cota esgotada por terceiros (evolução: proxy numa Edge Function).
 - **Risco aceito, decisão de produto:** um leitor pode registrar "paguei X a Y". O recebedor pode apagar o acerto. Um fluxo de confirmação (`confirmed_at`) é a alternativa mais forte.
 - `create_expense`/`update_expense` releem o papel com `FOR SHARE` depois de travar a despesa. A concorrência real dessas travas só foi verificada pelo código da função (o PGlite tem uma conexão só); falta o teste com duas conexões no Postgres local do Supabase CLI.
 - Despesa paga por viewer é permitida (`paid_by` só precisa ser membro). Decisão de produto pode revisar.
@@ -167,7 +169,7 @@ Regras de cálculo:
 
 1. **Cotas do casal:** decidido pelo produto, 2 cotas (1 por pessoa).
 2. **Exibição do saldo:** por pessoa **e** por casal. Padrão adotado pelo coordenador; o produto pode revisar.
-3. **Quem paga:** a despesa é sempre paga por **uma pessoa**, nunca "pelo casal". Padrão adotado; o produto pode revisar.
+3. **Quem paga:** uma pessoa ou a **conta conjunta** de um núcleo (`expenses.paid_by_household_id`, decidido pelo produto). Na conjunta, o valor pago é dividido igualmente entre os membros atuais do núcleo (resto 1 a 1 por `user_id`); por isso a composição de um núcleo com despesa conjunta fica travada (`household_has_joint_expenses`), e remover membro dele dá `member_has_finance`. Erros novos: `household_not_found`, `paid_by_not_in_household`.
 4. **Núcleo:** fixo na viagem (`trip_members.household_id`); não varia por despesa. Padrão adotado; o produto pode revisar.
 5. **Moeda:** uma moeda por viagem (`trips.currency`); sem conversão de câmbio.
 6. **Quem calcula:** o cliente calcula as partes com o motor puro (`src/features/finance`). O servidor não recalcula, só valida: soma igual ao total, participantes membros, partes não negativas.

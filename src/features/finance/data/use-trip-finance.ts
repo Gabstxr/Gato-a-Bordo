@@ -37,6 +37,8 @@ export interface FinanceDerived {
   canEditExpenses: boolean
   /** Soma das despesas, em centavos. */
   totalSpentCents: number
+  /** "Seu custo na viagem": soma das partes devidas do usuário (independe de quem pagou). */
+  myCostCents: number
 }
 
 /** Falha do motor (dados incoerentes) ou exceção inesperada dele. */
@@ -62,6 +64,8 @@ function compute(snapshot: FinanceSnapshot, userId: string): Computed {
       expenses: snapshot.expenses,
       settlements: snapshot.settlements,
       members: snapshot.members.map((member) => member.userId),
+      households: householdMap,
+      knownHouseholdIds: new Set(snapshot.households.map((household) => household.id)),
     })
     if (!balances.ok) return { ok: false, error: balances.error }
     const units = householdBalances(balances.value, householdMap)
@@ -83,6 +87,15 @@ function compute(snapshot: FinanceSnapshot, userId: string): Computed {
         myRole,
         canEditExpenses: myRole === 'owner' || myRole === 'editor',
         totalSpentCents: snapshot.expenses.reduce((sum, expense) => sum + expense.amountCents, 0),
+        myCostCents: snapshot.expenses.reduce(
+          (sum, expense) =>
+            sum +
+            expense.shares.reduce(
+              (inner, share) => (share.userId === userId ? inner + share.amountCents : inner),
+              0,
+            ),
+          0,
+        ),
       },
     }
   } catch (error) {
@@ -98,6 +111,8 @@ function compute(snapshot: FinanceSnapshot, userId: string): Computed {
 const TRANSIENT_ENGINE_ERRORS: ReadonlySet<string> = new Set([
   'not_member',
   'payer_not_member',
+  'payer_not_in_household',
+  'unknown_household',
   'settlement_not_member',
   'amount_mismatch',
 ])

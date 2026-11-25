@@ -22,6 +22,9 @@ const SERVER_CODES = [
   'invalid_paid_at',
   'expense_splits_inconsistent',
   'member_has_finance',
+  'household_not_found',
+  'paid_by_not_in_household',
+  'household_has_joint_expenses',
   'role_change_not_allowed',
 ] as const
 
@@ -78,7 +81,13 @@ const CODE_MESSAGES: Record<Exclude<FinanceErrorKey, 'unknown'>, string> = {
   expense_splits_inconsistent:
     'As partes não fecham com o valor da despesa. Confira a divisão e tente de novo.',
   member_has_finance:
-    'Esta pessoa tem despesas, partes ou acertos nesta viagem. Edite ou apague esses lançamentos antes.',
+    'Esta pessoa tem despesas, partes ou acertos nesta viagem (ou é de um grupo com despesa paga em conta conjunta). Edite ou apague esses lançamentos antes.',
+  household_not_found:
+    'O grupo que pagou não existe mais nesta viagem. Atualize a página e escolha quem pagou de novo.',
+  paid_by_not_in_household:
+    'Quem pagou precisa ser uma pessoa do grupo da conta conjunta. Escolha quem pagou de novo.',
+  household_has_joint_expenses:
+    'Este grupo tem despesas pagas em conta conjunta, então sua composição está travada. Edite essas despesas para pagamento individual ou apague-as antes de mudar ou apagar o grupo.',
   role_change_not_allowed: 'Só o dono da viagem pode mudar papéis.',
   duplicate_household_name:
     'Já existe um grupo com este nome nesta viagem. Escolha um nome diferente.',

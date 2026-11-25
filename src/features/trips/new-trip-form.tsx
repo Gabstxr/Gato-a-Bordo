@@ -1,14 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useController, useForm } from 'react-hook-form'
 
 import { FormAlert } from '@/components/form-alert'
 import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { getUnsplashService, type UnsplashService } from '@/lib/unsplash'
 
 import { CoverPicker } from './cover-picker'
+import { DateRangeField } from './date-range-field'
+import { DestinationField } from './destination-field'
 import {
   CURRENCY_LABELS,
   TRIP_CURRENCIES,
@@ -17,19 +20,26 @@ import {
   type TripFormInput,
   type TripFormValues,
 } from './trip-form-schema'
+import type { CoverChoice } from './types'
 
 export type NewTripSubmitResult = { ok: true } | { ok: false; message: string }
 
 type NewTripFormProps = {
-  onSubmit: (values: TripFormValues, cover: File | null) => Promise<NewTripSubmitResult>
+  onSubmit: (values: TripFormValues, cover: CoverChoice | null) => Promise<NewTripSubmitResult>
+  /** Serviço do Unsplash. Padrão: o real (ou `null` sem chave). */
+  unsplash?: UnsplashService | null
 }
 
 /** Formulário de nova viagem. A gravação fica com quem o usa (`onSubmit`). */
-export function NewTripForm({ onSubmit }: NewTripFormProps) {
-  const [cover, setCover] = useState<File | null>(null)
+export function NewTripForm({ onSubmit, unsplash: unsplashProp }: NewTripFormProps) {
+  const [unsplash] = useState<UnsplashService | null>(() =>
+    unsplashProp === undefined ? getUnsplashService() : unsplashProp,
+  )
+  const [cover, setCover] = useState<CoverChoice | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<TripFormInput, unknown, TripFormValues>({
@@ -37,10 +47,19 @@ export function NewTripForm({ onSubmit }: NewTripFormProps) {
     defaultValues: TRIP_FORM_DEFAULTS,
   })
 
+  const { field: destination } = useController({ name: 'destination', control })
+  const { field: startDate } = useController({ name: 'startDate', control })
+  const { field: endDate } = useController({ name: 'endDate', control })
+
   const submit = handleSubmit(async (values) => {
     setFormError(null)
     const result = await onSubmit(values, cover)
-    if (!result.ok) setFormError(result.message)
+    if (!result.ok) {
+      setFormError(result.message)
+      return
+    }
+    // Diretriz do Unsplash: registra a "descarga" só da foto efetivamente usada, após salvar.
+    if (cover?.kind === 'unsplash') void unsplash?.trackDownload(cover.photo)
   })
 
   return (
@@ -58,18 +77,44 @@ export function NewTripForm({ onSubmit }: NewTripFormProps) {
 
       <FormField id="viagem-destino" label="Destino" error={errors.destination?.message}>
         {(control) => (
-          <Input {...control} {...register('destination')} maxLength={120} autoComplete="off" />
+          <DestinationField
+            {...control}
+            name={destination.name}
+            value={destination.value}
+            onChange={destination.onChange}
+            onBlur={destination.onBlur}
+            inputRef={destination.ref}
+          />
         )}
       </FormField>
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        <FormField id="viagem-inicio" label="Data de início" error={errors.startDate?.message}>
-          {(control) => <Input {...control} {...register('startDate')} type="date" />}
-        </FormField>
-        <FormField id="viagem-fim" label="Data de fim" error={errors.endDate?.message}>
-          {(control) => <Input {...control} {...register('endDate')} type="date" />}
-        </FormField>
-      </div>
+      <FormField
+        id="viagem-datas"
+        label="Datas"
+        hint="Escolha a ida e a volta no calendário."
+        error={errors.startDate?.message ?? errors.endDate?.message}
+      >
+        {(control) => (
+          <DateRangeField
+            {...control}
+            buttonRef={(element) => {
+              startDate.ref(element)
+              endDate.ref(element)
+            }}
+            start={startDate.value}
+            end={endDate.value}
+            disabled={isSubmitting}
+            onChange={(start, end) => {
+              startDate.onChange(start)
+              endDate.onChange(end)
+            }}
+            onBlur={() => {
+              startDate.onBlur()
+              endDate.onBlur()
+            }}
+          />
+        )}
+      </FormField>
 
       <div className="grid gap-6 sm:grid-cols-2">
         <FormField id="viagem-moeda" label="Moeda" error={errors.currency?.message}>
@@ -102,7 +147,7 @@ export function NewTripForm({ onSubmit }: NewTripFormProps) {
         </FormField>
       </div>
 
-      <CoverPicker value={cover} onChange={setCover} disabled={isSubmitting} />
+      <CoverPicker value={cover} onChange={setCover} disabled={isSubmitting} unsplash={unsplash} />
 
       <div className="mt-2 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <Button type="submit" size="lg" disabled={isSubmitting} className="w-full sm:w-auto">

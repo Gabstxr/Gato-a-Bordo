@@ -172,6 +172,7 @@ describe('computeBalancesByResplit (helper de teste: divide e calcula)', () => {
     const expense = (i: number): StoredExpense => ({
       id: `e${i}`,
       paidBy: 'a',
+      paidByHouseholdId: null,
       amountCents: MAX_CENTS,
       shares: [{ userId: 'b', amountCents: MAX_CENTS }],
     })
@@ -179,6 +180,7 @@ describe('computeBalancesByResplit (helper de teste: divide e calcula)', () => {
       expenses: Array.from({ length: 9008 }, (_, i) => expense(i)),
       settlements: [],
       members,
+      households: new Map(),
     })
     expect(result).toEqual({ ok: false, error: { type: 'balance_overflow', userId: 'a' } })
   })
@@ -187,6 +189,7 @@ describe('computeBalancesByResplit (helper de teste: divide e calcula)', () => {
     const expense = (i: number): StoredExpense => ({
       id: `e${i}`,
       paidBy: i % 2 === 0 ? 'a' : 'b',
+      paidByHouseholdId: null,
       amountCents: MAX_CENTS,
       shares: [{ userId: 'c', amountCents: MAX_CENTS }],
     })
@@ -194,6 +197,7 @@ describe('computeBalancesByResplit (helper de teste: divide e calcula)', () => {
       expenses: Array.from({ length: 9008 }, (_, i) => expense(i)),
       settlements: [],
       members,
+      households: new Map(),
     })
     expect(result).toEqual({ ok: false, error: { type: 'balance_overflow', userId: 'c' } })
   })
@@ -234,11 +238,12 @@ describe('computeBalancesFromStored', () => {
   ): StoredExpense => ({
     id,
     paidBy,
+    paidByHouseholdId: null,
     amountCents,
     shares: shares.map(([userId, cents]) => ({ userId, amountCents: cents })),
   })
   const run = (expenses: StoredExpense[], settlements: Settlement[] = []) =>
-    computeBalancesFromStored({ expenses, settlements, members })
+    computeBalancesFromStored({ expenses, settlements, members, households: new Map() })
   const balancesFrom = (expenses: StoredExpense[], settlements: Settlement[] = []) =>
     Object.fromEntries(unwrap(run(expenses, settlements)).map((b) => [b.userId, b.balanceCents]))
 
@@ -295,8 +300,139 @@ describe('computeBalancesFromStored', () => {
       expenses: [],
       settlements: [],
       members: ['b', 'a', 'b'],
+      households: new Map(),
     })
     expect(unwrap(result).map((b) => b.userId)).toEqual(['a', 'b'])
+  })
+
+  describe('conta conjunta (paidByHouseholdId)', () => {
+    const couple = new Map([
+      ['a', 'h1'],
+      ['b', 'h1'],
+    ])
+    const joint = (
+      id: string,
+      paidBy: string,
+      amountCents: number,
+      shares: [string, number][],
+    ): StoredExpense => ({
+      id,
+      paidBy,
+      paidByHouseholdId: 'h1',
+      amountCents,
+      shares: shares.map(([userId, cents]) => ({ userId, amountCents: cents })),
+    })
+    const runJoint = (expenses: StoredExpense[], households = couple) =>
+      computeBalancesFromStored({ expenses, settlements: [], members, households })
+    const byUser = (expenses: StoredExpense[]) =>
+      Object.fromEntries(unwrap(runJoint(expenses)).map((b) => [b.userId, b.balanceCents]))
+
+    it('R$ 200 do casal {A,B} dividido igual entre A e B: saldos zerados', () => {
+      expect(
+        byUser([
+          joint('e1', 'a', 20000, [
+            ['a', 10000],
+            ['b', 10000],
+          ]),
+        ]),
+      ).toEqual({ a: 0, b: 0, c: 0 })
+    })
+
+    it('R$ 300 do casal dividido entre A, B e C: C deve 100, A e B recebem 50 cada', () => {
+      const balances = byUser([
+        joint('e1', 'b', 30000, [
+          ['a', 10000],
+          ['b', 10000],
+          ['c', 10000],
+        ]),
+      ])
+      expect(balances).toEqual({ a: 5000, b: 5000, c: -10000 })
+    })
+
+    it('o titular (paidBy) não muda o resultado', () => {
+      const parts: [string, number][] = [
+        ['a', 10000],
+        ['b', 10000],
+        ['c', 10000],
+      ]
+      expect(byUser([joint('e1', 'a', 30000, parts)])).toEqual(
+        byUser([joint('e1', 'b', 30000, parts)]),
+      )
+    })
+
+    it('resto de centavo vai 1 a 1 em ordem crescente de id, e a soma dos saldos é zero', () => {
+      const trio = new Map([
+        ['c', 'h1'],
+        ['a', 'h1'],
+        ['b', 'h1'],
+      ])
+      const result = unwrap(runJoint([joint('e1', 'c', 100, [['c', 100]])], trio))
+      // 100 / 3 = 33 + resto 1 para 'a'.
+      expect(result.map((b) => [b.userId, b.paidCents])).toEqual([
+        ['a', 34],
+        ['b', 33],
+        ['c', 33],
+      ])
+      expect(result.reduce((sum, b) => sum + b.balanceCents, 0)).toBe(0)
+    })
+
+    it('só os membros ATUAIS do núcleo contam (ex-membro no mapa é ignorado)', () => {
+      const withGhost = new Map([...couple, ['ghost', 'h1']])
+      expect(byUser([joint('e1', 'a', 20000, [['c', 20000]])])).toEqual(
+        Object.fromEntries(
+          unwrap(runJoint([joint('e1', 'a', 20000, [['c', 20000]])], withGhost)).map((b) => [
+            b.userId,
+            b.balanceCents,
+          ]),
+        ),
+      )
+    })
+
+    it('núcleo de uma pessoa só: equivale a pagamento individual', () => {
+      const solo = new Map([['a', 'h9']])
+      const expense: StoredExpense = {
+        ...joint('e1', 'a', 1000, [['b', 1000]]),
+        paidByHouseholdId: 'h9',
+      }
+      expect(unwrap(runJoint([expense], solo)).map((b) => b.balanceCents)).toEqual([1000, -1000, 0])
+    })
+
+    it('paidBy fora do núcleo: payer_not_in_household', () => {
+      expect(runJoint([joint('e1', 'c', 100, [['c', 100]])])).toEqual({
+        ok: false,
+        error: { type: 'payer_not_in_household', expenseId: 'e1', userId: 'c', householdId: 'h1' },
+      })
+    })
+
+    it('núcleo sem nenhum membro (mapa vazio): payer_not_in_household', () => {
+      const result = runJoint([joint('e1', 'a', 100, [['a', 100]])], new Map())
+      expect(result.ok).toBe(false)
+    })
+
+    it('núcleo fora de knownHouseholdIds: unknown_household', () => {
+      const result = computeBalancesFromStored({
+        expenses: [joint('e1', 'a', 100, [['a', 100]])],
+        settlements: [],
+        members,
+        households: couple,
+        knownHouseholdIds: new Set(['outro']),
+      })
+      expect(result).toEqual({
+        ok: false,
+        error: { type: 'unknown_household', expenseId: 'e1', householdId: 'h1' },
+      })
+    })
+
+    it('conjunta e individual convivem; o pago total continua igual ao total gasto', () => {
+      const result = unwrap(
+        runJoint([
+          joint('e1', 'a', 20001, [['c', 20001]]),
+          { ...joint('e2', 'c', 500, [['a', 500]]), paidByHouseholdId: null },
+        ]),
+      )
+      expect(result.reduce((sum, b) => sum + b.paidCents, 0)).toBe(20501)
+      expect(result.reduce((sum, b) => sum + b.balanceCents, 0)).toBe(0)
+    })
   })
 
   describe('validação (só regras do servidor)', () => {
@@ -403,6 +539,7 @@ describe('computeBalancesFromStored', () => {
           expenses: [stored('e1', 'u000', n, parts)],
           settlements: [],
           members: ids,
+          households: new Map(),
         })
       }
       expect(many(MAX_SPLITS).ok).toBe(true)

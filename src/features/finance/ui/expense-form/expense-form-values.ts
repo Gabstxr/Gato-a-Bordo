@@ -25,6 +25,7 @@ export function defaultExpenseValues(options: {
     category: 'outros',
     spentOn: defaultSpentOn(options.today, options.tripStart, options.tripEnd),
     paidBy,
+    paidByHouseholdId: '',
     splitMode: 'equal',
     participants: emptyParticipants(ids, true),
   }
@@ -37,6 +38,7 @@ export interface PartialExpenseFormRaw {
   category?: string | undefined
   spentOn?: string | undefined
   paidBy?: string | undefined
+  paidByHouseholdId?: string | undefined
   splitMode?: ExpenseFormRaw['splitMode'] | undefined
   participants?: Record<string, Partial<ParticipantRaw> | undefined> | undefined
 }
@@ -61,6 +63,7 @@ export function normalizeExpenseRaw(
     category: partial.category ?? initial.category,
     spentOn: partial.spentOn ?? initial.spentOn,
     paidBy: partial.paidBy ?? initial.paidBy,
+    paidByHouseholdId: partial.paidByHouseholdId ?? initial.paidByHouseholdId,
     splitMode: partial.splitMode ?? initial.splitMode,
     participants,
   }
@@ -87,7 +90,22 @@ export function valuesFromExpense(
     category: expense.category,
     spentOn: expense.spentOn,
     paidBy: expense.paidBy,
+    paidByHouseholdId: expense.paidByHouseholdId ?? '',
     splitMode: expense.splitMode,
     participants,
+  }
+}
+
+/**
+ * Viagem de uma pessoa só: a despesa é toda dela (paga por ela, divisão igual só com ela).
+ * Ignora conta conjunta, modo e participantes vindos de uma despesa antiga.
+ */
+export function soloExpenseValues(raw: ExpenseFormRaw, memberId: string): ExpenseFormRaw {
+  return {
+    ...raw,
+    paidBy: memberId,
+    paidByHouseholdId: '',
+    splitMode: 'equal',
+    participants: { [memberId]: { included: true, amount: '', shares: '1' } },
   }
 }

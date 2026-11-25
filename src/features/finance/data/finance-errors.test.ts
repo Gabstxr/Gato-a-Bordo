@@ -23,6 +23,9 @@ const STABLE_MESSAGES: readonly FinanceErrorKey[] = [
   'invalid_paid_at',
   'expense_splits_inconsistent',
   'member_has_finance',
+  'household_not_found',
+  'paid_by_not_in_household',
+  'household_has_joint_expenses',
   'role_change_not_allowed',
 ]
 

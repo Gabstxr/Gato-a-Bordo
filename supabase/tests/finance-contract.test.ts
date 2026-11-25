@@ -60,7 +60,7 @@ async function createFromEngine(
   const rows = await queryAs<{ id: string }>(
     db,
     actor,
-    'select public.create_expense($1, $2, $3, $4, $5, $6, $7, $8::jsonb) as id',
+    'select public.create_expense($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::uuid) as id',
     [
       ctx.trip,
       expense.paidBy,
@@ -70,6 +70,7 @@ async function createFromEngine(
       meta.spent_on ?? '2027-01-12',
       expense.splitMode,
       JSON.stringify(payload),
+      expense.paidByHouseholdId ?? null,
     ],
   )
   const id = rows[0]?.id
@@ -87,16 +88,22 @@ async function updateFromEngine(
   const payload = unwrap(
     buildExpenseSplitsPayload(expense, { members: ctx.members, households: ctx.households }),
   )
-  await queryAs(db, actor, 'select public.update_expense($1, $2, $3, $4, $5, $6, $7, $8::jsonb)', [
-    expenseId,
-    expense.paidBy,
-    expense.amountCents,
-    `Despesa ${expense.id}`,
-    'outros',
-    '2027-01-13',
-    expense.splitMode,
-    JSON.stringify(payload),
-  ])
+  await queryAs(
+    db,
+    actor,
+    'select public.update_expense($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::uuid)',
+    [
+      expenseId,
+      expense.paidBy,
+      expense.amountCents,
+      `Despesa ${expense.id}`,
+      'outros',
+      '2027-01-13',
+      expense.splitMode,
+      JSON.stringify(payload),
+      expense.paidByHouseholdId ?? null,
+    ],
+  )
   return payload
 }
 
@@ -126,10 +133,15 @@ function asStored(payload: readonly ExpenseSplitPayloadItem[]): StoredSplit[] {
 
 /** Despesas + partes gravadas da viagem, no formato StoredExpense do motor. */
 async function loadStoredExpenses(ctx: Ctx): Promise<StoredExpense[]> {
-  const expenses = await queryAs<{ id: string; paid_by: string; amount_cents: string }>(
+  const expenses = await queryAs<{
+    id: string
+    paid_by: string
+    paid_by_household_id: string | null
+    amount_cents: string
+  }>(
     db,
     ctx.editor,
-    `select id, paid_by, amount_cents::text as amount_cents
+    `select id, paid_by, paid_by_household_id, amount_cents::text as amount_cents
        from public.expenses where trip_id = $1 order by id`,
     [ctx.trip],
   )
@@ -143,6 +155,7 @@ async function loadStoredExpenses(ctx: Ctx): Promise<StoredExpense[]> {
   return expenses.map((e) => ({
     id: e.id,
     paidBy: e.paid_by,
+    paidByHouseholdId: e.paid_by_household_id,
     amountCents: Number(e.amount_cents),
     shares: splits
       .filter((s) => s.expense_id === e.id)
@@ -157,7 +170,22 @@ async function sqlBalances(ctx: Ctx): Promise<Record<string, number>> {
     ctx.editor,
     `select m.user_id,
             (coalesce((select sum(e.amount_cents) from public.expenses e
-                        where e.trip_id = m.trip_id and e.paid_by = m.user_id), 0)
+                        where e.trip_id = m.trip_id and e.paid_by = m.user_id
+                          and e.paid_by_household_id is null), 0)
+           + coalesce((select sum(
+                          e.amount_cents / n.cnt
+                          + case when n.rk <= e.amount_cents % n.cnt then 1 else 0 end)
+                         from public.expenses e
+                         join lateral (
+                           select count(*) over () as cnt,
+                                  row_number() over (order by m2.user_id) as rk,
+                                  m2.user_id
+                             from public.trip_members m2
+                            where m2.trip_id = e.trip_id
+                              and m2.household_id = e.paid_by_household_id
+                         ) n on n.user_id = m.user_id
+                        where e.trip_id = m.trip_id
+                          and e.paid_by_household_id is not null), 0)
            - coalesce((select sum(s.amount_cents) from public.expense_splits s
                         where s.trip_id = m.trip_id and s.user_id = m.user_id), 0)
            + coalesce((select sum(st.amount_cents) from public.settlements st
@@ -175,9 +203,13 @@ async function sqlBalances(ctx: Ctx): Promise<Record<string, number>> {
 /** Saldos do motor (a partir do banco) = saldos do SQL, e a soma é zero nos dois. */
 async function expectBalancesMatch(ctx: Ctx): Promise<void> {
   const expenses = await loadStoredExpenses(ctx)
-  // Sem `households` e com `settlements: []`: a assinatura de StoredBalanceInput está mudando.
   const engine = unwrap(
-    computeBalancesFromStored({ expenses, settlements: [], members: ctx.members }),
+    computeBalancesFromStored({
+      expenses,
+      settlements: [],
+      members: ctx.members,
+      households: ctx.households,
+    }),
   )
   const engineMap = Object.fromEntries(engine.map((b) => [b.userId, b.balanceCents]))
   const sql = await sqlBalances(ctx)
@@ -321,6 +353,35 @@ describe('contrato motor ↔ banco (create_expense/update_expense + saldos)', ()
     })
     expect((await storedSplits(ctx, casal.id)).map((s) => s.user_id).sort()).toEqual([a, b].sort())
 
+    await expectBalancesMatch(ctx)
+  })
+
+  it('conta conjunta: paidByHouseholdId vai à RPC e o pago do núcleo bate com o SQL', async () => {
+    const ctx = await setupTrip(3, true)
+    const [a, , c] = ctx.viewers
+    if (a === undefined || c === undefined) throw new Error('viewers')
+    const householdId = ctx.households.get(a)
+    if (householdId === undefined) throw new Error('casal')
+
+    // R$ 300,01 pagos pelo casal, divididos entre o casal e c (resto de centavo no pago).
+    const { id } = await createFromEngine(ctx, ctx.editor, {
+      id: 'conjunta',
+      paidBy: a,
+      paidByHouseholdId: householdId,
+      amountCents: 30_001,
+      splitMode: 'equal',
+      participants: [
+        { kind: 'household', householdId },
+        { kind: 'person', userId: c },
+      ],
+    })
+    const rows = await queryAs<{ paid_by_household_id: string | null }>(
+      db,
+      ctx.editor,
+      'select paid_by_household_id from public.expenses where id = $1',
+      [id],
+    )
+    expect(rows[0]?.paid_by_household_id).toBe(householdId)
     await expectBalancesMatch(ctx)
   })
 

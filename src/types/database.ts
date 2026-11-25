@@ -1,7 +1,7 @@
 // Escrito à mão até o Supabase CLI estar disponível; regenerar com `npm run db:types`.
 // Corresponde a supabase/migrations/20261120000001_profiles_trips_members.sql,
 // 20261120000002_storage_trip_covers.sql, 20261124000001_trip_invites.sql e
-// 20261125000001_finance.sql.
+// 20261125000001_finance.sql e 20261126000001_joint_account_unsplash_cover.sql.
 // Formato de `supabase gen types typescript`.
 //
 // trip_invites.token_hash aparece no Row porque o gen types lista todas as colunas, mas a
@@ -15,10 +15,19 @@
 // `delete` em expenses (owner/editor). settlements: insert (sem created_by) e delete, sem
 // update. trip_members: owner/editor alteram só household_id por `update`, sem mudar role.
 // amount_cents (bigint) chega como number; o banco limita os valores a 10^12 (< 2^53).
+// Conta conjunta: create_expense/update_expense aceitam p_paid_by_household_id (opcional,
+// default null). Para despesa individual, OMITA o parâmetro (o tipo não aceita null);
+// update_expense sem ele grava paid_by_household_id = null.
+// Capa: cover_path (upload) e cover_url (Unsplash) são exclusivos; ao trocar de fonte, zere a
+// outra no mesmo update. cover_url exige cover_credit_name e cover_credit_url.
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
+  // Versão do PostgREST do projeto (vem do gen types); a biblioteca usa para tipar as consultas.
+  __InternalSupabase: {
+    PostgrestVersion: '14.18'
+  }
   public: {
     Tables: {
       expense_splits: {
@@ -76,6 +85,7 @@ export type Database = {
           description: string
           id: string
           paid_by: string
+          paid_by_household_id: string | null
           spent_on: string
           split_mode: Database['public']['Enums']['expense_split_mode']
           trip_id: string
@@ -90,6 +100,7 @@ export type Database = {
           description: string
           id?: string
           paid_by: string
+          paid_by_household_id?: string | null
           spent_on: string
           split_mode: Database['public']['Enums']['expense_split_mode']
           trip_id: string
@@ -104,6 +115,7 @@ export type Database = {
           description?: string
           id?: string
           paid_by?: string
+          paid_by_household_id?: string | null
           spent_on?: string
           split_mode?: Database['public']['Enums']['expense_split_mode']
           trip_id?: string
@@ -124,6 +136,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'profiles'
             referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'expenses_paid_by_household_fkey'
+            columns: ['paid_by_household_id', 'trip_id']
+            isOneToOne: false
+            referencedRelation: 'trip_households'
+            referencedColumns: ['id', 'trip_id']
           },
           {
             foreignKeyName: 'expenses_paid_by_member_fkey'
@@ -396,7 +415,10 @@ export type Database = {
       trips: {
         Row: {
           budget_cents: number | null
+          cover_credit_name: string | null
+          cover_credit_url: string | null
           cover_path: string | null
+          cover_url: string | null
           created_at: string
           created_by: string
           currency: string
@@ -409,7 +431,10 @@ export type Database = {
         }
         Insert: {
           budget_cents?: number | null
+          cover_credit_name?: string | null
+          cover_credit_url?: string | null
           cover_path?: string | null
+          cover_url?: string | null
           created_at?: string
           created_by?: string
           currency?: string
@@ -422,7 +447,10 @@ export type Database = {
         }
         Update: {
           budget_cents?: number | null
+          cover_credit_name?: string | null
+          cover_credit_url?: string | null
           cover_path?: string | null
+          cover_url?: string | null
           created_at?: string
           created_by?: string
           currency?: string
@@ -458,6 +486,7 @@ export type Database = {
           p_category: string
           p_description: string
           p_paid_by: string
+          p_paid_by_household_id?: string
           p_split_mode: Database['public']['Enums']['expense_split_mode']
           p_splits: Json
           p_spent_on: string
@@ -500,6 +529,7 @@ export type Database = {
           p_description: string
           p_expense_id: string
           p_paid_by: string
+          p_paid_by_household_id?: string
           p_split_mode: Database['public']['Enums']['expense_split_mode']
           p_splits: Json
           p_spent_on: string
@@ -518,7 +548,7 @@ export type Database = {
   }
 }
 
-type DatabaseWithoutInternals = Database
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
 
 type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, 'public'>]
 

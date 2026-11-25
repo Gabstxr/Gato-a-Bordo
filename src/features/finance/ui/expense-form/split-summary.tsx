@@ -12,6 +12,8 @@ type SplitSummaryProps = {
   preview: SplitPreview
   ctx: TripContext
   currency: string
+  /** Conta conjunta: explicação de quem pagou (visível e anunciada junto do resumo). */
+  jointNote?: string | null | undefined
 }
 
 function summaryOf(
@@ -51,8 +53,10 @@ function summaryOf(
  * Resumo da divisão: o texto visual acompanha a digitação; o anúncio para leitores de tela
  * (região `aria-live` separada) só muda depois de uma pausa, para não falar a cada tecla.
  */
-export function SplitSummary({ raw, preview, ctx, currency }: SplitSummaryProps) {
-  const { text, tone } = summaryOf(raw, preview, ctx, currency)
+export function SplitSummary({ raw, preview, ctx, currency, jointNote = null }: SplitSummaryProps) {
+  const summary = summaryOf(raw, preview, ctx, currency)
+  const { tone } = summary
+  const text = jointNote ? `${summary.text} ${jointNote}` : summary.text
   const [announced, setAnnounced] = useState(text)
 
   useEffect(() => {

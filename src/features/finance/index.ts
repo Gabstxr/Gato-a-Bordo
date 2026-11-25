@@ -1,4 +1,4 @@
-export { computeBalancesFromStored, type StoredBalanceInput } from './balances'
+export { computeBalancesFromStored, splitPaid, type StoredBalanceInput } from './balances'
 export {
   MAX_CENTS,
   MAX_SHARES,

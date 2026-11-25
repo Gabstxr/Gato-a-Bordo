@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 import { EXPENSE_CATEGORY_LABELS } from '@/features/finance/data/category-labels'
-import type { ExpenseView, MemberView } from '@/features/finance/data/finance-api'
+import type { ExpenseView, HouseholdView, MemberView } from '@/features/finance/data/finance-api'
 import { formatLongDay, parseDateOnly } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 
@@ -13,6 +13,7 @@ import { memberName } from './people'
 type ExpensesSectionProps = {
   expenses: readonly ExpenseView[]
   members: readonly MemberView[]
+  households: readonly HouseholdView[]
   meId: string
   currency: string
   canEdit: boolean
@@ -21,6 +22,19 @@ type ExpensesSectionProps = {
 function dayLabel(spentOn: string): string {
   const date = parseDateOnly(spentOn)
   return date ? formatLongDay(date) : spentOn
+}
+
+function paidByLabel(
+  expense: ExpenseView,
+  members: readonly MemberView[],
+  households: readonly HouseholdView[],
+  meId: string,
+): string {
+  if (expense.paidByHouseholdId !== null) {
+    const household = households.find((item) => item.id === expense.paidByHouseholdId)
+    return `${household?.name ?? 'grupo'} (conta conjunta)`
+  }
+  return expense.paidBy === meId ? 'você' : memberName(members, expense.paidBy)
 }
 
 function groupByDay(expenses: readonly ExpenseView[]): { day: string; items: ExpenseView[] }[] {
@@ -37,6 +51,7 @@ function groupByDay(expenses: readonly ExpenseView[]): { day: string; items: Exp
 export function ExpensesSection({
   expenses,
   members,
+  households,
   meId,
   currency,
   canEdit,
@@ -91,7 +106,7 @@ export function ExpensesSection({
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {EXPENSE_CATEGORY_LABELS[expense.category]} · pago por{' '}
-                        {expense.paidBy === meId ? 'você' : memberName(members, expense.paidBy)}
+                        {paidByLabel(expense, members, households, meId)}
                       </p>
                     </div>
                     <div className="text-right">
