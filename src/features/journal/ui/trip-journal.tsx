@@ -1,4 +1,4 @@
-import { NotebookPen, Plus } from 'lucide-react'
+import { NotebookPen, Pencil, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
@@ -192,6 +192,26 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
     <div className="space-y-8">
       {status}
 
+      {isMember ? (
+        <section
+          aria-label="Ideia para escrever"
+          className="flex flex-col gap-3 rounded-2xl bg-secondary p-4 sm:flex-row sm:items-center sm:gap-4 sm:pl-5"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="font-hand text-2xl leading-tight text-foreground">
+              o que fez você sorrir hoje?
+            </p>
+            <p className="mt-0.5 text-sm text-muted-foreground">Uma ideia para começar</p>
+          </div>
+          <Button asChild className="w-full sm:w-auto">
+            <Link to="nova">
+              <Pencil aria-hidden="true" />
+              Escrever uma memória
+            </Link>
+          </Button>
+        </section>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div role="group" aria-label="Mostrar entradas" className="flex flex-wrap gap-2">
           {FILTER_OPTIONS.map((option) => {
@@ -217,14 +237,6 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
             )
           })}
         </div>
-        {isMember ? (
-          <Button asChild>
-            <Link to="nova">
-              <Plus aria-hidden="true" />
-              Escrever
-            </Link>
-          </Button>
-        ) : null}
       </div>
 
       <div ref={listRef} tabIndex={-1} className="space-y-10 outline-none">
@@ -247,10 +259,28 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
             const headingId = `diario-dia-${group.day}`
             return (
               <section key={group.day} aria-labelledby={headingId}>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-foreground/15 pb-2">
-                  <h3 id={headingId} className="eyebrow">
-                    {formatDayHeading(group.day, group.number)}
-                  </h3>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                  <div>
+                    <h3 id={headingId} className="text-2xl leading-tight font-normal sm:text-3xl">
+                      {formatDayHeading(group.day, group.number)}
+                    </h3>
+                    {/* Traço de caneta: enfeite. */}
+                    <svg
+                      aria-hidden="true"
+                      width="120"
+                      height="8"
+                      viewBox="0 0 120 8"
+                      className="mt-1 text-terracotta"
+                    >
+                      <path
+                        d="M2 5 C 30 1, 60 8, 118 3"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
                   {isMember ? (
                     <Button asChild variant="link" size="inline" className="min-h-11 text-sm">
                       <Link to={`nova?dia=${group.day}`}>
@@ -262,12 +292,13 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
                     </Button>
                   ) : null}
                 </div>
-                <ul>
-                  {group.entries.map((entry) => (
+                <ul className="mt-4 space-y-4">
+                  {group.entries.map((entry, index) => (
                     <JournalEntryCard
                       key={entry.id}
                       entry={entry}
                       authorName={authorNameOf(entry, authorNames)}
+                      featured={index === 0}
                       canEdit={journal.canEditEntry(entry)}
                       canDelete={journal.canDeleteEntry(entry)}
                       urls={urls}

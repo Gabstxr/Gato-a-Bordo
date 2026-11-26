@@ -21,6 +21,8 @@ function isLongJournalBody(body: string): boolean {
 type JournalEntryCardProps = {
   entry: JournalEntryView
   authorName: string
+  /** Primeira memória do dia: a foto única ganha moldura girada e fita. */
+  featured?: boolean
   canEdit: boolean
   canDelete: boolean
   urls: ReadonlyMap<string, string | null>
@@ -32,6 +34,7 @@ type JournalEntryCardProps = {
 export function JournalEntryCard({
   entry,
   authorName,
+  featured = false,
   canEdit,
   canDelete,
   urls,
@@ -44,7 +47,7 @@ export function JournalEntryCard({
   const label = entry.title ?? `de ${authorName}`
 
   return (
-    <li className="border-b border-border py-6 last:border-b-0">
+    <li className="shadow-paper rounded-2xl border border-border bg-card p-4 sm:p-5">
       <article aria-label={`Entrada ${label}`}>
         {entry.title ? (
           <h4 className="font-serif text-2xl leading-snug font-normal break-words">
@@ -88,6 +91,7 @@ export function JournalEntryCard({
           paths={entry.photoPaths}
           urls={urls}
           entryLabel={label}
+          featured={featured}
           onPhotoError={onPhotoError}
         />
 

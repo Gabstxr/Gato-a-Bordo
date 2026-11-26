@@ -7,11 +7,21 @@ import {
   IMPLEMENTED_NOTEBOOKS,
   notebookNumber,
   TRIP_NOTEBOOKS,
+  type TripModuleSlug,
 } from '@/features/trips/trip-modules'
 import { useTripOutlet } from '@/features/trips/trip-outlet-context'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { formatDateRange, formatDuration, tripDurationDays } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
+import { cn } from '@/lib/utils'
+
+/** Aba colorida à esquerda da ficha; decorativa (o número e o nome já identificam o caderno). */
+const NOTEBOOK_TAB: Partial<Record<TripModuleSlug, string>> = {
+  financeiro: 'border-l-primary',
+  roteiro: 'border-l-terracotta',
+  lugares: 'border-l-ochre',
+  diario: 'border-l-plum',
+}
 
 export function TripOverviewPage() {
   const { trip } = useTripOutlet()
@@ -42,22 +52,23 @@ export function TripOverviewPage() {
           Cada caderno guarda uma parte da história. Escolha por onde começar.
         </p>
 
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-          {TRIP_NOTEBOOKS.map((module) => {
-            const Icon = module.icon
-            return (
-              <li key={module.slug}>
-                <Card className="group relative flex h-full flex-col p-5 transition-colors hover:border-input has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring sm:p-6">
-                  <div className="flex items-start justify-between">
-                    <span
-                      aria-hidden="true"
-                      className="font-serif text-[2rem] leading-none font-light text-terracotta"
-                    >
-                      {notebookNumber(module.slug)}
-                    </span>
-                    <Icon aria-hidden="true" className="size-5 text-primary" strokeWidth={1.5} />
-                  </div>
-                  <h3 className="mt-6 text-2xl leading-tight font-normal">
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+          {TRIP_NOTEBOOKS.map((module) => (
+            <li key={module.slug}>
+              <Card
+                className={cn(
+                  'group shadow-paper relative grid h-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border-l-6 px-4 py-3 transition-colors hover:border-y-input hover:border-r-input has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring',
+                  NOTEBOOK_TAB[module.slug] ?? 'border-l-clay',
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className="font-serif text-2xl leading-none font-light text-terracotta"
+                >
+                  {notebookNumber(module.slug)}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-xl leading-tight font-normal">
                     <Link
                       to={module.path}
                       preventScrollReset
@@ -66,22 +77,22 @@ export function TripOverviewPage() {
                       {module.label}
                     </Link>
                   </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
                     {module.description}
                   </p>
-                  <div className="mt-auto flex items-center pt-6">
-                    {IMPLEMENTED_NOTEBOOKS.has(module.slug) ? null : (
-                      <Badge variant="outline">Em preparação</Badge>
-                    )}
-                    <ArrowUpRight
-                      aria-hidden="true"
-                      className="ml-auto size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
-                    />
-                  </div>
-                </Card>
-              </li>
-            )
-          })}
+                </div>
+                <div className="flex items-center gap-2">
+                  {IMPLEMENTED_NOTEBOOKS.has(module.slug) ? null : (
+                    <Badge variant="outline">Em preparação</Badge>
+                  )}
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+                  />
+                </div>
+              </Card>
+            </li>
+          ))}
         </ul>
       </section>
 

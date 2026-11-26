@@ -1,46 +1,102 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/fraunces';
 @import '@fontsource-variable/inter';
+@import '@fontsource-variable/caveat';
+
+/* Modo escuro: classe `.dark` no <html> (ver src/features/theme e o script de index.html). */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
  * Tripbook — design tokens
- * Direção: editorial, diário de viagem. Papel off-white, verde profundo, terrosos.
+ * Direção: álbum de recortes, com contenção. Papel kraft, fotos com moldura e fita, legendas
+ * curtas à mão, verde profundo e terrosos. Claro e escuro (classe `.dark` no <html>).
  * Todos os componentes usam estes tokens; não use cores hex direto nas classes.
  */
 :root {
+  color-scheme: light;
+
   /* Superfícies */
-  --background: #f7f4ee; /* papel */
-  --foreground: #1e2823; /* tinta */
-  --card: #fdfbf7;
-  --card-foreground: #1e2823;
-  --popover: #fdfbf7;
-  --popover-foreground: #1e2823;
+  --background: #f4ede1; /* papel */
+  --foreground: #2b2620; /* tinta */
+  --card: #fffdf8;
+  --card-foreground: #2b2620;
+  --popover: #fffdf8;
+  --popover-foreground: #2b2620;
 
   /* Marca */
-  --primary: #1f4d3a; /* verde floresta */
-  --primary-foreground: #f7f4ee;
-  --primary-soft: #e3ebe5; /* fundo de destaque verde */
+  --primary: #2f5d46; /* verde floresta */
+  --primary-foreground: #fffdf8;
+  --primary-soft: #dce7df; /* fundo de destaque verde */
 
   /* Terrosos */
-  --secondary: #ede5d8; /* areia */
-  --secondary-foreground: #3b2f25;
-  --terracotta: #9c5530; /* texto/ícone terroso (contraste AA sobre papel) */
-  --terracotta-soft: #f2e2d6;
-  --ochre: #a8742f;
+  --secondary: #eadfcb; /* areia */
+  --secondary-foreground: #3a3027;
+  --terracotta: #a4472b; /* texto/ícone terroso */
+  --terracotta-soft: #f1ddd0;
+  --ochre: #a8742f; /* só decorativo */
   --clay: #d9c3a5;
+  --plum: #8c6a9e; /* só decorativo (aba de caderno) */
 
   /* Neutros */
-  --muted: #efeae1;
-  --muted-foreground: #5f6259;
-  --accent: #e9e1d2;
-  --accent-foreground: #1e2823;
-  --border: #e2dace;
-  --input: #d8cfc0;
-  --ring: #1f4d3a;
+  --muted: #ede5d6;
+  --muted-foreground: #5e554a;
+  --accent: #e6dbc6;
+  --accent-foreground: #2b2620;
+  --border: #e2d8c6;
+  --input: #d8ccb6;
+  --ring: #2f5d46;
   --destructive: #a63a2b;
-  --destructive-foreground: #fdfbf7;
+  --destructive-foreground: #fffdf8;
+
+  /* Álbum de recortes */
+  --frame: #fffdf8; /* moldura de foto */
+  --tape: rgb(200 96 63 / 0.55); /* fita adesiva, só enfeite */
+  --nav: #fffdf8; /* menu inferior e sidebar */
+  --scrim: #1e1a15; /* fundo escuro sobre fotos e atrás de diálogos, nos dois modos */
+  --scrim-foreground: #fffdf8; /* texto sobre --scrim */
+  --paper-grain: 0.05; /* opacidade do grão de papel */
 
   --radius: 0.75rem;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #171511;
+  --foreground: #f1eadc;
+  --card: #221f1a;
+  --card-foreground: #f1eadc;
+  --popover: #221f1a;
+  --popover-foreground: #f1eadc;
+
+  --primary: #8cc3a4;
+  --primary-foreground: #10231a;
+  --primary-soft: #2a3b32;
+
+  --secondary: #2c2822;
+  --secondary-foreground: #e4d9c4;
+  --terracotta: #e08a6b;
+  --terracotta-soft: #3b2a22;
+  --ochre: #d9a441;
+  --clay: #5a4a38;
+  --plum: #b79bc6;
+
+  --muted: #26231d;
+  --muted-foreground: #b9ae9c;
+  --accent: #302b24;
+  --accent-foreground: #f1eadc;
+  --border: #3a342c;
+  --input: #4a4339;
+  --ring: #8cc3a4;
+  --destructive: #e5776a;
+  --destructive-foreground: #1a0f0d;
+
+  --frame: #2c2822;
+  --tape: rgb(224 138 107 / 0.4);
+  --nav: #1d1a16;
+  --scrim: #14110d;
+  --scrim-foreground: #f1eadc;
+  --paper-grain: 0.07;
 }
 
 @theme inline {
@@ -59,6 +115,7 @@
   --color-terracotta-soft: var(--terracotta-soft);
   --color-ochre: var(--ochre);
   --color-clay: var(--clay);
+  --color-plum: var(--plum);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -68,6 +125,11 @@
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-frame: var(--frame);
+  --color-tape: var(--tape);
+  --color-nav: var(--nav);
+  --color-scrim: var(--scrim);
+  --color-scrim-foreground: var(--scrim-foreground);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -77,9 +139,31 @@
 
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Fraunces Variable', ui-serif, Georgia, serif;
+  /* Só legendas curtas e decorativas; nunca dados, botões ou rótulos. */
+  --font-hand: 'Caveat Variable', 'Segoe Print', 'Bradley Hand', cursive;
 
   /* Altura do menu inferior mobile, usada para reservar espaço no conteúdo */
   --spacing-bottom-nav: 4.5rem;
+}
+
+/*
+ * Grão de papel: ruído fractal (SVG inline, sem imagem externa) por cima de tudo, sem capturar
+ * cliques. Estático (sem animação) e sem efeito sobre a leitura: 5% no claro, 7% no escuro.
+ */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: var(--paper-grain);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.45 0 0 0 0 0.4 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  body::before {
+    display: none;
+  }
 }
 
 @layer base {
@@ -121,5 +205,16 @@
   }
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+  /* Sombra de recorte: no escuro usa sombra preta mais forte, e a borda do cartão ajuda a destacá-lo. */
+  .shadow-paper {
+    box-shadow:
+      0 1px 2px rgb(43 38 32 / 0.08),
+      0 6px 16px rgb(43 38 32 / 0.08);
+  }
+  .dark .shadow-paper {
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.4),
+      0 6px 16px rgb(0 0 0 / 0.35);
   }
 }

@@ -84,7 +84,7 @@ export function ConfirmDialog({
         event.preventDefault()
         if (!pending) onClose()
       }}
-      className="m-auto w-[calc(100%-2.5rem)] max-w-md rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg outline-none backdrop:bg-foreground/40 sm:p-8"
+      className="m-auto w-[calc(100%-2.5rem)] max-w-md rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg outline-none backdrop:bg-scrim/60 sm:p-8"
     >
       <h2 id={titleId} className="text-2xl leading-tight font-normal">
         {title}

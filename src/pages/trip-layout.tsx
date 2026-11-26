@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { FormAlert } from '@/components/form-alert'
 import { PageContainer } from '@/components/layout/page-container'
+import { PhotoFrame } from '@/components/photo-frame'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
@@ -86,43 +87,36 @@ export function TripLayout() {
         </PageContainer>
       ) : null}
 
-      <header className="lg:mx-auto lg:max-w-5xl lg:px-12 lg:pt-10">
-        <div className="relative">
-          <CoverImage
-            src={trip.cover?.url}
-            credit={trip.cover?.kind === 'unsplash' ? trip.cover.credit : undefined}
-            creditPosition="top-right"
-            alt=""
-            ratio="none"
-            priority
-            className="h-[min(68svh,34rem)] min-h-[24rem] lg:aspect-[21/9] lg:h-auto lg:min-h-0 lg:rounded-xl"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-linear-to-t from-foreground/90 via-foreground/45 via-45% to-transparent lg:rounded-xl"
-          />
-          <div className="absolute top-4 left-5 lg:left-6">
-            <Button
-              asChild
-              size="sm"
-              variant="secondary"
-              className="h-11 bg-card/90 backdrop-blur-sm"
-            >
-              <Link to="/viagens">
-                <ArrowLeft aria-hidden="true" />
-                Viagens
-              </Link>
-            </Button>
-          </div>
-          <div className="absolute inset-x-0 bottom-0 px-5 pb-7 text-primary-foreground sm:px-8 lg:px-10 lg:pb-9">
-            <p className="flex items-center gap-1.5 text-[0.6875rem] font-medium tracking-[0.18em] uppercase">
+      <header className="mx-auto w-full max-w-5xl px-5 pt-3 sm:px-8 lg:px-12 lg:pt-8">
+        <Button asChild size="sm" variant="secondary" className="h-11">
+          <Link to="/viagens">
+            <ArrowLeft aria-hidden="true" />
+            Viagens
+          </Link>
+        </Button>
+
+        <div className="mt-9 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-end lg:gap-14">
+          <PhotoFrame featured tilt="right" className="mx-auto w-full max-w-xl lg:mx-0">
+            <CoverImage
+              src={trip.cover?.url}
+              credit={trip.cover?.kind === 'unsplash' ? trip.cover.credit : undefined}
+              creditPosition="top-right"
+              alt=""
+              ratio="4/3"
+              priority
+              className="rounded-xs"
+            />
+          </PhotoFrame>
+
+          <div className="min-w-0">
+            <p className="eyebrow flex items-center gap-1.5">
               <MapPin aria-hidden="true" className="size-3.5" />
               {trip.destination}
             </p>
-            <h1 className="mt-3 text-[2.75rem] leading-[0.98] font-light sm:text-6xl lg:text-[4.25rem]">
+            <h1 className="mt-3 text-[2.5rem] leading-[1.02] font-normal sm:text-5xl lg:text-[3.5rem]">
               {trip.title}
             </h1>
-            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-primary-foreground/90">
+            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.9375rem] text-muted-foreground">
               {dateRange ? (
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays aria-hidden="true" className="size-4" />
@@ -131,10 +125,7 @@ export function TripLayout() {
               ) : null}
               {days ? (
                 <span className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="size-1 rounded-full bg-primary-foreground/70"
-                  />
+                  <span aria-hidden="true" className="size-1 rounded-full bg-muted-foreground" />
                   {formatDuration(days)}
                 </span>
               ) : null}
@@ -197,8 +188,8 @@ function TripLoading() {
   return (
     <div aria-busy="true">
       <span className="sr-only">Carregando viagem…</span>
-      <div className="lg:mx-auto lg:max-w-5xl lg:px-12 lg:pt-10">
-        <Skeleton className="h-[min(68svh,34rem)] min-h-[24rem] rounded-none lg:aspect-[21/9] lg:h-auto lg:min-h-0 lg:rounded-xl" />
+      <div className="mx-auto max-w-5xl px-5 pt-6 sm:px-8 lg:px-12 lg:pt-10">
+        <Skeleton className="aspect-[4/3] max-w-xl rounded-xs" />
       </div>
       <PageContainer className="pt-8">
         <Skeleton className="h-4 w-2/3" />

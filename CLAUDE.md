@@ -204,16 +204,19 @@ Regras de cálculo:
 
 ## Design system
 
-- **Direção:** editorial, inspirada em diários de viagem. Papel off-white, verde profundo como cor principal, terrosos como secundárias, títulos serifados grandes, cards discretos, fotografias grandes. Evitar aparência de painel administrativo (grades de KPIs, tabelas, ícones em quadrados coloridos).
-- **Tokens:** variáveis CSS em `src/index.css` (`:root`) expostas ao Tailwind v4 por `@theme inline`. Cores: `background` (papel), `foreground` (tinta), `card`, `primary` (verde floresta), `primary-soft`, `secondary` (areia), `terracotta`, `terracotta-soft`, `ochre`, `clay`, `muted`, `accent`, `border`, `input`, `ring`, `destructive`.
-- **Contraste (calculado):**
-  - `ochre` é só decorativo (3,68:1).
-  - `text-terracotta` sobre `bg-terracotta-soft` só em texto ≥ 18px ou ícones (4,43:1).
-  - As demais combinações de texto passam AA.
-- **Tipografia:** `font-serif` (Fraunces) em h1–h3 e citações; `font-sans` (Inter) no texto; utilitário `.eyebrow` para rótulos editoriais.
+- **Direção:** "álbum de recortes, com contenção". Papel kraft, fotos com moldura e fita, legendas curtas à mão, verde profundo como cor principal, terrosos como secundárias, títulos serifados grandes, cards discretos. Evitar aparência de painel administrativo (grades de KPIs, tabelas, ícones em quadrados coloridos). Referência visual aprovada: HTMLs de design (Diário, Roteiro, Visão geral, Paleta); os dados dessas telas eram exemplos, não copiar.
+- **Tokens:** variáveis CSS em `src/index.css` (`:root` e `.dark`) expostas ao Tailwind v4 por `@theme inline`. Cores: `background` (papel), `foreground` (tinta), `card`, `primary` (verde floresta), `primary-soft`, `secondary` (areia), `terracotta`, `terracotta-soft`, `ochre`, `clay`, `plum`, `muted`, `accent`, `border`, `input`, `ring`, `destructive`. Do álbum: `frame` (moldura de foto), `tape` (fita, só enfeite), `nav` (fundo do menu e da sidebar), `scrim`/`scrim-foreground` (fundo escuro sobre fotos e atrás de diálogos, escuro nos dois modos; nunca use `foreground` como fundo de overlay, ele clareia no modo escuro). `ochre`, `clay`, `plum` e `tape` são decorativos. `.shadow-paper` é a sombra de recorte (no escuro, mais forte e sobre borda).
+- **Modo escuro:** classe `.dark` no `<html>` (`@custom-variant dark`), com `color-scheme` coerente. Preferência `light` | `dark` | `system` (padrão) em `localStorage` (`tripbook-theme`, com try/catch). Sem flash: script inline em `index.html` (sem CSP no projeto; se um CSP for adicionado, o script precisa de hash ou nonce) mantém em sincronia a chave e as cores de `src/features/theme/theme.ts`. `ThemeProvider` (montado no `AppShell`), `useTheme` e `ThemeToggle` ficam em `src/features/theme`; o toggle está no `MobileHeader` e na `Sidebar` (todas as rotas passam pelo `AppShell`, inclusive o Início deslogado). O `aria-label` diz a ação ("Ativar modo escuro"/"Ativar modo claro"). O `<meta name="theme-color">` acompanha o tema.
+- **Grão de papel:** `body::before` com ruído `feTurbulence` (data URI, sem imagem externa, estático), 5% no claro e 7% no escuro (`--paper-grain`); some com `prefers-reduced-transparency: reduce`.
+- **Contraste (calculado, WCAG 2.1):** todo texto usado passa de 4,5:1 nos dois modos.
+  - Claro: `foreground` 12,88:1 (papel) / 14,75:1 (card); `muted-foreground` 6,28 / 7,19; `primary` 6,50 / 7,44; `primary-foreground` sobre `primary` 7,44; `terracotta` 5,13 / 5,88 (4,55 sobre `terracotta-soft`, 4,53 sobre `secondary`); `destructive` 5,53 / 6,33; `destructive-foreground` sobre `destructive` 6,33.
+  - Escuro: `foreground` 15,23:1 (papel) / 13,72:1 (card); `muted-foreground` 8,33 / 7,50; `primary` 9,08 / 8,18; `primary-foreground` sobre `primary` 8,19; `terracotta` 6,96 / 6,27 (5,21 sobre `terracotta-soft`); `destructive` 6,23 / 5,61; `destructive-foreground` sobre `destructive` 6,42.
+  - `muted-foreground` passa em `muted`, `secondary` e `accent` (mín. 5,33 claro, 6,41 escuro). `ochre`, `clay`, `plum` e `tape` não são texto. Bordas e `input` são suaves por decisão de design (não atingem 3:1 de componente de interface); o rótulo e o foco visível carregam a identificação.
+  - Recalcule ao mudar qualquer token (script de apoio: razão WCAG de cada par texto/fundo).
+- **Tipografia:** `font-serif` (Fraunces) em h1–h3 e citações; `font-sans` (Inter) no texto; utilitário `.eyebrow` para rótulos editoriais; `font-hand` (Caveat) só para legendas curtas e decorativas.
 - **Componentes base** (`src/components/ui`, padrão shadcn, um export por arquivo): `Button` (com `asChild` para links), `Card`, `Badge`, `Separator`, `Skeleton`, `Input`, `Label`, `NativeSelect`, `Textarea`.
-- **Componentes compostos:** `CoverImage` (foto ou placeholder ilustrado), `EmptyState` (aceita `h1` quando é o conteúdo da página), `ErrorState`, `SectionHeading`, `Brand`, `PageContainer`, `PageHeader`, `FormField` (rótulo, dica e erro ligados por `aria-describedby`), `FormAlert`.
-- **Componentes de domínio:** `BackendNotConfigured` (`full`/`compact`), `NewTripLink`, `CoverPicker`, `TripCard`, `ConfirmDialog`.
+- **Componentes compostos:** `CoverImage` (foto ou placeholder ilustrado), `PhotoFrame` (moldura de foto; `featured` gira ±1–2° e cola a fita), `EmptyState` (aceita `h1` quando é o conteúdo da página), `ErrorState`, `SectionHeading`, `Brand`, `PageContainer`, `PageHeader`, `FormField` (rótulo, dica e erro ligados por `aria-describedby`), `FormAlert`.
+- **Componentes de domínio:** `BackendNotConfigured` (`full`/`compact`), `NewTripLink`, `CoverPicker`, `TripCard`, `ConfirmDialog`, `ThemeToggle`.
 - **Hooks e utilitários compartilhados:** `useAsyncResource` (busca com descarte de respostas obsoletas), `useDocumentTitle`, `reportError` (console só em dev; nunca tokens nem dados pessoais), `getSafeRedirect`, `parseMoneyToCents`/`formatCents`/`currencyFractionDigits`/`centsToInput`, `tripDateWindow` (janela de ±1 ano das despesas e acertos), `useConfirmAction` (`src/hooks`, ação com diálogo de confirmação).
 - **Layout:** `AppShell` reúne sidebar (lg+), header e menu inferior (mobile). Os itens de navegação vêm de `nav-items.ts`, fonte única dos dois menus.
 - **Regras:**
@@ -221,6 +224,8 @@ Regras de cálculo:
   - Alvos de toque ≥ 44px (`min-h-11`).
   - Fonte da verdade visual: arquivo do Figma **[A PREENCHER: link]**. Os valores vêm do Figma via `figma-specialist`, nunca estimados.
   - Mobile-first; verificar em 375, 768 e 1280px; WCAG 2.1 AA.
+  - Enfeites do álbum: um por card (fita OU carimbo, nunca os dois); foto girada só no destaque (primeira entrada do dia, capa da viagem); texto à mão (`font-hand`) nunca carrega informação essencial e nunca vai em dados, botões ou rótulos; valores sempre com sinal e palavra, não só cor; grade de fotos do Diário: 1 (moldura), 2, 3 (1+2) ou mosaico de 4 com "+N".
+  - Fotos com texto por cima usam `scrim`; superfícies novas precisam ser conferidas nos dois modos.
 - **Dados de exemplo:** só a rota `/viagens/exemplo` (`features/trips/example-trip.ts`), sempre com o banner "Pré-visualização de layout". Nada de dados fictícios fora dela.
 
 ## Como os agentes trabalham juntos

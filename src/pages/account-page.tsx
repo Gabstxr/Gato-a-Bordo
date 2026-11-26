@@ -6,11 +6,46 @@ import { FormAlert } from '@/components/form-alert'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { isThemePreference, type ThemePreference } from '@/features/theme/theme'
+import { useTheme } from '@/features/theme/use-theme'
 import type { TripbookClient } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/use-auth'
 import { useProfile } from '@/features/auth/use-profile'
 import { useDocumentTitle } from '@/hooks/use-document-title'
+
+const APPEARANCE_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'Seguir o sistema' },
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Escuro' },
+]
+
+/** Escolha de aparência; é a única forma de voltar a "seguir o sistema" depois de usar o botão. */
+function AppearanceSetting() {
+  const { preference, setPreference } = useTheme()
+  return (
+    <div className="mt-8 max-w-xs">
+      <Label htmlFor="appearance">Aparência</Label>
+      <NativeSelect
+        id="appearance"
+        className="mt-2"
+        value={preference}
+        onChange={(event) => {
+          const { value } = event.target
+          if (isThemePreference(value)) setPreference(value)
+        }}
+      >
+        {APPEARANCE_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </NativeSelect>
+    </div>
+  )
+}
 
 /** Rota protegida: só renderiza com sessão (ver `RequireAuth`). */
 export function AccountPage() {
@@ -88,6 +123,8 @@ function AccountDetails({ client, userId, email, onSignOut }: AccountDetailsProp
           </div>
         </dl>
       )}
+
+      <AppearanceSetting />
 
       {signOutFailed ? (
         <FormAlert className="mt-6">Não foi possível sair agora. Tente de novo.</FormAlert>

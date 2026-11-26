@@ -2,6 +2,7 @@ import { NavLink } from 'react-router'
 
 import { Brand } from '@/components/brand'
 import { useAuth } from '@/features/auth/use-auth'
+import { ThemeToggle } from '@/features/theme/theme-toggle'
 import { cn } from '@/lib/utils'
 
 import { NAV_ITEMS, resolveNavItem } from './nav-items'
@@ -10,7 +11,7 @@ import { NAV_ITEMS, resolveNavItem } from './nav-items'
 export function Sidebar() {
   const { status } = useAuth()
   return (
-    <div className="fixed inset-y-0 left-0 z-30 hidden w-66 flex-col border-r border-border bg-background lg:flex">
+    <div className="fixed inset-y-0 left-0 z-30 hidden w-66 flex-col border-r border-border bg-nav lg:flex">
       <div className="px-8 pt-10 pb-12">
         <Brand size="lg" />
         <p className="mt-2 text-xs text-muted-foreground">Caderno de viagens em grupo</p>
@@ -53,7 +54,12 @@ export function Sidebar() {
         </ul>
       </nav>
 
-      <figure className="mt-auto border-t border-border px-8 py-8">
+      <div className="mt-auto flex items-center justify-between px-8 pb-4">
+        <span className="text-xs text-muted-foreground">Aparência</span>
+        <ThemeToggle />
+      </div>
+
+      <figure className="border-t border-border px-8 py-8">
         <blockquote className="font-serif text-lg leading-snug text-foreground/80 italic">
           “Toda viagem começa numa página em branco.”
         </blockquote>

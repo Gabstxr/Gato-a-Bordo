@@ -36,7 +36,7 @@ export function UnsplashCredit({
         'leading-snug',
         compact ? 'text-[0.6875rem]' : 'text-xs',
         tone === 'overlay'
-          ? 'rounded-xl bg-foreground/75 px-3 py-1.5 text-background backdrop-blur-sm'
+          ? 'rounded-xl bg-scrim/80 px-3 py-1.5 text-scrim-foreground backdrop-blur-sm'
           : 'text-muted-foreground',
         className,
       )}

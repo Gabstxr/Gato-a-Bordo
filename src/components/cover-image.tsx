@@ -89,9 +89,7 @@ export function CoverImage({
           <div
             className={cn(
               'absolute z-10',
-              creditPosition === 'top-right'
-                ? 'max-w-[calc(100%-9rem)]'
-                : 'max-w-[calc(100%-1.5rem)]',
+              'max-w-[calc(100%-1.5rem)]',
               creditPosition === 'top-right' ? 'top-4 right-4' : 'bottom-3 left-3',
             )}
           >

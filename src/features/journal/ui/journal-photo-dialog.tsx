@@ -82,7 +82,7 @@ export function JournalPhotoDialog({
         // Clique no fundo escurecido (o próprio <dialog>), não no conteúdo.
         if (event.target === event.currentTarget) onClose()
       }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-4xl rounded-lg border border-border bg-card p-3 text-card-foreground shadow-lg outline-none backdrop:bg-foreground/70 sm:p-4"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-4xl rounded-lg border border-border bg-card p-3 text-card-foreground shadow-lg outline-none backdrop:bg-scrim/80 sm:p-4"
     >
       <div className="flex items-center justify-between gap-3 pb-3">
         <p id={titleId} className="text-sm text-muted-foreground">

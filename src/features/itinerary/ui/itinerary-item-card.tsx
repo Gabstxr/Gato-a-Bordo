@@ -26,6 +26,7 @@ import {
 import type { ItineraryItemView } from '@/features/itinerary/data/itinerary-mapper'
 import type { PlaceView } from '@/features/places/data/place-mapper'
 import { buildGoogleMapsUrl } from '@/lib/google-places'
+import { cn } from '@/lib/utils'
 
 import { moveButtonId } from './move-button-id'
 
@@ -107,7 +108,7 @@ export function ItineraryItemCard({
   return (
     <li className="group/item grid grid-cols-[3.5rem_minmax(0,1fr)] sm:grid-cols-[4rem_minmax(0,1fr)]">
       {/* Coluna de horário: decorativa; o leitor de tela ouve o horário dentro do título (h4). */}
-      <div className="pt-0.5 pr-3 text-right">
+      <div className="pt-3 pr-3 text-right">
         <div aria-hidden="true">
           {time.start === null ? (
             <p className="text-base leading-6 text-muted-foreground">&mdash;</p>
@@ -132,133 +133,143 @@ export function ItineraryItemCard({
         </div>
       </div>
 
-      <div className="relative min-w-0 border-l border-border pb-4 pl-4 group-last/item:pb-1">
+      <div className="relative min-w-0 border-l-2 border-dotted border-input pb-3 pl-4 group-last/item:pb-1">
         <span
           aria-hidden="true"
-          className="absolute top-2.5 -left-1.25 size-2.5 rounded-full border border-primary bg-background"
+          className="absolute top-4 -left-1.5 size-2.5 rounded-full border-2 border-primary bg-background"
         />
 
-        <div className="flex flex-wrap items-start justify-between gap-x-2">
-          <div className="flex min-w-40 flex-1 items-start gap-2">
-            <h4 className="font-serif text-xl leading-snug font-normal break-words">
-              {item.title}
-              <span className="sr-only">, {spokenTime}</span>
-            </h4>
-            <KindIcon aria-hidden="true" className="mt-1.5 size-4 shrink-0 text-muted-foreground" />
-            <span className="sr-only">{ITINERARY_KIND_LABELS[item.kind]}</span>
-          </div>
-
-          {canEdit ? (
-            <div className="-mt-2 -mr-2.5 ml-auto flex items-center">
-              <MoveButton
-                item={item}
-                direction="up"
-                disabled={isFirst}
-                blocked={moveBlocked}
-                onMove={onMove}
+        <div
+          className={cn(
+            'shadow-paper rounded-xl border bg-card px-3.5 py-2.5',
+            time.start === null && 'border-dashed border-input',
+          )}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-x-2">
+            <div className="flex min-w-40 flex-1 items-start gap-2">
+              <h4 className="font-serif text-xl leading-snug font-normal break-words">
+                {item.title}
+                <span className="sr-only">, {spokenTime}</span>
+              </h4>
+              <KindIcon
+                aria-hidden="true"
+                className="mt-1.5 size-4 shrink-0 text-muted-foreground"
               />
-              <MoveButton
-                item={item}
-                direction="down"
-                disabled={isLast}
-                blocked={moveBlocked}
-                onMove={onMove}
-              />
-              <Button asChild variant="ghost" size="icon">
-                <Link to={item.id}>
-                  <Pencil aria-hidden="true" />
-                  <span className="sr-only">Editar {item.title}</span>
-                </Link>
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="text-destructive"
-                onClick={() => {
-                  onDelete(item)
-                }}
-              >
-                <Trash2 aria-hidden="true" />
-                <span className="sr-only">Apagar {item.title}</span>
-              </Button>
+              <span className="sr-only">{ITINERARY_KIND_LABELS[item.kind]}</span>
             </div>
-          ) : null}
-        </div>
 
-        {place || item.locationText || item.bookingRef ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0 text-sm text-muted-foreground">
-            {place ? (
-              <>
-                <p className="flex items-center gap-1.5 break-words">
-                  <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
-                  {place.name}
-                </p>
-                <Button asChild variant="ghost" size="sm" className="min-h-11">
-                  <a href={buildGoogleMapsUrl(place)} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink aria-hidden="true" />
-                    Abrir no Maps
-                    <span className="sr-only">: {place.name} (abre em nova aba)</span>
-                  </a>
+            {canEdit ? (
+              <div className="-mt-2 -mr-2.5 ml-auto flex items-center">
+                <MoveButton
+                  item={item}
+                  direction="up"
+                  disabled={isFirst}
+                  blocked={moveBlocked}
+                  onMove={onMove}
+                />
+                <MoveButton
+                  item={item}
+                  direction="down"
+                  disabled={isLast}
+                  blocked={moveBlocked}
+                  onMove={onMove}
+                />
+                <Button asChild variant="ghost" size="icon">
+                  <Link to={item.id}>
+                    <Pencil aria-hidden="true" />
+                    <span className="sr-only">Editar {item.title}</span>
+                  </Link>
                 </Button>
-              </>
-            ) : item.locationText ? (
-              <p className="flex items-center gap-1.5 break-words">
-                <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
-                {item.locationText}
-              </p>
-            ) : null}
-            {item.bookingRef ? (
-              <>
-                <p>
-                  Reserva <span className="font-mono text-foreground">{item.bookingRef}</span>
-                </p>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="min-h-11"
+                  size="icon"
+                  className="text-destructive"
                   onClick={() => {
-                    onCopy(item)
+                    onDelete(item)
                   }}
                 >
-                  <Copy aria-hidden="true" />
-                  Copiar
-                  <span className="sr-only">: código da reserva de {item.title}</span>
+                  <Trash2 aria-hidden="true" />
+                  <span className="sr-only">Apagar {item.title}</span>
                 </Button>
-              </>
+              </div>
             ) : null}
           </div>
-        ) : null}
 
-        {item.notes ? (
-          <div className="mt-1.5">
-            <p
-              id={notesId}
-              className={`text-[0.9375rem] leading-relaxed break-words whitespace-pre-line ${
-                longNotes && !expanded ? 'line-clamp-3' : ''
-              }`}
-            >
-              {item.notes}
-            </p>
-            {longNotes ? (
-              <Button
-                type="button"
-                variant="link"
-                size="inline"
-                className="min-h-11 text-sm"
-                aria-expanded={expanded}
-                aria-controls={notesId}
-                onClick={() => {
-                  setExpanded((value) => !value)
-                }}
+          {place || item.locationText || item.bookingRef ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0 text-sm text-muted-foreground">
+              {place ? (
+                <>
+                  <p className="flex items-center gap-1.5 break-words">
+                    <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+                    {place.name}
+                  </p>
+                  <Button asChild variant="ghost" size="sm" className="min-h-11">
+                    <a href={buildGoogleMapsUrl(place)} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink aria-hidden="true" />
+                      Abrir no Maps
+                      <span className="sr-only">: {place.name} (abre em nova aba)</span>
+                    </a>
+                  </Button>
+                </>
+              ) : item.locationText ? (
+                <p className="flex items-center gap-1.5 break-words">
+                  <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+                  {item.locationText}
+                </p>
+              ) : null}
+              {item.bookingRef ? (
+                <>
+                  <p>
+                    Reserva <span className="font-mono text-foreground">{item.bookingRef}</span>
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11"
+                    onClick={() => {
+                      onCopy(item)
+                    }}
+                  >
+                    <Copy aria-hidden="true" />
+                    Copiar
+                    <span className="sr-only">: código da reserva de {item.title}</span>
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {item.notes ? (
+            <div className="mt-1.5">
+              <p
+                id={notesId}
+                className={`text-[0.9375rem] leading-relaxed break-words whitespace-pre-line ${
+                  longNotes && !expanded ? 'line-clamp-3' : ''
+                }`}
               >
-                {expanded ? 'Ver menos' : 'Ver mais'}
-                <span className="sr-only"> observações de {item.title}</span>
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
+                {item.notes}
+              </p>
+              {longNotes ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="inline"
+                  className="min-h-11 text-sm"
+                  aria-expanded={expanded}
+                  aria-controls={notesId}
+                  onClick={() => {
+                    setExpanded((value) => !value)
+                  }}
+                >
+                  {expanded ? 'Ver menos' : 'Ver mais'}
+                  <span className="sr-only"> observações de {item.title}</span>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
     </li>
   )

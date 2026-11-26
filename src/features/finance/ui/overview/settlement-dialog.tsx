@@ -126,7 +126,7 @@ export function SettlementDialog({
         event.preventDefault()
         if (!isSubmitting) onClose()
       }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2.5rem)] max-w-md overflow-y-auto rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg outline-none backdrop:bg-foreground/40 sm:p-8"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2.5rem)] max-w-md overflow-y-auto rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg outline-none backdrop:bg-scrim/60 sm:p-8"
     >
       <h2 id={titleId} className="text-2xl leading-tight font-normal">
         {title}

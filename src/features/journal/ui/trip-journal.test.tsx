@@ -311,7 +311,7 @@ describe('Diário: estados', () => {
 describe('Diário: permissões', () => {
   it('leitor (viewer) escreve, edita e apaga só as próprias entradas', async () => {
     renderPage(backend({ role: 'viewer' }).fetch)
-    expect(await screen.findByRole('link', { name: /Escrever$/ })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: /Escrever uma memória/ })).toHaveAttribute(
       'href',
       `/viagens/${TRIP_ID}/diario/nova`,
     )
@@ -485,5 +485,70 @@ describe('Diário: fotos', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
     expect(thumbButton).toHaveFocus()
+  })
+})
+
+describe('Diário: mosaico de fotos', () => {
+  const photoPaths = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, i) => `${TRIP_ID}/m1/aaaaaaaa-0000-4000-8000-00000000010${String(i)}.jpg`,
+    )
+  const mosaicEntry = (count: number) =>
+    row({ id: 'm1', day: '2026-11-17', title: 'Mosaico', photo_paths: photoPaths(count) })
+
+  it('3 fotos: a primeira ocupa a largura toda (1+2)', async () => {
+    renderPage(backend({ entries: [mosaicEntry(3)] }).fetch)
+    const entry = await card('Entrada Mosaico')
+    const first = await within(entry).findByAltText('Foto 1 de 3 da entrada Mosaico')
+    expect(first.closest('li')).toHaveClass('col-span-2')
+    expect(
+      within(entry).getByAltText('Foto 2 de 3 da entrada Mosaico').closest('li'),
+    ).not.toHaveClass('col-span-2')
+    expect(within(entry).getByAltText('Foto 3 de 3 da entrada Mosaico')).toBeInTheDocument()
+  })
+
+  it('6 fotos: 4 miniaturas, "mais 2 fotos" e a galeria chega à sexta', async () => {
+    const user = userEvent.setup()
+    renderPage(backend({ entries: [mosaicEntry(6)] }).fetch)
+    const entry = await card('Entrada Mosaico')
+    const fourth = await within(entry).findByAltText('Foto 4 de 6 da entrada Mosaico')
+    expect(within(entry).queryByAltText('Foto 5 de 6 da entrada Mosaico')).toBeNull()
+    const button = fourth.closest('button')
+    if (!button) throw new Error('miniatura sem botão')
+    expect(button).toHaveTextContent('mais 2 fotos na galeria')
+
+    await user.click(button)
+    const dialog = screen.getByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: /Próxima foto/ }))
+    await user.click(within(dialog).getByRole('button', { name: /Próxima foto/ }))
+    expect(within(dialog).getByAltText('Foto 6 de 6 da entrada Mosaico')).toBeInTheDocument()
+  })
+
+  it('6 fotos com a quarta indisponível: o indicador continua e abre a galeria', async () => {
+    const user = userEvent.setup()
+    const fourthPath = photoPaths(6)[3]
+    const api = backend({
+      entries: [mosaicEntry(6)],
+      extra: (call) =>
+        call.path === '/storage/v1/object/sign/trip-journal'
+          ? {
+              status: 200,
+              body: photoPaths(6).map((path) => ({
+                error: path === fourthPath ? 'x' : null,
+                path,
+                signedURL: path === fourthPath ? null : `/object/sign/trip-journal/${path}?t=1`,
+              })),
+            }
+          : undefined,
+    })
+    renderPage(api.fetch)
+    const entry = await card('Entrada Mosaico')
+    await within(entry).findByAltText('Foto 1 de 6 da entrada Mosaico')
+    const more = within(entry).getByRole('button', { name: /Ver mais 2 fotos na galeria/ })
+    await user.click(more)
+    expect(
+      within(screen.getByRole('dialog')).getByAltText(/Foto 1 de [0-9] da entrada Mosaico/),
+    ).toBeInTheDocument()
   })
 })
