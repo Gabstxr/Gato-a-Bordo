@@ -1,7 +1,8 @@
 // Escrito à mão até o Supabase CLI estar disponível; regenerar com `npm run db:types`.
 // Corresponde a supabase/migrations/20261120000001_profiles_trips_members.sql,
 // 20261120000002_storage_trip_covers.sql, 20261124000001_trip_invites.sql e
-// 20261125000001_finance.sql e 20261126000001_joint_account_unsplash_cover.sql.
+// 20261125000001_finance.sql, 20261126000001_joint_account_unsplash_cover.sql,
+// 20261127000001_trip_places.sql e 20261128000001_itinerary.sql.
 // Formato de `supabase gen types typescript`.
 //
 // trip_invites.token_hash aparece no Row porque o gen types lista todas as colunas, mas a
@@ -20,6 +21,20 @@
 // update_expense sem ele grava paid_by_household_id = null.
 // Capa: cover_path (upload) e cover_url (Unsplash) são exclusivos; ao trocar de fonte, zere a
 // outra no mesmo update. cover_url exige cover_credit_name e cover_credit_url.
+// Lugares (trip_places): insert/update/delete direto por owner/editor; membros leem. O Insert e
+// o Update abaixo listam todas as colunas (formato do gen types), mas a API só aceita no insert
+// trip_id, name, category, address, area, google_place_id, lat, lng, notes, visited_at (e
+// created_by, que pode ser omitido: o default é auth.uid()); no update, as mesmas sem trip_id
+// e created_by. id, created_at e updated_at nunca são enviados. category é texto com check
+// (food | attraction | museum | viewpoint | nature | shopping | nightlife | lodging | other).
+// Roteiro (itinerary_items): insert/update/delete direto por owner/editor; membros leem. A API
+// só aceita no insert trip_id, day, starts_at_time, ends_at_time, title, kind, place_id,
+// location_text, booking_ref, notes, position (e created_by, omitível: default auth.uid()); no
+// update, as mesmas sem trip_id e created_by. position: omita no insert (default 0) para ir ao
+// fim do dia; no update, `position: 0` manda para o fim do dia, e trocar `day` sem mandar
+// position também (para uma posição exata noutro dia: troque o day e chame a RPC). kind é texto com check
+// (activity | meal | transport | lodging | other). Horários 'HH:MM[:SS]'; day 'YYYY-MM-DD'.
+// Reordenar um dia: rpc('reorder_itinerary_day', { p_trip_id, p_day, p_item_ids }).
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
@@ -163,6 +178,82 @@ export type Database = {
             columns: ['updated_by']
             isOneToOne: false
             referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      itinerary_items: {
+        Row: {
+          booking_ref: string | null
+          created_at: string
+          created_by: string | null
+          day: string
+          ends_at_time: string | null
+          id: string
+          kind: string
+          location_text: string | null
+          notes: string | null
+          place_id: string | null
+          position: number
+          starts_at_time: string | null
+          title: string
+          trip_id: string
+          updated_at: string
+        }
+        Insert: {
+          booking_ref?: string | null
+          created_at?: string
+          created_by?: string | null
+          day: string
+          ends_at_time?: string | null
+          id?: string
+          kind?: string
+          location_text?: string | null
+          notes?: string | null
+          place_id?: string | null
+          position?: number
+          starts_at_time?: string | null
+          title: string
+          trip_id: string
+          updated_at?: string
+        }
+        Update: {
+          booking_ref?: string | null
+          created_at?: string
+          created_by?: string | null
+          day?: string
+          ends_at_time?: string | null
+          id?: string
+          kind?: string
+          location_text?: string | null
+          notes?: string | null
+          place_id?: string | null
+          position?: number
+          starts_at_time?: string | null
+          title?: string
+          trip_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'itinerary_items_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'itinerary_items_place_fkey'
+            columns: ['place_id', 'trip_id']
+            isOneToOne: false
+            referencedRelation: 'trip_places'
+            referencedColumns: ['id', 'trip_id']
+          },
+          {
+            foreignKeyName: 'itinerary_items_trip_id_fkey'
+            columns: ['trip_id']
+            isOneToOne: false
+            referencedRelation: 'trips'
             referencedColumns: ['id']
           },
         ]
@@ -412,6 +503,72 @@ export type Database = {
           },
         ]
       }
+      trip_places: {
+        Row: {
+          address: string | null
+          area: string | null
+          category: string
+          created_at: string
+          created_by: string | null
+          google_place_id: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          name: string
+          notes: string | null
+          trip_id: string
+          updated_at: string
+          visited_at: string | null
+        }
+        Insert: {
+          address?: string | null
+          area?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          google_place_id?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name: string
+          notes?: string | null
+          trip_id: string
+          updated_at?: string
+          visited_at?: string | null
+        }
+        Update: {
+          address?: string | null
+          area?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          google_place_id?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name?: string
+          notes?: string | null
+          trip_id?: string
+          updated_at?: string
+          visited_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'trip_places_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'trip_places_trip_id_fkey'
+            columns: ['trip_id']
+            isOneToOne: false
+            referencedRelation: 'trips'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       trips: {
         Row: {
           budget_cents: number | null
@@ -521,6 +678,10 @@ export type Database = {
           trip_id: string | null
           trip_title: string | null
         }[]
+      }
+      reorder_itinerary_day: {
+        Args: { p_day: string; p_item_ids: string[]; p_trip_id: string }
+        Returns: undefined
       }
       update_expense: {
         Args: {

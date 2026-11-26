@@ -3,7 +3,11 @@ import { Link } from 'react-router'
 
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { notebookNumber, TRIP_NOTEBOOKS } from '@/features/trips/trip-modules'
+import {
+  IMPLEMENTED_NOTEBOOKS,
+  notebookNumber,
+  TRIP_NOTEBOOKS,
+} from '@/features/trips/trip-modules'
 import { useTripOutlet } from '@/features/trips/trip-outlet-context'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { formatDateRange, formatDuration, tripDurationDays } from '@/lib/dates'
@@ -65,11 +69,13 @@ export function TripOverviewPage() {
                   <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                     {module.description}
                   </p>
-                  <div className="mt-auto flex items-center justify-between pt-6">
-                    <Badge variant="outline">Em preparação</Badge>
+                  <div className="mt-auto flex items-center pt-6">
+                    {IMPLEMENTED_NOTEBOOKS.has(module.slug) ? null : (
+                      <Badge variant="outline">Em preparação</Badge>
+                    )}
                     <ArrowUpRight
                       aria-hidden="true"
-                      className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+                      className="ml-auto size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
                     />
                   </div>
                 </Card>

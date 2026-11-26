@@ -2,8 +2,8 @@ import { chunkSettlementAmount } from '@/features/finance'
 import type { ExpenseSplitPayloadItem, Settlement, StoredExpense } from '@/features/finance'
 import { byRoleThenJoined, resolveDisplayName } from '@/features/members/members-api'
 import type { MemberRole } from '@/features/members/roles'
-import { reportError } from '@/lib/report-error'
-import { failureReasonFromStatus, type FailureReason } from '@/lib/request-failure'
+import { runWrite, type RawWriteResult } from '@/lib/supabase-write'
+import type { FailureReason } from '@/lib/request-failure'
 import type { TripbookClient } from '@/lib/supabase'
 import type { Database } from '@/types/database'
 
@@ -228,56 +228,29 @@ export interface HouseholdInput {
   kind: HouseholdKind
 }
 
-interface RawResult<T> {
-  data: T | null
-  error: { message?: string | undefined; code?: string | undefined } | null
-  status: number
-}
-
-const NOT_ALLOWED_OR_MISSING: FinanceFailure = {
-  ok: false,
-  reason: 'server',
-  code: 'not_allowed_or_missing',
-}
-
 /**
  * Executa uma escrita. `onData` converte a resposta no sucesso; devolver `null` (ex.: 0 linhas
  * afetadas, a RLS filtrou tudo sem erro) vira `not_allowed_or_missing`.
  */
-async function run<T, R extends { ok: true }>(
+function run<T, R extends { ok: true }>(
   context: string,
-  write: () => PromiseLike<RawResult<T>>,
+  write: () => PromiseLike<RawWriteResult<T>>,
   onData: (data: T) => R | null,
 ): Promise<R | FinanceFailure> {
-  try {
-    const { data, error, status } = await write()
-    if (error) {
-      reportError(error, context)
-      return { ok: false, reason: failureReasonFromStatus(status), code: parseFinanceError(error) }
-    }
-    const mapped = data === null ? null : onData(data)
-    if (!mapped) {
-      reportError(new Error('Nenhuma linha afetada'), context)
-      return NOT_ALLOWED_OR_MISSING
-    }
-    return mapped
-  } catch (error) {
-    reportError(error, context)
-    return { ok: false, reason: 'network', code: 'unknown' }
-  }
+  return runWrite(context, write, onData, parseFinanceError)
 }
 
 /** Escrita que devolve as linhas afetadas (`select(...)`): lista vazia = nada foi alterado. */
 function runRows(
   context: string,
-  write: () => PromiseLike<RawResult<readonly unknown[]>>,
+  write: () => PromiseLike<RawWriteResult<readonly unknown[]>>,
 ): Promise<FinanceWriteResult> {
   return run(context, write, (rows): { ok: true } | null => (rows.length > 0 ? { ok: true } : null))
 }
 
 function runRpc(
   context: string,
-  write: () => PromiseLike<RawResult<string>>,
+  write: () => PromiseLike<RawWriteResult<string>>,
 ): Promise<FinanceCreateResult> {
   return run(context, write, (id): { ok: true; id: string } => ({ ok: true, id }))
 }

@@ -301,7 +301,7 @@ describe('anon', () => {
 })
 
 describe('helpers SECURITY DEFINER', () => {
-  it('no schema public, só as RPCs (convite e despesa) são executáveis, e só por authenticated', async () => {
+  it('no schema public, só as RPCs (convite, despesa e roteiro) são executáveis, e só por authenticated', async () => {
     const forAnon = await superSelect<{ name: string }>(
       `select p.proname as name
        from pg_proc p
@@ -323,6 +323,7 @@ describe('helpers SECURITY DEFINER', () => {
       'create_expense',
       'create_trip_invite',
       'get_trip_invite',
+      'reorder_itinerary_day',
       'update_expense',
     ])
   })

@@ -1,10 +1,10 @@
 import { Receipt } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 
+import { BackLink } from '@/components/back-link'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
 import { useAuth } from '@/features/auth/use-auth'
@@ -42,14 +42,6 @@ function toInput(values: ExpenseFormValues): ExpenseInput {
     splitMode: values.splitMode,
     splits: values.splits,
   }
-}
-
-function BackLink({ to }: { to: string }) {
-  return (
-    <Button asChild variant="outline">
-      <Link to={to}>Voltar ao financeiro</Link>
-    </Button>
-  )
 }
 
 /** Estados de página (exemplo, sem backend, carregando, erro, permissão) e o formulário. */
@@ -134,7 +126,7 @@ function ExpenseScreenContent({ client, userId, trip, expenseId }: ContentProps)
             quem cria ou altera lançamentos é o dono ou um editor.
           </p>
         }
-        action={<BackLink to={backTo} />}
+        action={<BackLink to={backTo} label="Voltar ao financeiro" />}
       />
     )
   }
@@ -147,7 +139,7 @@ function ExpenseScreenContent({ client, userId, trip, expenseId }: ContentProps)
         headingLevel="h3"
         title="Despesa não encontrada"
         description={<p>Esta despesa não existe mais ou foi apagada por outra pessoa.</p>}
-        action={<BackLink to={backTo} />}
+        action={<BackLink to={backTo} label="Voltar ao financeiro" />}
       />
     )
   }

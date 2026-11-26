@@ -103,3 +103,242 @@ export function getPlacesService(): PlacesService | null {
 export function reportPlacesError(error: unknown): void {
   reportError(error, 'places:suggest')
 }
+
+// ---------------------------------------------------------------------------
+// Estabelecimentos e pontos de interesse (aba "Lugares")
+// ---------------------------------------------------------------------------
+
+export type PlaceCategory =
+  | 'food'
+  | 'attraction'
+  | 'museum'
+  | 'viewpoint'
+  | 'nature'
+  | 'shopping'
+  | 'nightlife'
+  | 'lodging'
+  | 'other'
+
+/** Sugestão de lugar: nome e endereço curto. */
+export interface PointOfInterestSuggestion {
+  id: string
+  primaryText: string
+  secondaryText: string
+}
+
+export interface PointOfInterestDetails {
+  googlePlaceId: string
+  name: string
+  address: string | null
+  /** Bairro ou, na falta dele, cidade. */
+  area: string | null
+  lat: number
+  lng: number
+  category: PlaceCategory
+}
+
+export interface SuggestPointsOptions {
+  /** Viés (preferência, não restrição) de localização, ex.: o centro do destino da viagem. */
+  locationBias?: { lat: number; lng: number }
+  /**
+   * Destino da viagem ("Lisboa, Portugal"), usado só como contexto: se o texto buscado não o
+   * contiver, a busca vai como "<texto>, <destino>". Vazio é ignorado.
+   */
+  destination?: string
+}
+
+/** Interface mínima da busca de lugares (fácil de trocar por um mock nos testes). */
+export interface PointsOfInterestService {
+  /** Sugestões de lugares. Rejeita se a API não puder ser carregada ou falhar. */
+  suggest(input: string, opts?: SuggestPointsOptions): Promise<PointOfInterestSuggestion[]>
+  /** Detalhes do lugar escolhido; encerra a sessão de cobrança. Rejeita se falhar. */
+  details(placeId: string): Promise<PointOfInterestDetails>
+}
+
+const CATEGORY_BY_TYPE: Readonly<Record<string, PlaceCategory>> = {
+  restaurant: 'food',
+  cafe: 'food',
+  bakery: 'food',
+  meal_takeaway: 'food',
+  meal_delivery: 'food',
+  food: 'food',
+  ice_cream_shop: 'food',
+  museum: 'museum',
+  art_gallery: 'museum',
+  tourist_attraction: 'attraction',
+  amusement_park: 'attraction',
+  aquarium: 'attraction',
+  zoo: 'attraction',
+  church: 'attraction',
+  place_of_worship: 'attraction',
+  historical_landmark: 'attraction',
+  observation_deck: 'viewpoint',
+  park: 'nature',
+  beach: 'nature',
+  national_park: 'nature',
+  natural_feature: 'nature',
+  campground: 'nature',
+  shopping_mall: 'shopping',
+  store: 'shopping',
+  supermarket: 'shopping',
+  market: 'shopping',
+  bar: 'nightlife',
+  night_club: 'nightlife',
+  lodging: 'lodging',
+  hotel: 'lodging',
+  hostel: 'lodging',
+  resort_hotel: 'lodging',
+  bed_and_breakfast: 'lodging',
+}
+
+/** Categoria do app a partir dos tipos do Google. Vale o primeiro tipo reconhecido. */
+export function mapGoogleTypesToCategory(types: readonly string[]): PlaceCategory {
+  for (const type of types) {
+    const category = CATEGORY_BY_TYPE[type]
+    if (category) return category
+  }
+  return 'other'
+}
+
+/** Link do Google Maps para o lugar; sem place id, busca por nome e endereço. */
+export function buildGoogleMapsUrl(place: {
+  googlePlaceId?: string | null
+  name: string
+  address?: string | null
+}): string {
+  const query = [place.name, place.address].filter((part) => part && part.trim() !== '').join(' ')
+  const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+  return place.googlePlaceId
+    ? `${url}&query_place_id=${encodeURIComponent(place.googlePlaceId)}`
+    : url
+}
+
+/** Bairro (`sublocality`/`neighborhood`) ou, na falta dele, a cidade (`locality`). */
+export function pickArea(
+  components: readonly { longText: string | null; types: string[] }[],
+): string | null {
+  for (const wanted of ['sublocality_level_1', 'sublocality', 'neighborhood', 'locality']) {
+    const found = components.find((component) => component.types.includes(wanted))
+    if (found?.longText) return found.longText
+  }
+  return null
+}
+
+const BIAS_RADIUS_METERS = 50000
+
+/** Teto das previsões guardadas na sessão (as mais antigas saem primeiro). */
+const MAX_STORED_PREDICTIONS = 100
+
+/** Minúsculas e sem acentos, para comparar o texto digitado com o destino. */
+function normalizeText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+}
+
+/** Acrescenta o destino como contexto quando o texto ainda não o menciona. */
+export function withDestinationContext(input: string, destination: string | undefined): string {
+  const context = destination?.trim()
+  if (!context || normalizeText(input).includes(normalizeText(context))) return input
+  return `${input}, ${context}`
+}
+
+/** Previsão guardada com o que o autocomplete já entregou (nome e tipos): evita campos pagos. */
+interface StoredPrediction {
+  prediction: google.maps.places.PlacePrediction
+  name: string
+  types: string[]
+}
+
+function createGooglePointsService(apiKey: string): PointsOfInterestService {
+  let token: google.maps.places.AutocompleteSessionToken | null = null
+  // Previsões da sessão: `toPlace()` carrega a sessão de cobrança até o `fetchFields`. Acumula
+  // entre buscas (respostas fora de ordem não perdem a opção escolhida) e zera no `details`.
+  const predictions = new Map<string, StoredPrediction>()
+
+  return {
+    async suggest(input, opts) {
+      const places = await loadPlaces(apiKey)
+      token ??= new places.AutocompleteSessionToken()
+      const bias = opts?.locationBias
+      const { suggestions } = await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+        input: withDestinationContext(input, opts?.destination),
+        language: 'pt-BR',
+        sessionToken: token,
+        // Viés, não restrição: lugares fora da região continuam aparecendo.
+        ...(bias ? { locationBias: { center: bias, radius: BIAS_RADIUS_METERS } } : {}),
+      })
+      const result: PointOfInterestSuggestion[] = []
+      for (const suggestion of suggestions) {
+        const prediction = suggestion.placePrediction
+        if (!prediction) continue
+        const primaryText = prediction.mainText?.text || prediction.text.text
+        if (!primaryText) continue
+        predictions.delete(prediction.placeId)
+        predictions.set(prediction.placeId, {
+          prediction,
+          name: primaryText,
+          types: prediction.types,
+        })
+        result.push({
+          id: prediction.placeId,
+          primaryText,
+          secondaryText: prediction.secondaryText?.text ?? '',
+        })
+      }
+      while (predictions.size > MAX_STORED_PREDICTIONS) {
+        const oldest = predictions.keys().next()
+        if (oldest.done) break
+        predictions.delete(oldest.value)
+      }
+      return result
+    },
+    async details(placeId) {
+      try {
+        const stored = predictions.get(placeId)
+        // Sem a previsão não dá para continuar a sessão sem pedir campos pagos (nome, tipo):
+        // recusa, e a tela mostra o aviso para preencher à mão ou buscar de novo.
+        if (!stored) throw new Error('prediction_not_found')
+        const place = stored.prediction.toPlace()
+        // Só campos básicos: o nome e a categoria já vieram do autocomplete.
+        await place.fetchFields({
+          fields: ['formattedAddress', 'location', 'addressComponents'],
+        })
+        const location = place.location
+        if (!location) throw new Error('place_without_location')
+        return {
+          googlePlaceId: placeId,
+          name: stored.name,
+          address: place.formattedAddress ?? null,
+          area: pickArea(place.addressComponents ?? []),
+          lat: location.lat(),
+          lng: location.lng(),
+          category: mapGoogleTypesToCategory(stored.types),
+        }
+      } finally {
+        // Encerra a sessão de cobrança (mesmo em falha): a próxima busca abre outra.
+        token = null
+        predictions.clear()
+      }
+    },
+  }
+}
+
+let cachedPoints: { key: string; service: PointsOfInterestService } | null = null
+
+/**
+ * Busca de lugares do Google Places, ou `null` sem `VITE_GOOGLE_MAPS_API_KEY`. Compartilha o
+ * carregamento da API com `getPlacesService`. A chave nunca é registrada em log.
+ */
+export function getPointsOfInterestService(): PointsOfInterestService | null {
+  const key = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim()
+  if (!key) return null
+  if (cachedPoints?.key !== key) cachedPoints = { key, service: createGooglePointsService(key) }
+  return cachedPoints.service
+}
+
+/** Registra falha da busca de lugares sem dados do usuário (nem o texto digitado). */
+export function reportPointsOfInterestError(error: unknown): void {
+  reportError(error, 'places:points-of-interest')
+}

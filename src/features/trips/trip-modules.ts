@@ -14,6 +14,13 @@ export interface TripModule {
   upcoming: readonly string[]
 }
 
+/** Cadernos que já têm tela própria; os demais mostram o placeholder "Em preparação". */
+export const IMPLEMENTED_NOTEBOOKS: ReadonlySet<TripModuleSlug> = new Set([
+  'financeiro',
+  'roteiro',
+  'lugares',
+])
+
 export const TRIP_MODULES: readonly TripModule[] = [
   {
     slug: 'visao-geral',

@@ -91,6 +91,15 @@ describe('DestinationField', () => {
     expect(screen.getByRole('status')).toHaveTextContent('2 sugestões disponíveis')
   })
 
+  it('a lista diz que as sugestões vêm do Google, fora das opções', async () => {
+    render(<Harness places={fakePlaces()} />)
+    await typeAndWait('Salv')
+    const note = screen.getByText('Sugestões do Google')
+    expect(note).toHaveClass('text-xs', 'text-muted-foreground')
+    expect(screen.getAllByRole('option')).toHaveLength(2)
+    expect(screen.getByRole('listbox')).not.toContainElement(note)
+  })
+
   it('setas + Enter escolhem (aria-activedescendant); sem opção ativa, Enter envia o form', async () => {
     const places = fakePlaces()
     const onSubmit = vi.fn()

@@ -1,6 +1,6 @@
 # Tripbook — CLAUDE.md
 
-> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. Projeto Supabase real ligado (4 migrations aplicadas; `20261126000001` ainda não). Sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Convites por link (uso único, 7 dias) e a aba Pessoas (papéis, remover, sair) existem. O módulo financeiro existe (banco, motor de cálculo e telas: despesas, saldos, acertos, núcleos e orçamento), ainda sem Realtime. Roteiro, lugares e diário ainda não existem. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
+> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. Projeto Supabase real ligado (7 migrations aplicadas, até `20261128000001`). Sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Convites por link (uso único, 7 dias) e a aba Pessoas (papéis, remover, sair) existem. O módulo financeiro existe (banco, motor de cálculo e telas: despesas, saldos, acertos, núcleos e orçamento), ainda sem Realtime. A aba Lugares existe (banco, busca no Google e telas). O Roteiro existe (banco, reordenação por RPC e telas). O diário ainda não existe. Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
 
 ## Objetivo
 
@@ -108,6 +108,25 @@ Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorado
 - **Tipos escritos à mão:** em `get_trip_invite`, os campos da viagem são `string | null` (vêm nulos para convite inválido de não membro). O `gen types` marca como não nulos; reaplicar o ajuste depois de `npm run db:types`.
 - **Duplicação ao criar:** a criação de viagem e a de despesa (`create_expense`) não são idempotentes; um timeout seguido de reenvio pode duplicar. Uma solução é gerar o `id` no cliente (na despesa, passado à RPC).
 
+### Lugares (`supabase/migrations/20261127000001_trip_places.sql`, aplicada)
+
+| Tabela        | Campos principais                                                                                                                                                                                                                 | Regras                                                                                                                                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trip_places` | `name` (1–120), `category` (`food`/`attraction`/`museum`/`viewpoint`/`nature`/`shopping`/`nightlife`/`lodging`/`other`), `address`, `area`, `google_place_id`, `lat`/`lng` (juntos), `notes` (≤ 2000), `visited_at`, `created_by` | membro lê; owner/editor criam, editam e apagam; `trip_id`/`created_by` imutáveis; grants por coluna; até 500 por viagem (`too_many_places`); `google_place_id` único por viagem (`place_already_saved`); remover membro não é bloqueado |
+
+- O trigger só aplica limite e duplicata para owner/editor, para que viewer e não membro não descubram pelo erro o que existe.
+- `unique (id, trip_id)` prepara a FK composta do Roteiro (`place_id` com `ON DELETE SET NULL`).
+- Busca no Google: `getPointsOfInterestService` (`src/lib/google-places.ts`); o nome e a categoria vêm da previsão do autocomplete e o `fetchFields` pede só campos Essentials (endereço, localização, componentes). Link do Maps com `buildGoogleMapsUrl`.
+- Telas em `src/features/places` e rotas `lugares`, `lugares/novo`, `lugares/:placeId`. Cadernos com tela própria ficam em `IMPLEMENTED_NOTEBOOKS` (`trip-modules.ts`).
+
+### Roteiro (`supabase/migrations/20261128000001_itinerary.sql`)
+
+- `itinerary_items`: `day` (dentro de `start_date..end_date` ao criar ou trocar de dia, `itinerary_day_out_of_trip`), `starts_at_time`/`ends_at_time` (fim exige início; fim menor = termina no dia seguinte), `title` (1–120), `kind` (`activity`/`meal`/`transport`/`lodging`/`other`), `place_id` (FK composta para `trip_places`, `ON DELETE SET NULL (place_id)`), `location_text`, `booking_ref`, `notes`, `position`.
+- Permissões iguais às de Lugares (membro lê; owner/editor escrevem; grants por coluna). Até 1000 itens por viagem (`too_many_itinerary_items`). Sem `position` no INSERT ou ao trocar de dia, o item vai para o fim do dia.
+- Reordenar só pela RPC `reorder_itinerary_day(trip, day, ids[])`, com todos os ids do dia (`itinerary_reorder_mismatch` se a lista estiver desatualizada). Ordem de travas: itens do dia → `trips`, a mesma do UPDATE. Apagar a viagem ou um lugar durante uma edição ainda pode dar 40P01 (o cliente mostra `conflict`).
+- Itens fora das datas atuais da viagem continuam existindo e aparecem num bloco à parte.
+- Telas em `src/features/itinerary`; escrita compartilhada em `src/lib/supabase-write.ts` (`runWrite`) e `BackLink` em `src/components/back-link.tsx`.
+
 ### Conectar a um projeto Supabase (passo do usuário)
 
 1. Criar o projeto no painel do Supabase.
@@ -183,7 +202,7 @@ Regras de cálculo:
   - `text-terracotta` sobre `bg-terracotta-soft` só em texto ≥ 18px ou ícones (4,43:1).
   - As demais combinações de texto passam AA.
 - **Tipografia:** `font-serif` (Fraunces) em h1–h3 e citações; `font-sans` (Inter) no texto; utilitário `.eyebrow` para rótulos editoriais.
-- **Componentes base** (`src/components/ui`, padrão shadcn, um export por arquivo): `Button` (com `asChild` para links), `Card`, `Badge`, `Separator`, `Skeleton`, `Input`, `Label`, `NativeSelect`.
+- **Componentes base** (`src/components/ui`, padrão shadcn, um export por arquivo): `Button` (com `asChild` para links), `Card`, `Badge`, `Separator`, `Skeleton`, `Input`, `Label`, `NativeSelect`, `Textarea`.
 - **Componentes compostos:** `CoverImage` (foto ou placeholder ilustrado), `EmptyState` (aceita `h1` quando é o conteúdo da página), `ErrorState`, `SectionHeading`, `Brand`, `PageContainer`, `PageHeader`, `FormField` (rótulo, dica e erro ligados por `aria-describedby`), `FormAlert`.
 - **Componentes de domínio:** `BackendNotConfigured` (`full`/`compact`), `NewTripLink`, `CoverPicker`, `TripCard`, `ConfirmDialog`.
 - **Hooks e utilitários compartilhados:** `useAsyncResource` (busca com descarte de respostas obsoletas), `useDocumentTitle`, `reportError` (console só em dev; nunca tokens nem dados pessoais), `getSafeRedirect`, `parseMoneyToCents`/`formatCents`/`currencyFractionDigits`/`centsToInput`, `tripDateWindow` (janela de ±1 ano das despesas e acertos), `useConfirmAction` (`src/hooks`, ação com diálogo de confirmação).
