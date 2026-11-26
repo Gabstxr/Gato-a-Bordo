@@ -34,6 +34,16 @@ const EXISTING = {
 }
 
 const OUTSIDE = { ...EXISTING, id: 'i2', day: '2026-12-05', title: 'Jantar antigo' }
+const LATER = {
+  ...EXISTING,
+  id: 'i3',
+  title: 'Jantar',
+  starts_at_time: '19:00:00',
+  ends_at_time: null,
+  position: 4,
+}
+
+const REORDER_PATH = '/rest/v1/rpc/reorder_itinerary_day'
 
 const PLACES = [
   {
@@ -54,7 +64,7 @@ const PLACES = [
 
 function baseRoutes(role: 'owner' | 'viewer' = 'owner'): FakeRoute[] {
   return [
-    { method: 'GET', path: PATH.items, respond: { status: 200, body: [EXISTING, OUTSIDE] } },
+    { method: 'GET', path: PATH.items, respond: { status: 200, body: [EXISTING, LATER, OUTSIDE] } },
     { method: 'GET', path: PATH.places, respond: { status: 200, body: PLACES } },
     { method: 'GET', path: PATH.members, respond: { status: 200, body: { role } } },
   ]
@@ -204,6 +214,128 @@ describe('ItineraryScreen: novo item', () => {
     expect(calledRoutes(fetch)).not.toContain(`POST ${PATH.items}`)
   })
 
+  it('fim igual ao início mostra o erro no campo e não envia', async () => {
+    const user = userEvent.setup()
+    const { fetch } = renderScreen([
+      ...baseRoutes(),
+      { method: 'POST', path: PATH.items, respond: { status: 201, body: [{ id: 'novo' }] } },
+    ])
+    await user.type(await screen.findByLabelText('Título'), 'Voo')
+    await user.type(screen.getByLabelText(/Início/), '10:00')
+    await user.type(screen.getByLabelText(/Fim/), '10:00')
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
+
+    expect(await screen.findByText('O fim precisa ser diferente do início.')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Fim/)).toHaveAttribute('aria-invalid', 'true')
+    expect(calledRoutes(fetch)).not.toContain(`POST ${PATH.items}`)
+  })
+
+  it('atalhos de duração só aparecem com início e preenchem o fim', async () => {
+    const user = userEvent.setup()
+    renderScreen(baseRoutes())
+    await screen.findByLabelText('Título')
+    expect(screen.queryByRole('button', { name: '2 h' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/Início/)).not.toHaveAttribute('step')
+
+    await user.type(screen.getByLabelText(/Início/), '15:00')
+    await user.click(screen.getByRole('button', { name: '2 h' }))
+    expect(screen.getByLabelText(/Fim/)).toHaveValue('17:00')
+    expect(screen.getByText('Duração: 2 h')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '30 min' }))
+    expect(screen.getByLabelText(/Fim/)).toHaveValue('15:30')
+    expect(screen.getByText('Duração: 30 min')).toBeInTheDocument()
+  })
+
+  it('atalho que passa da meia-noite vira o dia e avisa', async () => {
+    const user = userEvent.setup()
+    renderScreen(baseRoutes())
+    await user.type(await screen.findByLabelText(/Início/), '23:00')
+    await user.click(screen.getByRole('button', { name: '2 h' }))
+    expect(screen.getByLabelText(/Fim/)).toHaveValue('01:00')
+    expect(screen.getByText(/termina no dia seguinte/)).toBeInTheDocument()
+  })
+
+  it('"Limpar horário" zera início e fim e esconde os atalhos', async () => {
+    const user = userEvent.setup()
+    renderScreen(baseRoutes())
+    await user.type(await screen.findByLabelText(/Início/), '10:00')
+    await user.click(screen.getByRole('button', { name: '1 h' }))
+    await user.click(screen.getByRole('button', { name: 'Limpar horário' }))
+    expect(screen.getByLabelText(/Início/)).toHaveValue('')
+    expect(screen.getByLabelText(/Fim/)).toHaveValue('')
+    expect(screen.queryByRole('button', { name: 'Limpar horário' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '1 h' })).not.toBeInTheDocument()
+  })
+
+  it('item novo com horário entra na ordem cronológica do dia (corpo da RPC)', async () => {
+    const user = userEvent.setup()
+    const { fetch, router } = renderScreen(
+      [
+        ...baseRoutes(),
+        { method: 'POST', path: PATH.items, respond: { status: 201, body: [{ id: 'novo' }] } },
+        { method: 'POST', path: REORDER_PATH, respond: { status: 204 } },
+      ],
+      { search: '?dia=2026-11-17' },
+    )
+    await user.type(await screen.findByLabelText('Título'), 'Almoço')
+    await user.type(screen.getByLabelText(/Início/), '12:00')
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(LIST_PATH)
+    })
+    expect(bodyOf(fetch, `POST ${REORDER_PATH}`)).toEqual({
+      p_trip_id: TRIP_ID,
+      p_day: '2026-11-17',
+      p_item_ids: ['i1', 'novo', 'i3'],
+    })
+  })
+
+  it('item novo que já cai no fim da ordem, ou sem horário, não chama a RPC', async () => {
+    const user = userEvent.setup()
+    const { fetch, router } = renderScreen(
+      [
+        ...baseRoutes(),
+        { method: 'POST', path: PATH.items, respond: { status: 201, body: [{ id: 'novo' }] } },
+        { method: 'POST', path: REORDER_PATH, respond: { status: 204 } },
+      ],
+      { search: '?dia=2026-11-17' },
+    )
+    await user.type(await screen.findByLabelText('Título'), 'Ceia')
+    await user.type(screen.getByLabelText(/Início/), '22:00')
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(LIST_PATH)
+    })
+    expect(calledRoutes(fetch)).not.toContain(`POST ${REORDER_PATH}`)
+  })
+
+  it('se a RPC de ordem falha, o item continua salvo e o fluxo segue para a lista', async () => {
+    const user = userEvent.setup()
+    const { fetch, router } = renderScreen(
+      [
+        ...baseRoutes(),
+        { method: 'POST', path: PATH.items, respond: { status: 201, body: [{ id: 'novo' }] } },
+        {
+          method: 'POST',
+          path: REORDER_PATH,
+          respond: { status: 400, body: { code: 'P0001', message: 'itinerary_reorder_mismatch' } },
+        },
+      ],
+      { search: '?dia=2026-11-17' },
+    )
+    await user.type(await screen.findByLabelText('Título'), 'Almoço')
+    await user.type(screen.getByLabelText(/Início/), '12:00')
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(LIST_PATH)
+    })
+    expect(calledRoutes(fetch)).toContain(`POST ${REORDER_PATH}`)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('título vazio mostra o erro e não envia', async () => {
     const user = userEvent.setup()
     const { fetch } = renderScreen(baseRoutes())
@@ -296,6 +428,32 @@ describe('ItineraryScreen: editar item', () => {
     })
     expect(body).not.toHaveProperty('position')
     expect(body).not.toHaveProperty('trip_id')
+  })
+
+  it('editar o horário reposiciona o item no dia (corpo da RPC)', async () => {
+    const user = userEvent.setup()
+    const { fetch, router } = renderScreen(
+      [
+        ...baseRoutes(),
+        { method: 'PATCH', path: PATH.items, respond: { status: 200, body: [{ id: 'i1' }] } },
+        { method: 'POST', path: REORDER_PATH, respond: { status: 204 } },
+      ],
+      { itemId: 'i1' },
+    )
+    const start = await screen.findByLabelText(/Início/)
+    await user.clear(start)
+    await user.type(start, '20:00')
+    await user.clear(screen.getByLabelText(/Fim/))
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(LIST_PATH)
+    })
+    expect(bodyOf(fetch, `POST ${REORDER_PATH}`)).toEqual({
+      p_trip_id: TRIP_ID,
+      p_day: '2026-11-17',
+      p_item_ids: ['i3', 'i1'],
+    })
   })
 
   it('item fora das datas: o dia atual aparece marcado e dá para trocar por um dia válido', async () => {

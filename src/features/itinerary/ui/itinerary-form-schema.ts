@@ -59,6 +59,10 @@ export const itineraryFormSchema = z
     message: 'Informe o início para definir o fim.',
     path: ['endsAt'],
   })
+  .refine((values) => values.endsAt === '' || values.endsAt !== values.startsAt, {
+    message: 'O fim precisa ser diferente do início.',
+    path: ['endsAt'],
+  })
 
 export type ItineraryFormValues = z.infer<typeof itineraryFormSchema>
 

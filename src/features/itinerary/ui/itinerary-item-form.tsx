@@ -11,6 +11,12 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { endsNextDay } from '@/features/itinerary/data/itinerary-days'
 import { ITINERARY_KIND_LABELS, ITINERARY_KINDS } from '@/features/itinerary/data/itinerary-kinds'
+import {
+  DURATION_SHORTCUTS,
+  addMinutesToTime,
+  durationMinutes,
+  formatDuration,
+} from '@/features/itinerary/data/itinerary-time'
 import type { PlaceView } from '@/features/places/data/place-mapper'
 
 import {
@@ -62,7 +68,9 @@ export function ItineraryItemForm({
     register,
     handleSubmit,
     control,
-    formState: { errors, isSubmitting },
+    setValue,
+    clearErrors,
+    formState: { errors, isSubmitting, isSubmitted },
   } = useForm<ItineraryFormValues>({
     resolver: zodResolver(itineraryFormSchema),
     defaultValues: initialValues,
@@ -71,7 +79,22 @@ export function ItineraryItemForm({
   const startsAt = useWatch({ control, name: 'startsAt' })
   const endsAt = useWatch({ control, name: 'endsAt' })
   const notesLength = useWatch({ control, name: 'notes' }).length
-  const nextDay = endsNextDay(startsAt === '' ? null : startsAt, endsAt === '' ? null : endsAt)
+  const startOrNull = startsAt === '' ? null : startsAt
+  const endOrNull = endsAt === '' ? null : endsAt
+  const nextDay = endsNextDay(startOrNull, endOrNull)
+  const duration = durationMinutes(startOrNull, endOrNull)
+
+  function applyDuration(minutes: number) {
+    const end = addMinutesToTime(startsAt, minutes)
+    if (!end) return
+    setValue('endsAt', end.time, { shouldDirty: true, shouldValidate: isSubmitted })
+  }
+
+  function clearTimes() {
+    setValue('startsAt', '', { shouldDirty: true })
+    setValue('endsAt', '', { shouldDirty: true })
+    clearErrors(['startsAt', 'endsAt'])
+  }
 
   useEffect(() => {
     if (formError) formErrorRef.current?.focus()
@@ -123,20 +146,61 @@ export function ItineraryItemForm({
         </FormField>
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        <FormField id="roteiro-inicio" label="Início" optional error={errors.startsAt?.message}>
-          {(field) => <Input {...field} {...register('startsAt')} type="time" />}
-        </FormField>
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+          <FormField id="roteiro-inicio" label="Início" optional error={errors.startsAt?.message}>
+            {(field) => <Input {...field} {...register('startsAt')} type="time" />}
+          </FormField>
 
-        <FormField
-          id="roteiro-fim"
-          label="Fim"
-          optional
-          error={errors.endsAt?.message}
-          hint={nextDay ? 'O fim é antes do início: termina no dia seguinte (+1 dia).' : undefined}
-        >
-          {(field) => <Input {...field} {...register('endsAt')} type="time" />}
-        </FormField>
+          <FormField
+            id="roteiro-fim"
+            label="Fim"
+            optional
+            error={errors.endsAt?.message}
+            hint={
+              nextDay ? 'O fim é antes do início: termina no dia seguinte (+1 dia).' : undefined
+            }
+          >
+            {(field) => <Input {...field} {...register('endsAt')} type="time" />}
+          </FormField>
+        </div>
+
+        {startsAt !== '' || endsAt !== '' ? (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {startsAt !== '' ? (
+              <div role="group" aria-label="Duração" className="flex flex-wrap items-center gap-2">
+                {DURATION_SHORTCUTS.map((shortcut) => (
+                  <Button
+                    key={shortcut.minutes}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11"
+                    onClick={() => {
+                      applyDuration(shortcut.minutes)
+                    }}
+                  >
+                    {shortcut.label}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-11"
+              onClick={clearTimes}
+            >
+              Limpar horário
+            </Button>
+            {duration !== null ? (
+              <p className="text-sm text-muted-foreground tabular-nums">
+                Duração: {formatDuration(duration)}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <FormField

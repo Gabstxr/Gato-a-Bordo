@@ -2,7 +2,7 @@
 // Corresponde a supabase/migrations/20261120000001_profiles_trips_members.sql,
 // 20261120000002_storage_trip_covers.sql, 20261124000001_trip_invites.sql e
 // 20261125000001_finance.sql, 20261126000001_joint_account_unsplash_cover.sql,
-// 20261127000001_trip_places.sql e 20261128000001_itinerary.sql.
+// 20261127000001_trip_places.sql, 20261128000001_itinerary.sql e 20261129000001_journal.sql.
 // Formato de `supabase gen types typescript`.
 //
 // trip_invites.token_hash aparece no Row porque o gen types lista todas as colunas, mas a
@@ -35,6 +35,12 @@
 // position também (para uma posição exata noutro dia: troque o day e chame a RPC). kind é texto com check
 // (activity | meal | transport | lodging | other). Horários 'HH:MM[:SS]'; day 'YYYY-MM-DD'.
 // Reordenar um dia: rpc('reorder_itinerary_day', { p_trip_id, p_day, p_item_ids }).
+// Diário (journal_entries): qualquer membro (inclusive viewer) lê e cria; só o autor edita;
+// autor ou owner apagam. No insert a API aceita id (gere no cliente com crypto.randomUUID()),
+// trip_id, day, title, body, photo_paths (e created_by, omitível); no update, day, title, body
+// e photo_paths. photo_paths: até 6, cada um '<trip_id>/<id>/<nome>.(jpg|jpeg|png|webp)' no
+// bucket trip-journal. Crie a entrada SEM fotos, suba os arquivos e depois atualize
+// photo_paths: o Storage recusa upload para entrada que ainda não existe.
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
@@ -251,6 +257,57 @@ export type Database = {
           },
           {
             foreignKeyName: 'itinerary_items_trip_id_fkey'
+            columns: ['trip_id']
+            isOneToOne: false
+            referencedRelation: 'trips'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      journal_entries: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          day: string
+          id: string
+          photo_paths: string[]
+          title: string | null
+          trip_id: string
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string | null
+          day: string
+          id?: string
+          photo_paths?: string[]
+          title?: string | null
+          trip_id: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          day?: string
+          id?: string
+          photo_paths?: string[]
+          title?: string | null
+          trip_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'journal_entries_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'journal_entries_trip_id_fkey'
             columns: ['trip_id']
             isOneToOne: false
             referencedRelation: 'trips'

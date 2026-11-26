@@ -125,6 +125,33 @@ describe('app sem backend configurado', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Editar item' })).toBeInTheDocument()
   })
 
+  it('/viagens/exemplo/diario: explica a aba, sem entradas fictícias nem placeholder', () => {
+    renderApp('/viagens/exemplo/diario')
+    expect(
+      screen.getByRole('heading', { name: 'Aqui fica o diário da viagem' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Diário' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByText('Em preparação')).not.toBeInTheDocument()
+  })
+
+  it('/viagens/exemplo/diario/nova: formulário de nova memória, aba Diário ativa', () => {
+    renderApp('/viagens/exemplo/diario/nova')
+    expect(screen.getByRole('heading', { level: 2, name: 'Nova memória' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Aqui você escreve o diário' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Diário' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('/viagens/exemplo/diario/:id: tela de edição, aba Diário ativa', () => {
+    renderApp('/viagens/exemplo/diario/qualquer')
+    expect(screen.getByRole('heading', { level: 2, name: 'Editar memória' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Diário' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('rota inexistente dentro do diário cai no 404', () => {
+    renderApp('/viagens/exemplo/diario/a/b')
+    expect(screen.getByText(/saiu do mapa/)).toBeInTheDocument()
+  })
+
   it('rota inexistente dentro de lugares cai no 404', () => {
     renderApp('/viagens/exemplo/lugares/a/b')
     expect(screen.getByText(/saiu do mapa/)).toBeInTheDocument()

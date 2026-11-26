@@ -1,4 +1,4 @@
-import { Plus, Route } from 'lucide-react'
+import { ArrowDownUp, Plus, Route } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 
@@ -24,6 +24,7 @@ import {
   type MoveDirection,
 } from '@/features/itinerary/data/itinerary-days'
 import { itineraryErrorMessage } from '@/features/itinerary/data/itinerary-errors'
+import { hasTimeConflict, orderByTime } from '@/features/itinerary/data/itinerary-time'
 import type { ItineraryItemView } from '@/features/itinerary/data/itinerary-mapper'
 import { useTripItinerary } from '@/features/itinerary/data/use-trip-itinerary'
 import type { PlaceView } from '@/features/places/data/place-mapper'
@@ -74,13 +75,14 @@ type ItemHandlers = {
   /** Há uma reordenação em andamento: todos os botões de mover ficam inertes. */
   moveBlocked: boolean
   onMove: (group: DayGroup, item: ItineraryItemView, direction: MoveDirection) => void
+  onSortByTime: (group: DayGroup) => void
   onDelete: (item: ItineraryItemView) => void
   onCopy: (item: ItineraryItemView) => void
 }
 
 function DayItems({ group, handlers }: { group: DayGroup; handlers: ItemHandlers }) {
   return (
-    <ul className="mt-4">
+    <ul className="mt-2">
       {group.items.map((item, index) => (
         <ItineraryItemCard
           key={item.id}
@@ -105,11 +107,29 @@ function DaySection({ group, handlers }: { group: DayGroup; handlers: ItemHandle
   const headingId = `dia-titulo-${group.day}`
   return (
     <section id={`dia-${group.day}`} aria-labelledby={headingId} className="scroll-mt-24">
-      <h3 id={headingId} className="font-serif text-2xl leading-snug font-normal">
-        {formatDayHeading(group.day, group.number)}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h3 id={headingId} className="font-serif text-2xl leading-snug font-normal">
+          {formatDayHeading(group.day, group.number)}
+        </h3>
+        {handlers.canEdit && hasTimeConflict(group.items) ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="min-h-11 text-muted-foreground"
+            aria-disabled={handlers.moveBlocked}
+            onClick={() => {
+              if (!handlers.moveBlocked) handlers.onSortByTime(group)
+            }}
+          >
+            <ArrowDownUp aria-hidden="true" />
+            Ordenar por horário
+            <span className="sr-only">: {formatDayHeading(group.day, group.number)}</span>
+          </Button>
+        ) : null}
+      </div>
       {group.items.length === 0 ? (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 border-l border-dashed border-border pl-6">
+        <div className="flex flex-wrap items-center gap-x-4">
           <p className="text-sm text-muted-foreground">Nada planejado</p>
           {handlers.canEdit ? (
             <Button asChild variant="link" className="min-h-11 text-sm">
@@ -200,14 +220,33 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
     return result
   }, describeFailure)
 
-  async function move(group: DayGroup, item: ItineraryItemView, direction: MoveDirection) {
-    if (inFlight.current) return
+  function move(group: DayGroup, item: ItineraryItemView, direction: MoveDirection) {
     const ids = moveItemIds(
       group.items.map((entry) => entry.id),
       item.id,
       direction,
     )
-    if (!ids) return
+    if (!ids) return Promise.resolve()
+    const position = ids.indexOf(item.id) + 1
+    return applyOrder(
+      group,
+      ids,
+      `${item.title} movido para ${direction === 'up' ? 'cima' : 'baixo'}: posição ${String(position)} de ${String(ids.length)}.`,
+      { id: item.id, direction },
+    )
+  }
+
+  function sortByTime(group: DayGroup) {
+    return applyOrder(group, orderByTime(group.items), 'Itens do dia ordenados por horário.', null)
+  }
+
+  async function applyOrder(
+    group: DayGroup,
+    ids: readonly string[],
+    announcementText: string,
+    focus: { id: string; direction: MoveDirection } | null,
+  ) {
+    if (inFlight.current) return
     inFlight.current = true
     focusMove.current = null
     setActionError(null)
@@ -215,11 +254,8 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
     try {
       const result = await reorderItineraryDay(client, tripId, group.day, ids)
       if (result.ok) {
-        const position = ids.indexOf(item.id) + 1
-        setAnnouncement(
-          `${item.title} movido para ${direction === 'up' ? 'cima' : 'baixo'}: posição ${String(position)} de ${String(ids.length)}.`,
-        )
-        focusMove.current = { id: item.id, direction }
+        setAnnouncement(announcementText)
+        focusMove.current = focus
         const snapshot = latestData.current
         setMoving(snapshot ? { day: group.day, snapshot } : null)
         retry()
@@ -328,12 +364,13 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
     placesById: new Map(places.map((place) => [place.id, place])),
     moveBlocked,
     onMove: (group, item, direction) => void move(group, item, direction),
+    onSortByTime: (group) => void sortByTime(group),
     onDelete: remove.open,
     onCopy: (item) => void copyCode(item),
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       {status}
 
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -352,7 +389,7 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
 
       {actionError ? <FormAlert>{actionError}</FormAlert> : null}
 
-      <div ref={listRef} tabIndex={-1} className="space-y-10 outline-none">
+      <div ref={listRef} tabIndex={-1} className="space-y-5 outline-none">
         {days.map((group) => (
           <DaySection key={group.day} group={group} handlers={handlers} />
         ))}
@@ -360,7 +397,7 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
         {outside.length > 0 ? (
           <section
             aria-labelledby="roteiro-fora-titulo"
-            className="border-t border-foreground/15 pt-8"
+            className="border-t border-foreground/15 pt-5"
           >
             <h3 id="roteiro-fora-titulo" className="font-serif text-2xl leading-snug font-normal">
               Fora das datas da viagem
@@ -369,7 +406,7 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
               As datas da viagem mudaram e estes itens ficaram de fora. Edite cada um para escolher
               um dia válido, ou apague o que não vale mais.
             </p>
-            <div className="mt-6 space-y-8">
+            <div className="mt-4 space-y-5">
               {outside.map((group) => (
                 <div key={group.day} id={`dia-${group.day}`} className="scroll-mt-24">
                   <p className="eyebrow">{formatDayHeading(group.day, null)}</p>

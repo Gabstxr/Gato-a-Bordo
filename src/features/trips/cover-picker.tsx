@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent
 import { UnsplashCredit } from '@/components/unsplash-credit'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { imagesFromClipboard } from '@/lib/clipboard-images'
 import { getUnsplashService, type UnsplashPhoto, type UnsplashService } from '@/lib/unsplash'
 import { cn } from '@/lib/utils'
 
@@ -17,21 +18,6 @@ type CoverPickerProps = {
   disabled?: boolean
   /** Serviço do Unsplash. Padrão: o real (ou `null` sem chave = a aba não aparece). */
   unsplash?: UnsplashService | null
-}
-
-/** Primeira imagem da área de transferência (print, cópia de imagem), se houver. */
-function imageFromClipboard(data: DataTransfer | null): File | null {
-  if (!data) return null
-  const files = Array.from(data.files)
-  const fromFiles = files.find((file) => file.type.startsWith('image/'))
-  if (fromFiles) return fromFiles
-  for (const item of Array.from(data.items)) {
-    if (item.kind === 'file' && item.type.startsWith('image/')) {
-      const file = item.getAsFile()
-      if (file) return file
-    }
-  }
-  return null
 }
 
 /**
@@ -96,7 +82,7 @@ export function CoverPicker({
 
   function handlePaste(event: ClipboardEvent<HTMLDivElement>) {
     if (disabled) return
-    const image = imageFromClipboard(event.clipboardData)
+    const [image = null] = imagesFromClipboard(event.clipboardData)
     // Texto colado (ex.: na busca do Unsplash) segue o fluxo normal.
     if (!image) return
     event.preventDefault()

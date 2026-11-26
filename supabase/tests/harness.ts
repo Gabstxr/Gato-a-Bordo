@@ -74,7 +74,8 @@ const SUPABASE_STUB_SQL = /* sql */ `
     id uuid primary key default gen_random_uuid(),
     bucket_id text references storage.buckets (id),
     name text,
-    owner uuid,
+    owner uuid, -- obsoleto no Supabase; use owner_id
+    owner_id text,
     created_at timestamptz not null default now(),
     unique (bucket_id, name)
   );

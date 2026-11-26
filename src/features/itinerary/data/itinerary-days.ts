@@ -110,20 +110,6 @@ export function endsNextDay(startsAt: string | null, endsAt: string | null): boo
   return startsAt !== null && endsAt !== null && endsAt < startsAt
 }
 
-/** `HH:MM` do início e do fim, ou `null` sem início. */
-export interface TimeLabel {
-  text: string
-  /** Termina no dia seguinte. */
-  nextDay: boolean
-}
-
-/** Ex.: `{ text: '22:00 – 06:00', nextDay: true }`. Sem início: "Sem horário". */
-export function formatTimeLabel(startsAt: string | null, endsAt: string | null): TimeLabel {
-  if (startsAt === null) return { text: 'Sem horário', nextDay: false }
-  if (endsAt === null) return { text: startsAt, nextDay: false }
-  return { text: `${startsAt} – ${endsAt}`, nextDay: endsNextDay(startsAt, endsAt) }
-}
-
 const shortDayFormatter = new Intl.DateTimeFormat('pt-BR', {
   weekday: 'short',
   day: 'numeric',

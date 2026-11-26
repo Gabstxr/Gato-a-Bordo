@@ -19,6 +19,7 @@ export const IMPLEMENTED_NOTEBOOKS: ReadonlySet<TripModuleSlug> = new Set([
   'financeiro',
   'roteiro',
   'lugares',
+  'diario',
 ])
 
 export const TRIP_MODULES: readonly TripModule[] = [

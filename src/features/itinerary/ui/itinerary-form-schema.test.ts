@@ -59,6 +59,15 @@ describe('itineraryFormSchema', () => {
     }
   })
 
+  it('fim igual ao início dá erro no campo do fim', () => {
+    const result = itineraryFormSchema.safeParse(values({ startsAt: '10:00', endsAt: '10:00' }))
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toEqual(['endsAt'])
+      expect(result.error.issues[0]?.message).toBe('O fim precisa ser diferente do início.')
+    }
+  })
+
   it('fim menor que o início é válido (dia seguinte); horário malformado não', () => {
     expect(
       itineraryFormSchema.safeParse(values({ startsAt: '22:00', endsAt: '06:00' })).success,

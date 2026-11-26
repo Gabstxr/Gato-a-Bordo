@@ -138,7 +138,9 @@ function count(fetch: ReturnType<typeof fakeFetch>, route: string): number {
 }
 
 async function itemCard(title: string): Promise<HTMLElement> {
-  const card = (await screen.findByRole('heading', { name: title })).closest('li')
+  const card = (
+    await screen.findByRole('heading', { name: new RegExp('^' + title + ',') })
+  ).closest('li')
   if (!card) throw new Error('item não encontrado')
   return card
 }
@@ -159,7 +161,7 @@ describe('TripItineraryPage: estados', () => {
     expect(screen.getByText('Carregando o roteiro…')).toBeInTheDocument()
 
     await screen.findByRole('heading', { level: 3, name: 'Dia 1 · seg., 16 de nov.' })
-    const days = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    const days = screen.getAllByRole('heading', { level: 3 }).map((h) => h.firstChild?.textContent)
     expect(days).toEqual([
       'Dia 1 · seg., 16 de nov.',
       'Dia 2 · ter., 17 de nov.',
@@ -170,7 +172,11 @@ describe('TripItineraryPage: estados', () => {
     const titles = within(first)
       .getAllByRole('heading', { level: 4 })
       .map((h) => h.textContent)
-    expect(titles).toEqual(['Café da manhã', 'Voo noturno', 'Passeio'])
+    expect(titles).toEqual([
+      'Café da manhã, das 09:00 às 10:30, duração 1 h 30',
+      'Voo noturno, das 22:00 às 06:00 do dia seguinte, duração 8 h',
+      'Passeio, sem horário definido',
+    ])
 
     const empty = screen.getByRole('region', { name: 'Dia 3 · qua., 18 de nov.' })
     expect(within(empty).getByText('Nada planejado')).toBeInTheDocument()
@@ -183,7 +189,14 @@ describe('TripItineraryPage: estados', () => {
   it('cada item mostra horário, +1 dia, tipo, lugar com Maps, endereço e reserva', async () => {
     renderPage(fakeFetch(routes()))
     const cafe = await itemCard('Café da manhã')
-    expect(within(cafe).getByText('09:00 – 10:30')).toBeInTheDocument()
+    expect(
+      within(cafe).getByRole('heading', {
+        name: 'Café da manhã, das 09:00 às 10:30, duração 1 h 30',
+      }),
+    ).toBeInTheDocument()
+    expect(within(cafe).getByText('09:00')).toBeInTheDocument()
+    expect(within(cafe).getByText('até 10:30')).toBeInTheDocument()
+    expect(within(cafe).getByText('1 h 30')).toBeInTheDocument()
     expect(within(cafe).getByText('Refeição')).toBeInTheDocument()
     expect(within(cafe).getByText('Pastelaria Central')).toBeInTheDocument()
     const link = within(cafe).getByRole('link', { name: /Abrir no Maps/ })
@@ -192,12 +205,19 @@ describe('TripItineraryPage: estados', () => {
     expect(link.getAttribute('href')).toContain('query_place_id=g-pastelaria')
 
     const voo = await itemCard('Voo noturno')
-    expect(within(voo).getByText('22:00 – 06:00')).toBeInTheDocument()
+    expect(
+      within(voo).getByRole('heading', {
+        name: 'Voo noturno, das 22:00 às 06:00 do dia seguinte, duração 8 h',
+      }),
+    ).toBeInTheDocument()
     expect(within(voo).getByText('+1 dia')).toBeInTheDocument()
     expect(within(voo).getByText('ABC123')).toHaveClass('font-mono')
 
     const passeio = await itemCard('Passeio')
-    expect(within(passeio).getByText('Sem horário')).toBeInTheDocument()
+    expect(
+      within(passeio).getByRole('heading', { name: 'Passeio, sem horário definido' }),
+    ).toBeInTheDocument()
+    expect(within(passeio).queryByText('Sem horário')).not.toBeInTheDocument()
     expect(within(passeio).getByText('Rua Augusta, 10')).toBeInTheDocument()
     expect(within(passeio).queryByRole('link', { name: /Maps/ })).not.toBeInTheDocument()
   })
@@ -246,7 +266,7 @@ describe('TripItineraryPage: estados', () => {
     const { router } = renderPage(fakeFetch(routes({ items: [...ITEMS, outside] })))
     const block = await screen.findByRole('region', { name: 'Fora das datas da viagem' })
     expect(within(block).getByText(/As datas da viagem mudaram/)).toBeInTheDocument()
-    expect(within(block).getByRole('heading', { name: 'Jantar antigo' })).toBeInTheDocument()
+    expect(within(block).getByRole('heading', { name: /^Jantar antigo,/ })).toBeInTheDocument()
     expect(within(block).getByRole('button', { name: 'Apagar Jantar antigo' })).toBeInTheDocument()
     await user.click(within(block).getByRole('link', { name: 'Editar Jantar antigo' }))
     expect(router.state.location.pathname).toBe(`/viagens/${TRIP_ID}/roteiro/z`)
@@ -447,6 +467,43 @@ describe('TripItineraryPage: reordenar', () => {
   })
 })
 
+describe('TripItineraryPage: ordenar por horário', () => {
+  const CONFLICT = [
+    row({ id: 'x', title: 'Jantar', starts_at_time: '19:00:00', position: 1 }),
+    row({ id: 'n', title: 'Passeio livre', position: 2 }),
+    row({ id: 'y', title: 'Museu cedo', starts_at_time: '10:00:00', position: 3 }),
+  ]
+
+  it('não aparece quando a ordem respeita os horários', async () => {
+    renderPage(fakeFetch(routes()))
+    await itemCard('Museu')
+    expect(screen.queryByRole('button', { name: /Ordenar por horário/ })).not.toBeInTheDocument()
+  })
+
+  it('aparece só no dia em conflito e manda a ordem cronológica à RPC', async () => {
+    const user = userEvent.setup()
+    const fetch = fakeFetch(routes({ items: CONFLICT, writes: [REORDER_OK] }))
+    renderPage(fetch)
+    await itemCard('Jantar')
+    const buttons = screen.getAllByRole('button', { name: /Ordenar por horário/ })
+    expect(buttons).toHaveLength(1)
+    await user.click(buttons[0] as HTMLElement)
+    await waitFor(() => {
+      expect(bodyOf(fetch, `POST ${PATH.reorder}`)).toEqual({
+        p_trip_id: TRIP_ID,
+        p_day: '2026-11-16',
+        p_item_ids: ['y', 'n', 'x'],
+      })
+    })
+  })
+
+  it('leitor não vê o botão', async () => {
+    renderPage(fakeFetch(routes({ role: 'viewer', items: CONFLICT })))
+    await itemCard('Jantar')
+    expect(screen.queryByRole('button', { name: /Ordenar por horário/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('TripItineraryPage: ações', () => {
   it('"Copiar" põe o código da reserva na área de transferência e anuncia', async () => {
     const user = userEvent.setup()
@@ -502,7 +559,7 @@ describe('TripItineraryPage: ações', () => {
       }),
     )
     renderPage(fetch)
-    await screen.findByRole('heading', { name: 'Museu' })
+    await screen.findByRole('heading', { name: /^Museu,/ })
     await user.click(screen.getByRole('button', { name: 'Apagar Museu' }))
     const dialog = await screen.findByRole('dialog', { name: 'Apagar este item?' })
     expect(count(fetch, `DELETE ${PATH.items}`)).toBe(0)
@@ -521,7 +578,7 @@ describe('TripItineraryPage: ações', () => {
     const user = userEvent.setup()
     const fetch = fakeFetch(routes())
     renderPage(fetch)
-    await screen.findByRole('heading', { name: 'Museu' })
+    await screen.findByRole('heading', { name: /^Museu,/ })
     await user.click(screen.getByRole('button', { name: 'Apagar Museu' }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
@@ -531,7 +588,7 @@ describe('TripItineraryPage: ações', () => {
   it('editar leva para a tela do item', async () => {
     const user = userEvent.setup()
     const { router } = renderPage(fakeFetch(routes()))
-    await screen.findByRole('heading', { name: 'Museu' })
+    await screen.findByRole('heading', { name: /^Museu,/ })
     await user.click(screen.getByRole('link', { name: 'Editar Museu' }))
     expect(router.state.location.pathname).toBe(`/viagens/${TRIP_ID}/roteiro/d`)
   })
@@ -540,7 +597,7 @@ describe('TripItineraryPage: ações', () => {
 describe('TripItineraryPage: leitor (viewer)', () => {
   it('vê o roteiro, sem botões de escrita nem links de adicionar', async () => {
     renderPage(fakeFetch(routes({ role: 'viewer' })))
-    await screen.findByRole('heading', { name: 'Museu' })
+    await screen.findByRole('heading', { name: /^Museu,/ })
     expect(screen.queryByRole('link', { name: /Adicionar/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Mover/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Apagar/ })).not.toBeInTheDocument()

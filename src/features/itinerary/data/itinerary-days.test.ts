@@ -7,7 +7,6 @@ import {
   formatDayHeading,
   formatDayNumeric,
   formatDayOption,
-  formatTimeLabel,
   groupItinerary,
   moveItemIds,
 } from './itinerary-days'
@@ -116,14 +115,7 @@ describe('moveItemIds', () => {
 })
 
 describe('horas', () => {
-  it('formata sem horário, só início e intervalo', () => {
-    expect(formatTimeLabel(null, null)).toEqual({ text: 'Sem horário', nextDay: false })
-    expect(formatTimeLabel('09:00', null)).toEqual({ text: '09:00', nextDay: false })
-    expect(formatTimeLabel('09:00', '10:30')).toEqual({ text: '09:00 – 10:30', nextDay: false })
-  })
-
   it('fim menor que o início termina no dia seguinte (+1 dia)', () => {
-    expect(formatTimeLabel('22:30', '06:15')).toEqual({ text: '22:30 – 06:15', nextDay: true })
     expect(endsNextDay('22:30', '06:15')).toBe(true)
     expect(endsNextDay('09:00', '09:00')).toBe(false)
     expect(endsNextDay(null, '06:15')).toBe(false)

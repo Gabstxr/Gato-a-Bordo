@@ -13,7 +13,10 @@ import { SignInPage } from '@/pages/sign-in-page'
 import { SignUpPage } from '@/pages/sign-up-page'
 import { TripEditExpensePage } from '@/pages/trip-edit-expense-page'
 import { TripEditItineraryItemPage } from '@/pages/trip-edit-itinerary-item-page'
+import { TripEditJournalEntryPage } from '@/pages/trip-edit-journal-entry-page'
 import { TripEditPlacePage } from '@/pages/trip-edit-place-page'
+import { TripJournalPage } from '@/pages/trip-journal-page'
+import { TripNewJournalEntryPage } from '@/pages/trip-new-journal-entry-page'
 import { TripItineraryPage } from '@/pages/trip-itinerary-page'
 import { TripNewItineraryItemPage } from '@/pages/trip-new-itinerary-item-page'
 import { TripFinancePage } from '@/pages/trip-finance-page'
@@ -65,6 +68,9 @@ export const routes: RouteObject[] = [
               { path: 'lugares', element: <TripPlacesPage /> },
               { path: 'lugares/novo', element: <TripNewPlacePage /> },
               { path: 'lugares/:placeId', element: <TripEditPlacePage /> },
+              { path: 'diario', element: <TripJournalPage /> },
+              { path: 'diario/nova', element: <TripNewJournalEntryPage /> },
+              { path: 'diario/:entryId', element: <TripEditJournalEntryPage /> },
               // Cadernos ainda não implementados.
               ...TRIP_NOTEBOOKS.filter((module) => !IMPLEMENTED_NOTEBOOKS.has(module.slug)).map(
                 (module) => ({

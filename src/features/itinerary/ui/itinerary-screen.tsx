@@ -7,7 +7,13 @@ import { ErrorState } from '@/components/error-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
 import { useAuth } from '@/features/auth/use-auth'
-import { createItineraryItem, updateItineraryItem } from '@/features/itinerary/data/itinerary-api'
+import {
+  createItineraryItem,
+  reorderItineraryDay,
+  updateItineraryItem,
+} from '@/features/itinerary/data/itinerary-api'
+import { planDayOrder } from '@/features/itinerary/data/itinerary-reorder'
+import { reportError } from '@/lib/report-error'
 import {
   buildTripDays,
   formatDayNumeric,
@@ -163,11 +169,27 @@ function ItineraryScreenContent({
 
   async function save(values: ItineraryFormValues): Promise<ItinerarySubmitResult> {
     const input = toItineraryInput(values)
-    const result = item
-      ? await updateItineraryItem(client, tripId, item.id, input)
-      : await createItineraryItem(client, tripId, input)
-    if (!result.ok) {
-      return { ok: false, message: itineraryErrorMessage(result.reason, result.code) }
+    let savedId: string
+    if (item) {
+      const result = await updateItineraryItem(client, tripId, item.id, input)
+      if (!result.ok) {
+        return { ok: false, message: itineraryErrorMessage(result.reason, result.code) }
+      }
+      savedId = item.id
+    } else {
+      const result = await createItineraryItem(client, tripId, input)
+      if (!result.ok) {
+        return { ok: false, message: itineraryErrorMessage(result.reason, result.code) }
+      }
+      savedId = result.id
+    }
+
+    // O item já está salvo: pôr o dia em ordem cronológica é um extra, e falhar aqui não é erro
+    // do formulário.
+    const plan = planDayOrder(items, { id: savedId, day: input.day, startsAt: input.startsAt })
+    if (plan) {
+      const reordered = await reorderItineraryDay(client, tripId, plan.day, plan.ids)
+      if (!reordered.ok) reportError(new Error(reordered.code), 'itinerary:auto-order')
     }
     void navigate(`${backTo}#dia-${input.day}`, { replace: true })
     return { ok: true }
