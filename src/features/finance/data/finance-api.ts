@@ -2,6 +2,7 @@ import { chunkSettlementAmount } from '@/features/finance'
 import type { ExpenseSplitPayloadItem, Settlement, StoredExpense } from '@/features/finance'
 import { byRoleThenJoined, resolveDisplayName } from '@/features/members/members-api'
 import type { MemberRole } from '@/features/members/roles'
+import { assertComplete } from '@/lib/incomplete-data'
 import { runWrite, type RawWriteResult } from '@/lib/supabase-write'
 import type { FailureReason } from '@/lib/request-failure'
 import type { TripbookClient } from '@/lib/supabase'
@@ -85,6 +86,8 @@ export interface FinanceSnapshot {
 export const EXPENSE_SELECT =
   'id,paid_by,paid_by_household_id,amount_cents,description,category,spent_on,split_mode,created_at,updated_at,created_by,updated_by,expense_splits(user_id,amount_cents,shares)'
 
+const COUNT_EXACT = { count: 'exact' } as const
+
 export const SETTLEMENT_SELECT =
   'id,from_user_id,to_user_id,amount_cents,paid_at,note,created_by,created_at'
 
@@ -100,23 +103,23 @@ export async function fetchFinanceSnapshot(
   const [members, households, expenses, settlements] = await Promise.all([
     client
       .from('trip_members')
-      .select('user_id, role, joined_at, household_id, profiles(display_name)')
+      .select('user_id, role, joined_at, household_id, profiles(display_name)', COUNT_EXACT)
       .eq('trip_id', tripId),
     client
       .from('trip_households')
-      .select('id, name, kind')
+      .select('id, name, kind', COUNT_EXACT)
       .eq('trip_id', tripId)
       .order('created_at', { ascending: true })
       .order('id', { ascending: true }),
     client
       .from('expenses')
-      .select(EXPENSE_SELECT)
+      .select(EXPENSE_SELECT, COUNT_EXACT)
       .eq('trip_id', tripId)
       .order('spent_on', { ascending: false })
       .order('created_at', { ascending: false }),
     client
       .from('settlements')
-      .select(SETTLEMENT_SELECT)
+      .select(SETTLEMENT_SELECT, COUNT_EXACT)
       .eq('trip_id', tripId)
       .order('paid_at', { ascending: false })
       .order('created_at', { ascending: false }),
@@ -125,6 +128,11 @@ export async function fetchFinanceSnapshot(
   if (households.error) throw new Error('Falha ao buscar os grupos', { cause: households.error })
   if (expenses.error) throw new Error('Falha ao buscar as despesas', { cause: expenses.error })
   if (settlements.error) throw new Error('Falha ao buscar os acertos', { cause: settlements.error })
+  // Saldo calculado com lista cortada (limite de 1000 linhas do PostgREST) estaria errado.
+  assertComplete(members, 'as pessoas')
+  assertComplete(households, 'os grupos')
+  assertComplete(expenses, 'as despesas')
+  assertComplete(settlements, 'os acertos')
 
   // Núcleo que não veio na leitura (apagado entre as requisições paralelas, por exemplo) conta
   // como "sem núcleo": nunca exibimos o nome de outro grupo nem deixamos o select sem opção.

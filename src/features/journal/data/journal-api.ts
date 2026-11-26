@@ -1,7 +1,9 @@
 import { fetchMembers, findMemberRole } from '@/features/members/members-api'
 import type { MemberRole } from '@/features/members/roles'
+import { assertComplete } from '@/lib/incomplete-data'
 import { reportError } from '@/lib/report-error'
 import type { FailureReason } from '@/lib/request-failure'
+import { sanitizeImage } from '@/lib/sanitize-image'
 import type { TripbookClient } from '@/lib/supabase'
 import { runWrite, type RawWriteResult } from '@/lib/supabase-write'
 
@@ -16,6 +18,7 @@ import {
   buildJournalPhotoPath,
   journalEntryFolder,
   JOURNAL_BUCKET,
+  JOURNAL_PHOTO_MAX_BYTES,
   JOURNAL_PHOTO_URL_TTL,
   MAX_JOURNAL_PHOTOS,
 } from './journal-photos'
@@ -53,7 +56,7 @@ export async function fetchJournalSnapshot(
   const [entries, members] = await Promise.all([
     client
       .from('journal_entries')
-      .select(JOURNAL_SELECT)
+      .select(JOURNAL_SELECT, { count: 'exact' })
       .eq('trip_id', tripId)
       .order('day', { ascending: false })
       .order('created_at')
@@ -62,6 +65,7 @@ export async function fetchJournalSnapshot(
     fetchMembers(client, tripId),
   ])
   if (entries.error) throw new Error('Falha ao buscar o diário', { cause: entries.error })
+  assertComplete(entries, 'o diário')
   return {
     entries: entries.data.map(mapJournalRow),
     authorNames: new Map(members.map((member) => [member.userId, member.displayName])),
@@ -199,8 +203,15 @@ async function uploadPhotos(
 ): Promise<UploadOutcome> {
   const outcome: UploadOutcome = { paths: [], failed: [] }
   const bucket = client.storage.from(JOURNAL_BUCKET)
-  for (const [index, file] of files.entries()) {
+  for (const [index, original] of files.entries()) {
     onProgress?.(index + 1, files.length)
+    // Confere o tipo real e recodifica (sem EXIF/GPS). Se falhar, a original nunca é enviada.
+    const sanitized = await sanitizeImage(original, { maxBytes: JOURNAL_PHOTO_MAX_BYTES })
+    if (!sanitized.ok) {
+      outcome.failed.push(original.name)
+      continue
+    }
+    const file = sanitized.file
     const name = buildJournalPhotoName(file, crypto.randomUUID())
     if (name === null) {
       outcome.failed.push(file.name)

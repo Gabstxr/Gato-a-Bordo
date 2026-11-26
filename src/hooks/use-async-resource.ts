@@ -4,7 +4,7 @@ import { reportError } from '@/lib/report-error'
 
 export type AsyncResource<T> = (
   | { status: 'loading'; data: undefined }
-  | { status: 'error'; data: undefined }
+  | { status: 'error'; data: undefined; error: unknown }
   | { status: 'ready'; data: T }
 ) & {
   /** Refaz a busca do escopo atual. */
@@ -13,7 +13,7 @@ export type AsyncResource<T> = (
 
 type Settled<T> =
   | { scope: string; request: string; status: 'ready'; data: T }
-  | { scope: string; request: string; status: 'error' }
+  | { scope: string; request: string; status: 'error'; error: unknown }
 
 export interface AsyncResourceOptions {
   /** Rótulo para `reportError` (sem dados pessoais). */
@@ -53,7 +53,7 @@ export function useAsyncResource<T>(
       },
       (error: unknown) => {
         reportError(error, errorContext)
-        if (current) setSettled({ scope, request, status: 'error' })
+        if (current) setSettled({ scope, request, status: 'error', error })
       },
     )
     return () => {
@@ -72,5 +72,5 @@ export function useAsyncResource<T>(
   }
   return settled.status === 'ready'
     ? { status: 'ready', data: settled.data, retry }
-    : { status: 'error', data: undefined, retry }
+    : { status: 'error', data: undefined, error: settled.error, retry }
 }

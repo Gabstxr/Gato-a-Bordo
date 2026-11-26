@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
+import { clearPendingInvite } from '@/features/members/pending-invite'
 import { reportError } from '@/lib/report-error'
 import { supabase, type TripbookClient } from '@/lib/supabase'
 
@@ -38,7 +39,12 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
   useEffect(() => {
     if (!client) return
     // INITIAL_SESSION chega logo após a inscrição com a sessão salva (ou null).
-    const { data } = client.auth.onAuthStateChange((_event, session) => {
+    const { data } = client.auth.onAuthStateChange((event, session) => {
+      // Sessão expirada ou logout em outra aba: o convite guardado era de quem saiu. Roda antes
+      // do setState, então o efeito da página de convite (que regrava o token do hash ao ficar
+      // deslogada) acontece depois e continua valendo. INITIAL_SESSION sem sessão não limpa:
+      // é o retorno do login/confirmação de e-mail com o convite pendente.
+      if (event === 'SIGNED_OUT') clearPendingInvite()
       setState(stateFor(client, session))
     })
     return () => {
@@ -87,6 +93,8 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
   const signOut = useCallback(async (): Promise<boolean> => {
     if (!client) return false
     try {
+      // Convite guardado é de quem estava na sessão: não pode vazar para a próxima pessoa.
+      clearPendingInvite()
       const { error } = await client.auth.signOut()
       if (error) reportError(error, 'auth:sign-out')
       return error === null

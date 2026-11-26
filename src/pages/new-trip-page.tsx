@@ -9,7 +9,12 @@ import { useAuth } from '@/features/auth/use-auth'
 import { NewTripForm, type NewTripSubmitResult } from '@/features/trips/new-trip-form'
 import type { TripFormValues } from '@/features/trips/trip-form-schema'
 import type { CoverChoice } from '@/features/trips/types'
-import { createTrip, type CreateTripFailure } from '@/features/trips/trips-api'
+import {
+  COVER_REJECTED_MESSAGES,
+  CREATE_TRIP_MESSAGES,
+  createTrip,
+  type CreateTripFailure,
+} from '@/features/trips/trips-api'
 import { notifyTripsChanged } from '@/features/trips/trips-events'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 
@@ -32,10 +37,20 @@ export function NewTripPage() {
         return { ok: false, message: 'Sua sessão terminou. Entre de novo para criar a viagem.' }
       }
       const result = await createTrip(client, values, cover)
-      if (!result.ok) return { ok: false, message: CREATE_ERRORS[result.reason] }
+      if (!result.ok) {
+        if (result.reason === 'cover_rejected') {
+          return { ok: false, field: 'cover', message: COVER_REJECTED_MESSAGES[result.cover] }
+        }
+        const message = result.code
+          ? CREATE_TRIP_MESSAGES[result.code]
+          : CREATE_ERRORS[result.reason]
+        return { ok: false, message }
+      }
       notifyTripsChanged()
       await navigate(`/viagens/${result.tripId}`, {
-        state: result.coverUploadFailed ? { coverUploadFailed: true } : null,
+        state: result.coverUploadFailed
+          ? { coverUploadFailed: true, coverFailure: result.coverFailure ?? 'failed' }
+          : null,
       })
       return { ok: true }
     },

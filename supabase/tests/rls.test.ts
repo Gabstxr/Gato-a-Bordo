@@ -45,16 +45,13 @@ describe('profiles', () => {
     expect(rows).toEqual([{ display_name: 'Ana Souza' }])
   })
 
-  it('usa a parte do e-mail antes do @ quando não há display_name', async () => {
+  it('sem nome no metadata usa Viajante (não expõe parte do e-mail)', async () => {
     const id = await signUp(db, 'bruno')
-    const rows = await superSelect<{ display_name: string; email: string }>(
-      `select p.display_name, u.email from public.profiles p join auth.users u using (id)
-       where p.id = $1`,
+    const rows = await superSelect<{ display_name: string }>(
+      'select display_name from public.profiles where id = $1',
       [id],
     )
-    const row = rows[0]
-    expect(row).toBeDefined()
-    expect(row?.display_name).toBe(row?.email.split('@')[0])
+    expect(rows).toEqual([{ display_name: 'Viajante' }])
   })
 
   it.each([
@@ -71,11 +68,19 @@ describe('profiles', () => {
     expect(rows).toEqual([{ display_name: expected }])
   })
 
-  it('avatar_url aceita só https (ou null)', async () => {
+  it('avatar_url não é gravável pela API; o CHECK https continua valendo', async () => {
     const a = await signUp(db, 'a')
-    const setAvatar = (url: string | null) =>
-      mutateAs(db, a, 'update public.profiles set avatar_url = $1 where id = $2', [url, a])
+    await expect(
+      mutateAs(db, a, 'update public.profiles set avatar_url = $1 where id = $2', [
+        'https://exemplo.test/avatar.png',
+        a,
+      ]),
+    ).rejects.toMatchObject(PERMISSION_DENIED)
 
+    // CHECK conferido como superuser (único caminho de escrita que sobrou).
+    const setAvatar = async (url: string | null) =>
+      (await db.query('update public.profiles set avatar_url = $1 where id = $2', [url, a]))
+        .affectedRows
     for (const url of [
       'http://exemplo.test/a.png',
       'javascript:alert(1)',

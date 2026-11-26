@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
 import { TRIP_MODULES } from '@/features/trips/trip-modules'
 import type { TripOutletContext } from '@/features/trips/trip-outlet-context'
+import { COVER_FAILURE_MESSAGES, type CoverFailureCode } from '@/features/trips/trips-api'
 import { useTrip } from '@/features/trips/use-trip'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useKeepInViewOnNavigate } from '@/hooks/use-keep-in-view-on-navigate'
@@ -29,6 +30,7 @@ export function TripLayout() {
     hasCoverUploadFailed(location.state) ? tripId : undefined,
   )
   const coverUploadFailed = coverNoticeTripId !== undefined && coverNoticeTripId === tripId
+  const [coverFailure] = useState(() => coverFailureFromState(location.state))
 
   // Limpa o state para o aviso não voltar ao recarregar ou navegar pelo histórico.
   useEffect(() => {
@@ -81,8 +83,8 @@ export function TripLayout() {
       {coverUploadFailed && !isExample ? (
         <PageContainer className="pt-4 lg:pt-6">
           <FormAlert tone="warning">
-            <strong className="font-medium">A viagem foi criada, mas a foto de capa não.</strong> O
-            envio da imagem falhou; a viagem está salva e por enquanto usa a capa ilustrada.
+            <strong className="font-medium">A viagem foi criada, mas a foto de capa não.</strong>{' '}
+            {COVER_FAILURE_MESSAGES[coverFailure]}
           </FormAlert>
         </PageContainer>
       ) : null}
@@ -230,6 +232,14 @@ function TripNotFound() {
       />
     </PageContainer>
   )
+}
+
+function coverFailureFromState(state: unknown): CoverFailureCode {
+  if (typeof state === 'object' && state !== null && 'coverFailure' in state) {
+    const value = state.coverFailure
+    if (value === 'invalid_image' || value === 'too_many_cover_uploads') return value
+  }
+  return 'failed'
 }
 
 /** Aviso deixado pela página de nova viagem quando o envio da capa falhou. */

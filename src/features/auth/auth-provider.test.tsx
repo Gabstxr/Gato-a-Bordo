@@ -2,6 +2,7 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import { act, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { PENDING_INVITE_KEY } from '@/features/members/pending-invite'
 import { fakeSession, testClient } from '@/test/fake-auth'
 
 import { AuthProvider } from './auth-provider'
@@ -37,6 +38,40 @@ function clientWithAuthEvents() {
 }
 
 describe('AuthProvider', () => {
+  it('signOut limpa o convite pendente guardado', async () => {
+    localStorage.setItem(PENDING_INVITE_KEY, '{"token":"x","savedAt":1}')
+    const { client } = clientWithAuthEvents()
+    vi.spyOn(client.auth, 'signOut').mockResolvedValue({ error: null })
+    function SignOutButton() {
+      const { signOut } = useAuth()
+      return <button onClick={() => void signOut()}>Sair</button>
+    }
+    render(
+      <AuthProvider client={client}>
+        <SignOutButton />
+      </AuthProvider>,
+    )
+    await act(async () => {
+      screen.getByRole('button', { name: 'Sair' }).click()
+    })
+    expect(localStorage.getItem(PENDING_INVITE_KEY)).toBeNull()
+  })
+
+  it('SIGNED_OUT (sessão expirada ou outra aba) limpa o convite pendente; INITIAL_SESSION sem sessão não', () => {
+    localStorage.setItem(PENDING_INVITE_KEY, '{"token":"x","savedAt":1}')
+    const { client, emit } = clientWithAuthEvents()
+    render(
+      <AuthProvider client={client}>
+        <StatusProbe />
+      </AuthProvider>,
+    )
+    act(() => emit('INITIAL_SESSION', null))
+    expect(localStorage.getItem(PENDING_INVITE_KEY)).not.toBeNull()
+
+    act(() => emit('SIGNED_OUT', null))
+    expect(localStorage.getItem(PENDING_INVITE_KEY)).toBeNull()
+  })
+
   it('sem cliente (backend não configurado), fica em "unconfigured"', () => {
     render(
       <AuthProvider client={null}>

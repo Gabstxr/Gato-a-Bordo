@@ -53,7 +53,7 @@ export function HomeDashboard({ now }: HomeDashboardProps) {
 }
 
 function NextTripSection({ today }: { today: string }) {
-  const { trips, status, retry } = useTrips()
+  const { trips, status, retry, error } = useTrips()
   const nextTrip = status === 'ready' ? getNextTrip(trips, today) : undefined
 
   return (
@@ -72,7 +72,11 @@ function NextTripSection({ today }: { today: string }) {
         ) : status === 'unavailable' ? (
           <BackendNotConfigured headingLevel="h3" />
         ) : status === 'error' ? (
-          <ErrorState title="Não foi possível carregar suas viagens" onRetry={retry} />
+          <ErrorState
+            title="Não foi possível carregar suas viagens"
+            error={error}
+            onRetry={retry}
+          />
         ) : nextTrip ? (
           <div className="max-w-md">
             <TripCard trip={nextTrip} priority />

@@ -117,7 +117,13 @@ function ItineraryScreenContent({
     )
   }
   if (itinerary.status === 'error') {
-    return <ErrorState title="Não foi possível carregar o roteiro" onRetry={itinerary.retry} />
+    return (
+      <ErrorState
+        title="Não foi possível carregar o roteiro"
+        error={itinerary.error}
+        onRetry={itinerary.retry}
+      />
+    )
   }
 
   if (!itinerary.canEdit) {

@@ -27,6 +27,11 @@ const STABLE_MESSAGES: readonly FinanceErrorKey[] = [
   'paid_by_not_in_household',
   'household_has_joint_expenses',
   'role_change_not_allowed',
+  'too_many_expenses',
+  'too_many_settlements',
+  'too_many_settlements_by_user',
+  'currency_locked',
+  'too_many_households',
 ]
 
 describe('parseFinanceError', () => {

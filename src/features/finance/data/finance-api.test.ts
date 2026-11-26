@@ -167,6 +167,37 @@ function snapshotRoutes(
 }
 
 describe('fetchFinanceSnapshot', () => {
+  it('pede count exato e falha com "dados incompletos" se a lista foi cortada', async () => {
+    const routes = snapshotRoutes().map((route) =>
+      route.path === PATHS.expenses
+        ? {
+            ...route,
+            respond: {
+              status: 200,
+              body: [DINNER],
+              headers: { 'content-range': '0-0/1500' },
+            },
+          }
+        : route,
+    )
+    const fetch = fakeFetch(routes)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(fetchFinanceSnapshot(testClient(fetch), TRIP_ID)).rejects.toThrow(/incompletos/)
+    const call = fetch.mock.calls.find(([input]) => urlOf(input).pathname.includes(PATHS.expenses))
+    expect(String(new Headers(call?.[1]?.headers).get('prefer'))).toContain('count=exact')
+  })
+
+  it('aceita quando o count total bate com as linhas recebidas', async () => {
+    const routes = snapshotRoutes().map((route) =>
+      route.path === PATHS.settlements
+        ? { ...route, respond: { ...route.respond, headers: { 'content-range': '0-0/1' } } }
+        : route,
+    )
+    await expect(
+      fetchFinanceSnapshot(testClient(fakeFetch(routes)), TRIP_ID),
+    ).resolves.toBeDefined()
+  })
+
   it('pede despesas com partes num único select com embed, ordenado, filtrando a viagem', async () => {
     const fetch = fakeFetch(snapshotRoutes())
     await fetchFinanceSnapshot(testClient(fetch), TRIP_ID)

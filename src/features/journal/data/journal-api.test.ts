@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { imageFile } from '@/test/fake-image'
 import { testClient } from '@/test/fake-auth'
 import { scriptedFetch, type ScriptedCall, type ScriptedReply } from '@/test/fake-scripted-fetch'
 
@@ -22,8 +23,8 @@ const PHOTO_PATH = new RegExp(
 
 const INPUT = { day: '2026-11-17', title: 'Praia', body: 'Foi lindo.' }
 
-const jpg = (name = 'a.jpg') => new File(['x'], name, { type: 'image/jpeg' })
-const png = (name = 'b.png') => new File(['x'], name, { type: 'image/png' })
+const jpg = (name = 'a.jpg') => imageFile(name, 'image/jpeg')
+const png = (name = 'b.png') => imageFile(name, 'image/png')
 
 const DUPLICATE = {
   status: 409,
@@ -86,6 +87,24 @@ afterEach(() => {
 })
 
 describe('createJournalEntry', () => {
+  it('foto WebP sem encoder no navegador: sai como JPEG e o caminho usa .jpg', async () => {
+    vi.spyOn(OffscreenCanvas.prototype, 'convertToBlob').mockImplementation(({ type } = {}) =>
+      Promise.resolve(new Blob(['x'], { type: type === 'image/webp' ? 'image/png' : type })),
+    )
+    const api = backend()
+    const result = await createJournalEntry(testClient(api.fetch), TRIP, {
+      id: ENTRY,
+      input: INPUT,
+      files: [imageFile('w.webp', 'image/webp')],
+    })
+    expect(result).toEqual({ ok: true, id: ENTRY, failedPhotos: [] })
+    const [path] = uploadedPaths(api.calls)
+    expect(path).toMatch(/\.jpg$/)
+    expect(api.calls.find((call) => call.method === 'PATCH')?.json).toEqual({
+      photo_paths: [path],
+    })
+  })
+
   it('insere sem fotos, envia os arquivos e só então grava photo_paths', async () => {
     const api = backend()
     const progress = vi.fn()
@@ -196,6 +215,18 @@ describe('createJournalEntry', () => {
     // O segundo upload foi recusado, mas o caminho tentado também aparece nas chamadas.
     expect(patch?.json).toEqual({ photo_paths: [paths[0]] })
     expect(api.calls.some(isRemove)).toBe(false)
+  })
+
+  it('foto cujo conteúdo não bate com o tipo não é enviada (nem a original)', async () => {
+    const api = backend()
+    const fake = new File(['MZ-executavel'], 'virus.jpg', { type: 'image/jpeg' })
+    const result = await createJournalEntry(testClient(api.fetch), TRIP, {
+      id: ENTRY,
+      input: INPUT,
+      files: [fake, jpg('ok.jpg')],
+    })
+    expect(result).toEqual({ ok: true, id: ENTRY, failedPhotos: ['virus.jpg'] })
+    expect(uploadedPaths(api.calls)).toHaveLength(1)
   })
 
   it('todas as fotos falham: a entrada fica sem fotos, sem update', async () => {

@@ -1,4 +1,5 @@
 import type { MemberRole } from '@/features/members/roles'
+import { assertComplete } from '@/lib/incomplete-data'
 import type { PlaceCategory } from '@/lib/google-places'
 import type { FailureReason } from '@/lib/request-failure'
 import type { TripbookClient } from '@/lib/supabase'
@@ -27,7 +28,11 @@ export async function fetchPlacesSnapshot(
   userId: string,
 ): Promise<PlacesSnapshot> {
   const [places, member] = await Promise.all([
-    client.from('trip_places').select(PLACE_SELECT).eq('trip_id', tripId).order('created_at'),
+    client
+      .from('trip_places')
+      .select(PLACE_SELECT, { count: 'exact' })
+      .eq('trip_id', tripId)
+      .order('created_at'),
     client
       .from('trip_members')
       .select('role')
@@ -37,6 +42,7 @@ export async function fetchPlacesSnapshot(
   ])
   if (places.error) throw new Error('Falha ao buscar os lugares', { cause: places.error })
   if (member.error) throw new Error('Falha ao buscar seu papel na viagem', { cause: member.error })
+  assertComplete(places, 'os lugares')
   return { places: places.data.map(mapPlaceRow), myRole: member.data?.role ?? null }
 }
 

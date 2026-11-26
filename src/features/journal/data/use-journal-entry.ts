@@ -7,12 +7,13 @@ import { fetchJournalEntry } from './journal-api'
 import type { JournalEntryView } from './journal-mapper'
 
 /**
- * Uma entrada do diário, buscada pelo id (não procurada na lista). `entryId` indefinido = não
+ * Uma entrada do diário (escopo por usuário, como os demais hooks), buscada pelo id (não procurada na lista). `entryId` indefinido = não
  * busca (tela de nova entrada): fica em "carregando", então só leia o resultado com um id.
  * `data` nulo = a entrada não existe (ou a RLS a esconde).
  */
 export function useJournalEntry(
   client: TripbookClient,
+  userId: string,
   tripId: string,
   entryId: string | undefined,
 ): AsyncResource<JournalEntryView | null> {
@@ -22,7 +23,7 @@ export function useJournalEntry(
     [client, tripId, entryId],
   )
   return useAsyncResource(
-    entryId === undefined ? null : `journal-entry:${tripId}:${entryId}`,
+    entryId === undefined ? null : `journal-entry:${userId}:${tripId}:${entryId}`,
     load,
     {
       errorContext: 'journal:load-entry',

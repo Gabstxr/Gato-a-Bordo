@@ -76,7 +76,13 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
     )
   }
   if (finance.status === 'error') {
-    return <ErrorState title="Não foi possível carregar o financeiro" onRetry={finance.retry} />
+    return (
+      <ErrorState
+        title="Não foi possível carregar o financeiro"
+        error={finance.error}
+        onRetry={finance.retry}
+      />
+    )
   }
   if (finance.engineError !== null || finance.derived === null) {
     return (

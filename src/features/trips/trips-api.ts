@@ -1,11 +1,13 @@
+import { assertComplete } from '@/lib/incomplete-data'
 import { reportError } from '@/lib/report-error'
+import { sanitizeImage, type SanitizeFailureReason } from '@/lib/sanitize-image'
 import { failureReasonFromStatus, type FailureReason } from '@/lib/request-failure'
 import type { TripbookClient } from '@/lib/supabase'
 import type { Database } from '@/types/database'
 
 import { mapTripRow, mapTripRows, type TripRow } from './trip-mapper'
 import type { TripFormValues } from './trip-form-schema'
-import { coverExtension } from './trip-form-schema'
+import { COVER_MAX_BYTES, coverExtension } from './trip-form-schema'
 import type { CoverChoice, Trip } from './types'
 
 export const TRIP_COVERS_BUCKET = 'trip-covers'
@@ -71,12 +73,13 @@ async function signCoverUrls(
 
 /** Viagens visíveis ao usuário (a RLS filtra por membro), por data de início. */
 export async function fetchTrips(client: TripbookClient): Promise<Trip[]> {
-  const { data, error } = await client
+  const { data, error, count } = await client
     .from('trips')
-    .select('*')
+    .select('*', { count: 'exact' })
     .order('start_date', { ascending: true })
     .order('created_at', { ascending: true })
   if (error) throw new Error('Falha ao buscar viagens', { cause: error })
+  assertComplete({ data, count }, 'as viagens')
   const covers = await signCoverUrls(client, data)
   return mapTripRows(data, covers)
 }
@@ -96,20 +99,60 @@ export async function fetchTrip(client: TripbookClient, tripId: string): Promise
  */
 export type CreateTripFailure = FailureReason
 
+/** Erro do banco que a tela sabe explicar. */
+export type CreateTripCode = 'too_many_trips'
+
+/** Por que a capa não subiu: imagem recusada na validação, limite do servidor ou falha genérica. */
+export type CoverFailureCode = 'invalid_image' | 'too_many_cover_uploads' | 'failed'
+
+export const CREATE_TRIP_MESSAGES: Record<CreateTripCode, string> = {
+  too_many_trips:
+    'Você chegou ao limite de 200 viagens. Apague uma viagem antiga para criar outra.',
+}
+
+export const COVER_FAILURE_MESSAGES: Record<CoverFailureCode, string> = {
+  invalid_image:
+    'A imagem foi recusada: o conteúdo não é um JPEG, PNG ou WebP válido, ou não foi possível prepará-la.',
+  too_many_cover_uploads:
+    'Já foram enviadas capas demais para esta viagem. Use uma capa do Unsplash ou tente mais tarde.',
+  failed: 'O envio da imagem falhou; a viagem está salva e por enquanto usa a capa ilustrada.',
+}
+
+/** Mensagem do campo da capa quando a imagem é recusada na preparação (antes de criar a viagem). */
+export const COVER_REJECTED_MESSAGES: Record<SanitizeFailureReason, string> = {
+  unsupported_type: 'Escolha uma imagem JPEG, PNG ou WebP.',
+  type_mismatch:
+    'O conteúdo do arquivo não corresponde ao tipo da imagem. Escolha outra imagem. A viagem não foi criada.',
+  reencode_failed:
+    'Não foi possível preparar a imagem. Tente outra imagem ou remova a capa. A viagem não foi criada.',
+  too_large:
+    'A imagem ficou maior que 5 MB depois de preparada; escolha uma menor. A viagem não foi criada.',
+}
+
 export type CreateTripResult =
-  | { ok: true; tripId: string; coverUploadFailed: boolean }
-  | { ok: false; reason: CreateTripFailure }
+  | { ok: true; tripId: string; coverUploadFailed: boolean; coverFailure?: CoverFailureCode }
+  | { ok: false; reason: CreateTripFailure; code?: CreateTripCode }
+  /** A capa escolhida não passou na sanitização: nada foi criado. */
+  | { ok: false; reason: 'cover_rejected'; cover: SanitizeFailureReason }
 
 /**
- * Cria a viagem. Capa de arquivo: envia para `<id>/cover.<ext>` e grava `cover_path`. Capa do
- * Unsplash: grava `cover_url` e o crédito no próprio insert (hotlink, sem copiar para o Storage).
- * Se o envio da capa falhar, a viagem continua criada (`coverUploadFailed: true`).
+ * Cria a viagem. Capa de arquivo: é sanitizada ANTES (se recusada, a viagem não é criada); depois
+ * envia para `<id>/cover.<ext>` e grava `cover_path`. Capa do Unsplash: grava `cover_url` e o
+ * crédito no próprio insert (hotlink, sem copiar para o Storage). Se o envio da capa falhar, a
+ * viagem continua criada (`coverUploadFailed: true`).
  */
 export async function createTrip(
   client: TripbookClient,
   values: TripFormValues,
   cover: CoverChoice | null,
 ): Promise<CreateTripResult> {
+  let coverFile: File | null = null
+  if (cover?.kind === 'file') {
+    const sanitized = await sanitizeImage(cover.file, { maxBytes: COVER_MAX_BYTES })
+    if (!sanitized.ok) return { ok: false, reason: 'cover_rejected', cover: sanitized.reason }
+    coverFile = sanitized.file
+  }
+
   const insert: TripInsert = {
     title: values.title,
     destination: values.destination,
@@ -129,7 +172,10 @@ export async function createTrip(
     const { data, error, status } = await client.from('trips').insert(insert).select().single()
     if (error) {
       reportError(error, 'trips:create')
-      return { ok: false, reason: failureReasonFromStatus(status) }
+      const reason = failureReasonFromStatus(status)
+      return error.message?.trim() === 'too_many_trips'
+        ? { ok: false, reason, code: 'too_many_trips' }
+        : { ok: false, reason }
     }
     tripId = data.id
   } catch (error) {
@@ -137,15 +183,23 @@ export async function createTrip(
     return { ok: false, reason: 'network' }
   }
 
-  const coverUploadFailed =
-    cover?.kind === 'file' ? !(await uploadCover(client, tripId, cover.file)) : false
-  return { ok: true, tripId, coverUploadFailed }
+  const coverFailure = coverFile ? await uploadCover(client, tripId, coverFile) : null
+  return coverFailure === null
+    ? { ok: true, tripId, coverUploadFailed: false }
+    : { ok: true, tripId, coverUploadFailed: true, coverFailure }
 }
 
-/** Envia a capa e grava `cover_path`. Retorna `false` se qualquer etapa falhar. */
-async function uploadCover(client: TripbookClient, tripId: string, cover: File): Promise<boolean> {
+/**
+ * Envia a capa JÁ sanitizada e grava `cover_path`. A extensão vem do tipo do arquivo sanitizado
+ * (pode ter virado JPEG). `null` = sucesso; senão, o motivo da falha.
+ */
+async function uploadCover(
+  client: TripbookClient,
+  tripId: string,
+  cover: File,
+): Promise<CoverFailureCode | null> {
   const extension = coverExtension(cover)
-  if (!extension) return false
+  if (!extension) return 'invalid_image'
   // O id exatamente como o banco devolveu (uuid em minúsculas): a constraint exige `<id>/`.
   const path = `${tripId}/cover.${extension}`
   const bucket = client.storage.from(TRIP_COVERS_BUCKET)
@@ -154,17 +208,19 @@ async function uploadCover(client: TripbookClient, tripId: string, cover: File):
     const upload = await bucket.upload(path, cover, { contentType: cover.type, upsert: false })
     if (upload.error) {
       reportError(upload.error, 'trips:cover-upload')
-      return false
+      return upload.error.message.includes('too_many_cover_uploads')
+        ? 'too_many_cover_uploads'
+        : 'failed'
     }
   } catch (error) {
     reportError(error, 'trips:cover-upload')
-    return false
+    return 'failed'
   }
 
   try {
     const update: TripUpdate = { cover_path: path }
     const { error } = await client.from('trips').update(update).eq('id', tripId)
-    if (!error) return true
+    if (!error) return null
     reportError(error, 'trips:cover-path')
   } catch (error) {
     reportError(error, 'trips:cover-path')
@@ -178,5 +234,5 @@ async function uploadCover(client: TripbookClient, tripId: string, cover: File):
   } catch (error) {
     reportError(error, 'trips:cover-cleanup')
   }
-  return false
+  return 'failed'
 }

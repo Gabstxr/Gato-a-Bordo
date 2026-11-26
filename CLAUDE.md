@@ -1,6 +1,6 @@
 # Tripbook — CLAUDE.md
 
-> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. Projeto Supabase real ligado (8 migrations aplicadas, até `20261129000001`). Sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Convites por link (uso único, 7 dias) e a aba Pessoas (papéis, remover, sair) existem. O módulo financeiro existe (banco, motor de cálculo e telas: despesas, saldos, acertos, núcleos e orçamento), ainda sem Realtime. A aba Lugares existe (banco, busca no Google e telas). O Roteiro existe (banco, reordenação por RPC, horário estilo agenda e telas). O Diário existe (banco, fotos no bucket `trip-journal` e telas). Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
+> **Status:** interface + autenticação (e-mail/senha) + viagens reais (listar, criar com capa, detalhes) integradas ao Supabase, com migrations e RLS testadas em PGlite. Projeto Supabase real ligado (9 migrations aplicadas, até `20261130000001`). Sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado". Convites por link (uso único, 7 dias) e a aba Pessoas (papéis, remover, sair) existem. O módulo financeiro existe (banco, motor de cálculo e telas: despesas, saldos, acertos, núcleos e orçamento), ainda sem Realtime. A aba Lugares existe (banco, busca no Google e telas). O Roteiro existe (banco, reordenação por RPC, horário estilo agenda e telas). O Diário existe (banco, fotos no bucket `trip-journal` e telas). Seções marcadas **(proposta)** ou **[A PREENCHER]** ainda não existem no código.
 
 ## Objetivo
 
@@ -33,7 +33,7 @@ src/
   test/              # setup do Vitest e fakes (fake-auth)
   types/database.ts  # tipos do banco (hoje escritos à mão; regenerar com `npm run db:types`)
 supabase/
-  migrations/        # migrations SQL versionadas (ainda não aplicadas em nenhum projeto)
+  migrations/        # migrations SQL versionadas (todas aplicadas no projeto ligado)
   tests/             # harness PGlite + testes de RLS e Storage
 docs/AI-TEAM.md      # documentação da equipe de agentes
 .claude/             # agentes, skills, hooks e settings do Claude Code
@@ -80,7 +80,7 @@ Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorado
 
 - **RLS habilitado em todas as tabelas**, com políticas na mesma migration da tabela. Nunca desabilitar RLS nem usar `USING (true)` para contornar erros.
 - `service_role` e segredos **nunca** no frontend, no repositório, em logs ou em mensagens. O cliente usa só `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
-- `.env*` fora do git (exceto `.env.example`, sem valores reais). O Claude é bloqueado de ler `.env` via `.claude/settings.json`.
+- `.env*` fora do git (exceto `.env.example`, sem valores reais). O Claude é bloqueado de ler `.env` pelo `deny` do `.claude/settings.json` e pelo hook PreToolUse `.claude/hooks/block-env.mjs` (Read, Grep, Bash e PowerShell; libera `.env.example` e comandos que só olham nomes, como `git check-ignore`).
 - Funções `SECURITY DEFINER` com `SET search_path = ''` e verificação de `auth.uid()`.
 - Buckets de Storage privados por padrão, com políticas por viagem.
 - Comandos destrutivos ou remotos no banco (`db reset`, `db push`, `migration repair`, `psql`, `DROP`/`TRUNCATE`) exigem autorização explícita do usuário. O settings força confirmação nos comandos do CLI.
@@ -90,15 +90,15 @@ Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorado
 
 ### Implementado (`supabase/migrations/20261120000001…` e `…0002…`)
 
-| Tabela / objeto      | Campos principais                                                                                                                        | Regras                                                                                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `profiles`           | `id` (= `auth.users.id`), `display_name`, `avatar_url` (só `https://`)                                                                   | criado por trigger no cadastro; o usuário vê o próprio e o de quem divide viagem; atualiza só `display_name`/`avatar_url`                           |
-| `trips`              | `id`, `title`, `destination`, `start_date`, `end_date`, `currency` (ISO, padrão BRL), `budget_cents`, `cover_path`, `created_by`         | membro lê; owner/editor atualizam; só owner apaga; `CHECK end_date >= start_date`; `cover_path` começa com `<id>/`; `created_by` imutável           |
-| `trip_members`       | `trip_id`, `user_id`, `role` (`owner`/`editor`/`viewer`)                                                                                 | criador vira owner por trigger; **sem INSERT pela API** (só convite); um único owner; owner muda papel e remove os demais; editor/viewer podem sair |
-| `trip_invites`       | `id`, `trip_id`, `role` (`editor`/`viewer`), `token_hash` (sha256), `created_by`, `expires_at` (+7 dias), `accepted_at/by`, `revoked_at` | só o owner lê e revoga; `token_hash` nunca legível pela API (grant por coluna); sem INSERT/DELETE direto; até 50 pendentes por viagem               |
-| RPCs de convite      | `create_trip_invite(trip, role)`, `get_trip_invite(token)`, `accept_trip_invite(token)`                                                  | `SECURITY DEFINER`, só `authenticated`, sempre POST; erros estáveis em `message` (`invite_expired`, `invite_used`, `already_member`…)               |
-| bucket `trip-covers` | caminho `<trip_id>/<arquivo>`                                                                                                            | privado, 5 MB, jpeg/png/webp; membro lê; owner/editor enviam                                                                                        |
-| schema `private`     | `my_trip_ids()`, `my_trip_ids_with_role()`, `my_co_member_ids()`, `is_trip_member()`, `trip_role_of()`                                   | helpers `SECURITY DEFINER` fora da API; políticas usam `= any(array(select …))` para usar índice                                                    |
+| Tabela / objeto      | Campos principais                                                                                                                        | Regras                                                                                                                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles`           | `id` (= `auth.users.id`), `display_name`, `avatar_url` (só `https://`)                                                                   | criado por trigger no cadastro; o usuário vê o próprio e o de quem divide viagem; atualiza só `display_name` (`avatar_url` sem escrita pela API desde `20261130000001`); sem nome no cadastro, `Viajante`                                          |
+| `trips`              | `id`, `title`, `destination`, `start_date`, `end_date`, `currency` (ISO, padrão BRL), `budget_cents`, `cover_path`, `created_by`         | membro lê; owner/editor atualizam; só owner apaga; `CHECK end_date >= start_date`; `cover_path` começa com `<id>/`; `created_by` imutável; até 200 criadas por usuário (`too_many_trips`); moeda travada com despesa ou acerto (`currency_locked`) |
+| `trip_members`       | `trip_id`, `user_id`, `role` (`owner`/`editor`/`viewer`)                                                                                 | criador vira owner por trigger; **sem INSERT pela API** (só convite); um único owner; owner muda papel e remove os demais; editor/viewer podem sair                                                                                                |
+| `trip_invites`       | `id`, `trip_id`, `role` (`editor`/`viewer`), `token_hash` (sha256), `created_by`, `expires_at` (+7 dias), `accepted_at/by`, `revoked_at` | só o owner lê e revoga; `token_hash` nunca legível pela API (grant por coluna); sem INSERT/DELETE direto; até 50 pendentes por viagem                                                                                                              |
+| RPCs de convite      | `create_trip_invite(trip, role)`, `get_trip_invite(token)`, `accept_trip_invite(token)`                                                  | `SECURITY DEFINER`, só `authenticated`, sempre POST; erros estáveis em `message` (`invite_expired`, `invite_used`, `already_member`…)                                                                                                              |
+| bucket `trip-covers` | caminho `<trip_id>/<arquivo>`                                                                                                            | privado, 5 MB, jpeg/png/webp; membro lê; owner/editor enviam; até 20 objetos por pasta (`too_many_cover_uploads`)                                                                                                                                  |
+| schema `private`     | `my_trip_ids()`, `my_trip_ids_with_role()`, `my_co_member_ids()`, `is_trip_member()`, `trip_role_of()`                                   | helpers `SECURITY DEFINER` fora da API; políticas usam `= any(array(select …))` para usar índice                                                                                                                                                   |
 
 **Pendências de produto no banco:**
 
@@ -134,7 +134,31 @@ Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorado
 - Bucket privado `trip-journal` (8 MB, jpeg/png/webp): upload só **depois** que a entrada existe e só pelo autor (evita sequestro de pasta), até 12 objetos por entrada (advisory lock por entrada); delete por autor, owner ou quem subiu (`coalesce(owner_id, owner::text)`); sem UPDATE.
 - Fluxo do cliente: insert sem fotos → upload → update de `photo_paths`. Arquivos recém-enviados só são removidos em recusa definitiva, nunca em falha de rede. Apagar: listar a pasta, apagar a linha, remover os arquivos. URLs assinadas de 1 h, renovadas pelo hook `useJournalPhotoUrls`.
 - Risco aceito: custo de Storage (até 1000 × 12 × 8 MB por viagem) e órfãos sem limpeza automática.
+- **Leituras sem corte silencioso:** o PostgREST corta respostas em 1000 linhas. Listas de viagens, pessoas, grupos, despesas, acertos, lugares, roteiro e diário pedem `{ count: 'exact' }` e passam por `assertComplete` (`src/lib/incomplete-data.ts`), que lança `IncompleteDataError` ("dados incompletos") se `count` > linhas recebidas (sem `count`, 1000 linhas exatas também contam como corte). Nova lista que alimenta cálculo ou pode passar de 1000 deve usar o mesmo helper. `useAsyncResource` expõe o `error` original e `ErrorState` (prop `error`) mostra `INCOMPLETE_DATA_MESSAGE` nesse caso.
+- **Imagens enviadas:** capa e fotos do diário passam por `sanitizeImage` (`src/lib/sanitize-image.ts`) antes do upload: confere os magic bytes contra o tipo declarado (JPEG/PNG/WebP) e recodifica via `createImageBitmap` + canvas (descarta EXIF/GPS, lado máximo 4000 px, JPEG 0,9), depois confere o limite de bytes (5 MB capa, 8 MB diário). Falha nunca envia o original. Se o navegador não codifica o tipo pedido (ex.: Safari com WebP), cai para JPEG (fundo branco) e a extensão segue o tipo real. A capa é sanitizada **antes** de criar a viagem: recusa devolve `cover_rejected` e nada é criado; falha só no upload mantém a viagem com aviso. No diário, a foto recusada vai em `failedPhotos`. Nos testes, `src/test/setup.ts` simula canvas e `src/test/fake-image.ts` cria arquivos com magic bytes válidos. Colagem (`clipboard-images.ts`) segue o mesmo caminho, pois valida no envio.
+- Erros novos do banco traduzidos: `too_many_expenses`, `too_many_settlements`, `too_many_settlements_by_user`, `currency_locked`, `too_many_households` (`finance-errors.ts`), `too_many_trips` e `too_many_cover_uploads` (`trips-api.ts`). Não há tela de editar viagem ainda; `currency_locked` só tem mensagem.
+- `signOut` e o evento `SIGNED_OUT` (sessão expirada, logout em outra aba) limpam o convite pendente (`clearPendingInvite`); `INITIAL_SESSION` sem sessão não limpa.
 - Roteiro: ao criar ou mudar dia/horário, só o item salvo é encaixado na ordem cronológica (`planDayOrder`); "Ordenar por horário" ordena o dia inteiro.
+
+### Endurecimento de segurança (`supabase/migrations/20261130000001_security_hardening.sql`, aplicada)
+
+Limites e erros novos (todos `P0001`, `message` estável; triggers `SECURITY DEFINER` que travam a linha de `trips` com `FOR NO KEY UPDATE`, ou a de `profiles` no limite de viagens, e só contam para quem tem permissão de escrever, para viewer e não membro não descobrirem nada pelo erro):
+
+| Erro                           | Limite / regra                                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `too_many_expenses`            | 1000 despesas por viagem (trigger em `expenses`, disparado pelo `create_expense`)                |
+| `too_many_settlements`         | 1000 acertos por viagem (conferido antes do limite por autor)                                    |
+| `too_many_settlements_by_user` | 200 acertos registrados pelo mesmo `created_by` na viagem                                        |
+| `currency_locked`              | trocar `trips.currency` com despesa ou acerto na viagem (reenviar a mesma moeda passa)           |
+| `too_many_trips`               | 200 viagens criadas por usuário (`created_by`)                                                   |
+| `too_many_households`          | 50 núcleos por viagem                                                                            |
+| `too_many_cover_uploads`       | 20 objetos por pasta no bucket `trip-covers` (INSERT e UPDATE/mover; o próprio objeto não conta) |
+
+- `too_many_cover_uploads` é levantado dentro da política do Storage; o Storage API pode não repassar o `message`. O cliente trata a falha de upload genericamente e traduz o código se ele vier.
+- `trip_members_guard_joint_household` agora filtra por `trip_id` (defesa em profundidade, sem mudança de comportamento).
+- `handle_new_user`: sem `display_name`/`full_name`/`name` nos metadados, o nome é `Viajante` (antes era a parte do e-mail). Perfis existentes não mudam.
+- `profiles.avatar_url`: o app não grava a coluna; o UPDATE dela foi revogado de `authenticated` (42501 `permission denied`). Quando houver avatar, criar o caminho de escrita (bucket próprio ou CHECK restrito ao host do Storage).
+- Corrida entre apagar a viagem e `create_expense` pode dar 40P01 (mesmo risco aceito do Roteiro). Concorrência real dos novos limites só foi verificada pelo código (PGlite tem uma conexão).
 
 ### Conectar a um projeto Supabase (passo do usuário)
 
@@ -150,13 +174,13 @@ Nem toda despesa é dividida por pessoa: às vezes a divisão é **por casal** (
 
 Banco (`supabase/migrations/20261125000001_finance.sql`):
 
-| Tabela / coluna             | Campos principais                                                                                                    | Regras                                                                                                                              |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `trip_households`           | `id`, `trip_id`, `name`, `kind` (`couple`/`family`)                                                                  | owner/editor gerenciam; casal tem no máximo 2 membros; nome único por viagem                                                        |
-| `trip_members.household_id` | FK composta para núcleo da mesma viagem (nullable)                                                                   | membro sem núcleo é núcleo de si mesmo; owner/editor alteram só essa coluna (trigger impede troca de `role` por esse caminho)       |
-| `expenses`                  | `paid_by`, `amount_cents` (≤ 10^12), `description`, `category`, `spent_on`, `split_mode`, `created_by`, `updated_by` | escrita **só** pelas RPCs `create_expense`/`update_expense` (owner/editor); membros leem; owner/editor apagam                       |
-| `expense_splits`            | `expense_id`, `trip_id`, `user_id`, `amount_cents` (≥ 0), `shares` (só em `by_share`, ≤ 1000)                        | sempre por pessoa; até 100 partes; soma = total garantida por constraint trigger deferred; `equal` com diferença ≤ 1 centavo        |
-| `settlements`               | `from_user_id`, `to_user_id`, `amount_cents` (≤ 10^12), `paid_at`, `created_by`                                      | registram owner/editor ou o próprio `from_user_id`; apagam owner/editor, quem criou ou **quem recebe** (para contestar); sem UPDATE |
+| Tabela / coluna             | Campos principais                                                                                                    | Regras                                                                                                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trip_households`           | `id`, `trip_id`, `name`, `kind` (`couple`/`family`)                                                                  | owner/editor gerenciam; casal tem no máximo 2 membros; nome único por viagem; até 50 por viagem (`too_many_households`)                                                                   |
+| `trip_members.household_id` | FK composta para núcleo da mesma viagem (nullable)                                                                   | membro sem núcleo é núcleo de si mesmo; owner/editor alteram só essa coluna (trigger impede troca de `role` por esse caminho)                                                             |
+| `expenses`                  | `paid_by`, `amount_cents` (≤ 10^12), `description`, `category`, `spent_on`, `split_mode`, `created_by`, `updated_by` | escrita **só** pelas RPCs `create_expense`/`update_expense` (owner/editor); membros leem; owner/editor apagam; até 1000 por viagem (`too_many_expenses`)                                  |
+| `expense_splits`            | `expense_id`, `trip_id`, `user_id`, `amount_cents` (≥ 0), `shares` (só em `by_share`, ≤ 1000)                        | sempre por pessoa; até 100 partes; soma = total garantida por constraint trigger deferred; `equal` com diferença ≤ 1 centavo                                                              |
+| `settlements`               | `from_user_id`, `to_user_id`, `amount_cents` (≤ 10^12), `paid_at`, `created_by`                                      | registram owner/editor ou o próprio `from_user_id`; apagam owner/editor, quem criou ou **quem recebe** (para contestar); sem UPDATE; até 1000 por viagem e 200 por `created_by` na viagem |
 
 - Remover membro (ou ele sair) com despesas, partes ou acertos é bloqueado com `member_has_finance`.
 - Realtime em `expenses` e `settlements`; `expense_splits` fica de fora (DELETE do Realtime não passa pela RLS). Toda mudança de partes atualiza `expenses.updated_at`.
@@ -199,7 +223,7 @@ Regras de cálculo:
 2. **Exibição do saldo:** por pessoa **e** por casal. Padrão adotado pelo coordenador; o produto pode revisar.
 3. **Quem paga:** uma pessoa ou a **conta conjunta** de um núcleo (`expenses.paid_by_household_id`, decidido pelo produto). Na conjunta, o valor pago é dividido igualmente entre os membros atuais do núcleo (resto 1 a 1 por `user_id`); por isso a composição de um núcleo com despesa conjunta fica travada (`household_has_joint_expenses`), e remover membro dele dá `member_has_finance`. Erros novos: `household_not_found`, `paid_by_not_in_household`.
 4. **Núcleo:** fixo na viagem (`trip_members.household_id`); não varia por despesa. Padrão adotado; o produto pode revisar.
-5. **Moeda:** uma moeda por viagem (`trips.currency`); sem conversão de câmbio.
+5. **Moeda:** uma moeda por viagem (`trips.currency`); sem conversão de câmbio. A moeda fica travada quando a viagem tem despesa ou acerto (`currency_locked`).
 6. **Quem calcula:** o cliente calcula as partes com o motor puro (`src/features/finance`). O servidor não recalcula, só valida: soma igual ao total, participantes membros, partes não negativas.
 
 ## Design system

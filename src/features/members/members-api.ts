@@ -1,3 +1,4 @@
+import { assertComplete } from '@/lib/incomplete-data'
 import { reportError } from '@/lib/report-error'
 import { failureReasonFromStatus, type FailureReason } from '@/lib/request-failure'
 import type { TripbookClient } from '@/lib/supabase'
@@ -88,11 +89,12 @@ export function resolveDisplayName(profile: { display_name: string } | null): st
 
 /** Membros da viagem com o nome do perfil (a RLS libera os perfis de co-membros). */
 export async function fetchMembers(client: TripbookClient, tripId: string): Promise<Member[]> {
-  const { data, error } = await client
+  const { data, error, count } = await client
     .from('trip_members')
-    .select('user_id, role, joined_at, profiles(display_name)')
+    .select('user_id, role, joined_at, profiles(display_name)', { count: 'exact' })
     .eq('trip_id', tripId)
   if (error) throw new Error('Falha ao buscar as pessoas da viagem', { cause: error })
+  assertComplete({ data, count }, 'as pessoas da viagem')
   return data
     .map((row): Member => ({
       userId: row.user_id,

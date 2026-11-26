@@ -44,7 +44,13 @@ function TripPeopleContent({ client, userId, tripId }: ContentProps) {
     )
   }
   if (members.status === 'error') {
-    return <ErrorState title="Não foi possível carregar as pessoas" onRetry={members.retry} />
+    return (
+      <ErrorState
+        title="Não foi possível carregar as pessoas"
+        error={members.error}
+        onRetry={members.retry}
+      />
+    )
   }
   if (members.data.length === 0) {
     return (

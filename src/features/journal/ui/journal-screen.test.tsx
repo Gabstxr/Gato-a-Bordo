@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthContext } from '@/features/auth/auth-context'
 import type { MemberRole } from '@/features/members/roles'
+import { imageFile } from '@/test/fake-image'
 import { fakeAuth, fakeSession, testClient } from '@/test/fake-auth'
 import { scriptedFetch, type ScriptedCall, type ScriptedReply } from '@/test/fake-scripted-fetch'
 
@@ -133,8 +134,8 @@ function renderScreen(
   return { router, unmount: view.unmount }
 }
 
-const jpg = (name = 'praia.jpg') => new File(['x'], name, { type: 'image/jpeg' })
-const png = (name = 'rua.png') => new File(['x'], name, { type: 'image/png' })
+const jpg = (name = 'praia.jpg') => imageFile(name, 'image/jpeg')
+const png = (name = 'rua.png') => imageFile(name, 'image/png')
 
 /** `photo_paths` enviado no PATCH da entrada. */
 function patchedPaths(calls: readonly ScriptedCall[]): string[] {

@@ -16,7 +16,7 @@ import { useDocumentTitle } from '@/hooks/use-document-title'
 /** Rota protegida: só renderiza com sessão (ver `RequireAuth`). */
 export function TripsPage() {
   useDocumentTitle('Viagens')
-  const { trips, status, retry } = useTrips()
+  const { trips, status, retry, error } = useTrips()
   const canCreate = status === 'ready' || status === 'error'
 
   return (
@@ -44,7 +44,11 @@ export function TripsPage() {
         ) : status === 'unavailable' ? (
           <BackendNotConfigured headingLevel="h3" />
         ) : status === 'error' ? (
-          <ErrorState title="Não foi possível carregar suas viagens" onRetry={retry} />
+          <ErrorState
+            title="Não foi possível carregar suas viagens"
+            error={error}
+            onRetry={retry}
+          />
         ) : trips.length > 0 ? (
           <ul className="grid gap-x-8 gap-y-12 sm:grid-cols-2">
             {trips.map((trip, index) => (

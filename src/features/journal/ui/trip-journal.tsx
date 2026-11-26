@@ -122,7 +122,13 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
     )
   }
   if (journal.status === 'error') {
-    return <ErrorState title="Não foi possível carregar o diário" onRetry={journal.retry} />
+    return (
+      <ErrorState
+        title="Não foi possível carregar o diário"
+        error={journal.error}
+        onRetry={journal.retry}
+      />
+    )
   }
 
   const { authorNames } = journal.data

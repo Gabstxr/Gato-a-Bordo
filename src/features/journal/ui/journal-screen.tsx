@@ -105,7 +105,7 @@ function JournalScreenContent({
   const backTo = `/viagens/${tripId}/diario`
 
   // A entrada editada vem de uma busca por id, não da lista (que é limitada).
-  const entryResource = useJournalEntry(client, tripId, entryId)
+  const entryResource = useJournalEntry(client, userId, tripId, entryId)
   const entry = entryResource.status === 'ready' ? (entryResource.data ?? undefined) : undefined
   const { urls: photoUrls, refresh: refreshPhoto } = useJournalPhotoUrls(
     client,
@@ -127,6 +127,7 @@ function JournalScreenContent({
     return (
       <ErrorState
         title="Não foi possível carregar o diário"
+        error={journal.status === 'error' ? journal.error : undefined}
         onRetry={() => {
           journal.retry()
           entryResource.retry()

@@ -120,7 +120,13 @@ function TripPlacesContent({ client, userId, tripId }: ContentProps) {
     )
   }
   if (places.status === 'error') {
-    return <ErrorState title="Não foi possível carregar os lugares" onRetry={places.retry} />
+    return (
+      <ErrorState
+        title="Não foi possível carregar os lugares"
+        error={places.error}
+        onRetry={places.retry}
+      />
+    )
   }
 
   const { canEdit } = places

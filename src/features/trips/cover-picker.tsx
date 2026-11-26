@@ -18,6 +18,8 @@ type CoverPickerProps = {
   disabled?: boolean
   /** Serviço do Unsplash. Padrão: o real (ou `null` sem chave = a aba não aparece). */
   unsplash?: UnsplashService | null
+  /** Erro vindo de fora (ex.: imagem recusada ao preparar o envio). */
+  externalError?: string | null
 }
 
 /**
@@ -29,6 +31,7 @@ export function CoverPicker({
   onChange,
   disabled = false,
   unsplash: unsplashProp,
+  externalError = null,
 }: CoverPickerProps) {
   const id = useId()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -37,7 +40,9 @@ export function CoverPicker({
     unsplashProp === undefined ? getUnsplashService() : unsplashProp,
   )
   const [tab, setTab] = useState('upload')
-  const [error, setError] = useState<string | null>(null)
+  const [localError, setError] = useState<string | null>(null)
+  // A recusa vinda do envio é a mais recente e mais importante; ela vence o aviso local.
+  const error = externalError ?? localError
   const [notice, setNotice] = useState('')
   const [dragging, setDragging] = useState(false)
   const [preview, setPreview] = useState<{ file: File; url: string } | null>(null)

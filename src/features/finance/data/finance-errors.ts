@@ -26,6 +26,11 @@ const SERVER_CODES = [
   'paid_by_not_in_household',
   'household_has_joint_expenses',
   'role_change_not_allowed',
+  'too_many_expenses',
+  'too_many_settlements',
+  'too_many_settlements_by_user',
+  'currency_locked',
+  'too_many_households',
 ] as const
 
 type ServerCode = (typeof SERVER_CODES)[number]
@@ -89,6 +94,16 @@ const CODE_MESSAGES: Record<Exclude<FinanceErrorKey, 'unknown'>, string> = {
   household_has_joint_expenses:
     'Este grupo tem despesas pagas em conta conjunta, então sua composição está travada. Edite essas despesas para pagamento individual ou apague-as antes de mudar ou apagar o grupo.',
   role_change_not_allowed: 'Só o dono da viagem pode mudar papéis.',
+  too_many_expenses:
+    'Esta viagem chegou ao limite de 1000 despesas. Apague despesas antigas para registrar novas.',
+  too_many_settlements:
+    'Esta viagem chegou ao limite de 1000 pagamentos registrados. Apague pagamentos antigos para registrar novos.',
+  too_many_settlements_by_user:
+    'Você já registrou 200 pagamentos nesta viagem, o máximo por pessoa. Apague pagamentos antigos para registrar novos.',
+  currency_locked:
+    'Não é possível trocar a moeda depois de registrar despesas ou pagamentos nesta viagem.',
+  too_many_households:
+    'Esta viagem chegou ao limite de 50 grupos. Apague um grupo para criar outro.',
   duplicate_household_name:
     'Já existe um grupo com este nome nesta viagem. Escolha um nome diferente.',
   not_allowed:

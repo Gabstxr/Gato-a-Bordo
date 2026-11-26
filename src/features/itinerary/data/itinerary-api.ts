@@ -1,6 +1,7 @@
 import { fetchPlacesSnapshot } from '@/features/places/data/places-api'
 import type { PlaceView } from '@/features/places/data/place-mapper'
 import type { MemberRole } from '@/features/members/roles'
+import { assertComplete } from '@/lib/incomplete-data'
 import type { FailureReason } from '@/lib/request-failure'
 import type { TripbookClient } from '@/lib/supabase'
 import { runWrite, type RawWriteResult } from '@/lib/supabase-write'
@@ -36,7 +37,7 @@ export async function fetchItinerarySnapshot(
   const [items, placesSnapshot] = await Promise.all([
     client
       .from('itinerary_items')
-      .select(ITINERARY_SELECT)
+      .select(ITINERARY_SELECT, { count: 'exact' })
       .eq('trip_id', tripId)
       .order('day')
       .order('position')
@@ -45,6 +46,7 @@ export async function fetchItinerarySnapshot(
     fetchPlacesSnapshot(client, tripId, userId),
   ])
   if (items.error) throw new Error('Falha ao buscar o roteiro', { cause: items.error })
+  assertComplete(items, 'o roteiro')
   return {
     items: items.data.map(mapItineraryRow),
     places: placesSnapshot.places,

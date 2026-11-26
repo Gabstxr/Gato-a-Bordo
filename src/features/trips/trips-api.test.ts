@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { imageFile } from '@/test/fake-image'
 import { calledRoutes, fakeFetch, type FakeRoute } from '@/test/fake-fetch'
 import { testClient } from '@/test/fake-auth'
 
@@ -52,7 +53,7 @@ const REMOVE_OK: FakeRoute = {
 }
 
 function cover(): File {
-  return new File(['imagem'], 'capa.webp', { type: 'image/webp' })
+  return imageFile('capa.webp', 'image/webp')
 }
 
 beforeEach(() => {
@@ -136,6 +137,84 @@ describe('createTrip', () => {
     expect(calledRoutes(fetch)).toEqual(['POST /rest/v1/trips'])
   })
 
+  it('too_many_trips: devolve o código para a tela explicar', async () => {
+    const fetch = fakeFetch([
+      {
+        method: 'POST',
+        path: '/rest/v1/trips',
+        respond: { status: 400, body: { code: 'P0001', message: 'too_many_trips' } },
+      },
+    ])
+    const result = await createTrip(testClient(fetch), VALUES, null)
+    expect(result).toEqual({ ok: false, reason: 'server', code: 'too_many_trips' })
+  })
+
+  it('capa com conteúdo que não é imagem: a viagem NÃO é criada e nada vai ao servidor', async () => {
+    const fetch = fakeFetch([INSERT_OK, UPLOAD_OK, UPDATE_OK])
+    const fake = new File(['<html>'], 'capa.webp', { type: 'image/webp' })
+    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: fake })
+    expect(result).toEqual({ ok: false, reason: 'cover_rejected', cover: 'type_mismatch' })
+    expect(calledRoutes(fetch)).toEqual([])
+  })
+
+  it('capa que fica maior que 5 MB depois de preparada: viagem não criada (too_large)', async () => {
+    vi.spyOn(OffscreenCanvas.prototype, 'convertToBlob').mockResolvedValue(
+      new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: 'image/webp' }),
+    )
+    const fetch = fakeFetch([INSERT_OK])
+    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    expect(result).toEqual({ ok: false, reason: 'cover_rejected', cover: 'too_large' })
+    expect(calledRoutes(fetch)).toEqual([])
+  })
+
+  it('capa que não pode ser recodificada: viagem não criada (reencode_failed)', async () => {
+    vi.spyOn(OffscreenCanvas.prototype, 'convertToBlob').mockRejectedValue(new Error('x'))
+    const fetch = fakeFetch([INSERT_OK])
+    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    expect(result).toEqual({ ok: false, reason: 'cover_rejected', cover: 'reencode_failed' })
+    expect(calledRoutes(fetch)).toEqual([])
+  })
+
+  it('navegador sem encoder de WebP: a capa sai em JPEG e o caminho usa .jpg', async () => {
+    vi.spyOn(OffscreenCanvas.prototype, 'convertToBlob').mockImplementation(({ type } = {}) =>
+      Promise.resolve(new Blob(['x'], { type: type === 'image/webp' ? 'image/png' : type })),
+    )
+    const fetch = fakeFetch([
+      INSERT_OK,
+      {
+        method: 'POST',
+        path: `/storage/v1/object/trip-covers/${TRIP_ID}/cover.jpg`,
+        respond: { status: 200, body: { Key: `trip-covers/${TRIP_ID}/cover.jpg` } },
+      },
+      UPDATE_OK,
+    ])
+    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: false })
+    expect(calledRoutes(fetch)).toEqual([
+      'POST /rest/v1/trips',
+      `POST /storage/v1/object/trip-covers/${TRIP_ID}/cover.jpg`,
+      'PATCH /rest/v1/trips',
+    ])
+    const update: unknown = JSON.parse(String(fetch.mock.calls[2]?.[1]?.body))
+    expect(update).toEqual({ cover_path: `${TRIP_ID}/cover.jpg` })
+  })
+
+  it('too_many_cover_uploads no Storage vira motivo próprio', async () => {
+    const fetch = fakeFetch([
+      INSERT_OK,
+      {
+        method: 'POST',
+        path: `/storage/v1/object/trip-covers/${TRIP_ID}/cover.webp`,
+        respond: { status: 400, body: { message: 'too_many_cover_uploads' } },
+      },
+    ])
+    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    expect(result).toMatchObject({
+      coverUploadFailed: true,
+      coverFailure: 'too_many_cover_uploads',
+    })
+  })
+
   it('insert sem resposta (rede): falha do tipo "network"', async () => {
     const fetch = fakeFetch([{ method: 'POST', path: '/rest/v1/trips', respond: 'network-error' }])
     const result = await createTrip(testClient(fetch), VALUES, null)
@@ -154,7 +233,12 @@ describe('createTrip', () => {
     ])
     const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
 
-    expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: true })
+    expect(result).toEqual({
+      ok: true,
+      tripId: TRIP_ID,
+      coverUploadFailed: true,
+      coverFailure: 'failed',
+    })
     expect(calledRoutes(fetch)).not.toContain('PATCH /rest/v1/trips')
   })
 
@@ -171,7 +255,12 @@ describe('createTrip', () => {
     ])
     const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
 
-    expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: true })
+    expect(result).toEqual({
+      ok: true,
+      tripId: TRIP_ID,
+      coverUploadFailed: true,
+      coverFailure: 'failed',
+    })
     expect(calledRoutes(fetch)).toEqual([
       'POST /rest/v1/trips',
       `POST /storage/v1/object/trip-covers/${TRIP_ID}/cover.webp`,
@@ -191,6 +280,11 @@ describe('createTrip', () => {
     ])
     const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
 
-    expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: true })
+    expect(result).toEqual({
+      ok: true,
+      tripId: TRIP_ID,
+      coverUploadFailed: true,
+      coverFailure: 'failed',
+    })
   })
 })

@@ -12,6 +12,8 @@ export interface UseTripsResult {
   status: TripsStatus
   /** Refaz a busca (usado pelo estado de erro). */
   retry: () => void
+  /** Causa da falha quando `status === 'error'` (ex.: leitura cortada). */
+  error?: unknown
 }
 
 const NO_TRIPS: Trip[] = []
@@ -31,5 +33,8 @@ export function useTrips(): UseTripsResult {
     return { trips: NO_TRIPS, status: 'unavailable', retry: result.retry }
   }
   if (result.status === 'ready') return { trips: result.data, status: 'ready', retry: result.retry }
+  if (result.status === 'error') {
+    return { trips: NO_TRIPS, status: 'error', retry: result.retry, error: result.error }
+  }
   return { trips: NO_TRIPS, status: result.status, retry: result.retry }
 }

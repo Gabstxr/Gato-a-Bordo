@@ -99,7 +99,13 @@ function ExpenseScreenContent({ client, userId, trip, expenseId }: ContentProps)
     )
   }
   if (finance.status === 'error') {
-    return <ErrorState title="Não foi possível carregar a viagem" onRetry={finance.retry} />
+    return (
+      <ErrorState
+        title="Não foi possível carregar a viagem"
+        error={finance.error}
+        onRetry={finance.retry}
+      />
+    )
   }
   if (finance.engineError || !finance.derived) {
     return (

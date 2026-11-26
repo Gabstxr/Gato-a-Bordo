@@ -22,7 +22,8 @@ import {
 } from './trip-form-schema'
 import type { CoverChoice } from './types'
 
-export type NewTripSubmitResult = { ok: true } | { ok: false; message: string }
+/** `field: 'cover'` mostra a mensagem junto ao campo da capa em vez do alerta do formulário. */
+export type NewTripSubmitResult = { ok: true } | { ok: false; message: string; field?: 'cover' }
 
 type NewTripFormProps = {
   onSubmit: (values: TripFormValues, cover: CoverChoice | null) => Promise<NewTripSubmitResult>
@@ -37,6 +38,7 @@ export function NewTripForm({ onSubmit, unsplash: unsplashProp }: NewTripFormPro
   )
   const [cover, setCover] = useState<CoverChoice | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const [coverError, setCoverError] = useState<string | null>(null)
   const {
     register,
     control,
@@ -53,9 +55,11 @@ export function NewTripForm({ onSubmit, unsplash: unsplashProp }: NewTripFormPro
 
   const submit = handleSubmit(async (values) => {
     setFormError(null)
+    setCoverError(null)
     const result = await onSubmit(values, cover)
     if (!result.ok) {
-      setFormError(result.message)
+      if (result.field === 'cover') setCoverError(result.message)
+      else setFormError(result.message)
       return
     }
     // Diretriz do Unsplash: registra a "descarga" só da foto efetivamente usada, após salvar.
@@ -147,7 +151,16 @@ export function NewTripForm({ onSubmit, unsplash: unsplashProp }: NewTripFormPro
         </FormField>
       </div>
 
-      <CoverPicker value={cover} onChange={setCover} disabled={isSubmitting} unsplash={unsplash} />
+      <CoverPicker
+        value={cover}
+        onChange={(next) => {
+          setCoverError(null)
+          setCover(next)
+        }}
+        disabled={isSubmitting}
+        unsplash={unsplash}
+        externalError={coverError}
+      />
 
       <div className="mt-2 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <Button type="submit" size="lg" disabled={isSubmitting} className="w-full sm:w-auto">
