@@ -143,7 +143,7 @@ export function PlaceForm({
           googlePlaceId ? (
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="inline-flex items-center gap-1.5">
-                <MapPin aria-hidden="true" className="size-3.5 text-primary" />
+                <MapPin aria-hidden="true" className="size-3.5 text-primary-ink" />
                 Endereço e localização vindos do Google Maps.
               </span>
               <Button

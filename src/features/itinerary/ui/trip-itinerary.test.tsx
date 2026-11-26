@@ -104,7 +104,16 @@ function routes({
   ]
 }
 
-function renderPage(fetch: typeof globalThis.fetch) {
+const OPEN_DAYS_KEY = `tripbook-roteiro-dias:${TRIP_ID}`
+const ALL_DAYS = ['2026-11-16', '2026-11-17', '2026-11-18']
+
+/** Por padrão deixa todos os dias abertos (o recolhimento tem testes próprios mais abaixo). */
+function renderPage(
+  fetch: typeof globalThis.fetch,
+  openDays: string[] | null = ALL_DAYS,
+  hash = '',
+) {
+  if (openDays !== null) window.sessionStorage.setItem(OPEN_DAYS_KEY, JSON.stringify(openDays))
   const router = createMemoryRouter(
     [
       {
@@ -117,14 +126,14 @@ function renderPage(fetch: typeof globalThis.fetch) {
         ],
       },
     ],
-    { initialEntries: [`/viagens/${TRIP_ID}/roteiro`] },
+    { initialEntries: [`/viagens/${TRIP_ID}/roteiro${hash}`] },
   )
-  render(
+  const { unmount } = render(
     <AuthContext.Provider value={fakeAuth('signed-in', testClient(fetch))}>
       <RouterProvider router={router} />
     </AuthContext.Provider>,
   )
-  return { router }
+  return { router, unmount }
 }
 
 function bodyOf(fetch: ReturnType<typeof fakeFetch>, route: string): unknown {
@@ -152,7 +161,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
+  window.sessionStorage.clear()
 })
 
 describe('TripItineraryPage: estados', () => {
@@ -276,6 +287,70 @@ describe('TripItineraryPage: estados', () => {
     renderPage(fakeFetch(routes()))
     await itemCard('Museu')
     expect(screen.queryByText('Fora das datas da viagem')).not.toBeInTheDocument()
+  })
+})
+
+describe('TripItineraryPage: dias recolhíveis', () => {
+  const dayButton = (name: string) => screen.findByRole('button', { name: new RegExp('^' + name) })
+
+  it('fora das datas da viagem, abre só o primeiro dia com itens e resume cada dia', async () => {
+    renderPage(fakeFetch(routes()), null)
+    expect(await dayButton('Dia 1')).toHaveAttribute('aria-expanded', 'true')
+    expect(await dayButton('Dia 2')).toHaveAttribute('aria-expanded', 'false')
+    expect(await dayButton('Dia 3')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('heading', { name: /^Café da manhã,/ })).toBeInTheDocument()
+    // Dia fechado: o conteúdo não fica acessível.
+    expect(screen.queryByRole('heading', { name: /^Museu,/ })).not.toBeInTheDocument()
+
+    expect(screen.getByRole('button', { name: /^Dia 1/ })).toHaveAccessibleDescription('3 itens')
+    expect(screen.getByRole('button', { name: /^Dia 2/ })).toHaveAccessibleDescription('1 item')
+    expect(screen.getByRole('button', { name: /^Dia 3/ })).toHaveAccessibleDescription(
+      'Nada planejado',
+    )
+  })
+
+  it('com a viagem em andamento, abre o dia de hoje', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 17, 10, 0, 0) })
+    renderPage(fakeFetch(routes()), null)
+    expect(await dayButton('Dia 2')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /^Dia 1/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(await screen.findByRole('heading', { name: /^Museu,/ })).toBeInTheDocument()
+  })
+
+  it('abrir e fechar muda o conteúdo e fica lembrado nesta sessão, por viagem', async () => {
+    const user = userEvent.setup()
+    const fetch = fakeFetch(routes())
+    const first = renderPage(fetch, null)
+    await user.click(await dayButton('Dia 2'))
+    expect(screen.getByRole('button', { name: /^Dia 2/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(await screen.findByRole('heading', { name: /^Museu,/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Dia 1/ }))
+    expect(screen.queryByRole('heading', { name: /^Café da manhã,/ })).not.toBeInTheDocument()
+    expect(JSON.parse(window.sessionStorage.getItem(OPEN_DAYS_KEY) ?? 'null')).toEqual([
+      '2026-11-17',
+    ])
+
+    // Uma nova visita na mesma sessão reabre do jeito que foi deixado.
+    first.unmount()
+    renderPage(fetch, null)
+    expect(await dayButton('Dia 2')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /^Dia 1/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('a âncora #dia-<data> abre esse dia mesmo com nenhum dia aberto na sessão', async () => {
+    renderPage(fakeFetch(routes()), [], '#dia-2026-11-17')
+    expect(await dayButton('Dia 2')).toHaveAttribute('aria-expanded', 'true')
+    expect(await screen.findByRole('heading', { name: /^Museu,/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Dia 1/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('heading', { name: /^Café da manhã,/ })).not.toBeInTheDocument()
+  })
+
+  it('o dia vazio, quando aberto, oferece adicionar item', async () => {
+    const user = userEvent.setup()
+    renderPage(fakeFetch(routes()), null)
+    expect(screen.queryByRole('link', { name: /Adicionar neste dia/ })).not.toBeInTheDocument()
+    await user.click(await dayButton('Dia 3'))
+    expect(screen.getByRole('link', { name: /Adicionar neste dia/ })).toBeInTheDocument()
   })
 })
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  daysBetween,
   formatDateRange,
   formatDuration,
   formatInstant,
@@ -150,5 +151,22 @@ describe('formatInstant', () => {
 
   it('instante inválido vira texto vazio', () => {
     expect(formatInstant('não é data', NOW)).toBe('')
+  })
+})
+
+describe('daysBetween', () => {
+  it('conta dias de hoje até a data alvo (futuro, hoje e passado)', () => {
+    expect(daysBetween('2026-11-26', '2026-12-01')).toBe(5)
+    expect(daysBetween('2026-11-26', '2026-11-26')).toBe(0)
+    expect(daysBetween('2026-11-26', '2026-11-20')).toBe(-6)
+  })
+
+  it('não se perde na virada do horário de verão', () => {
+    expect(daysBetween('2026-10-01', '2026-11-01')).toBe(31)
+  })
+
+  it('devolve null para datas inválidas', () => {
+    expect(daysBetween('2026-02-31', '2026-03-01')).toBeNull()
+    expect(daysBetween('2026-03-01', 'x')).toBeNull()
   })
 })

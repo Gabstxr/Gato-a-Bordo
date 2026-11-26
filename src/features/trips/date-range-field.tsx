@@ -103,7 +103,7 @@ export function DateRangeField({
         >
           <CalendarDays
             aria-hidden="true"
-            className="size-5 shrink-0 text-primary"
+            className="size-5 shrink-0 text-primary-ink"
             strokeWidth={1.5}
           />
           <span

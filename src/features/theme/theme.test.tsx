@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -57,9 +57,9 @@ const root = document.documentElement
 
 beforeEach(() => {
   window.localStorage.clear()
-  root.classList.remove('dark')
+  root.classList.remove('dark', 'theme-transition')
   root.style.colorScheme = ''
-  document.head.insertAdjacentHTML('beforeend', '<meta name="theme-color" content="#f4ede1">')
+  document.head.insertAdjacentHTML('beforeend', '<meta name="theme-color" content="#f5f0e8">')
 })
 
 afterEach(() => {
@@ -153,6 +153,24 @@ describe('tema', () => {
     await user.click(screen.getByRole('button', { name: 'sistema' }))
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system')
     expect(root).not.toHaveClass('dark')
+  })
+
+  it('anima a troca de tema só depois do carregamento inicial', async () => {
+    mockSystemTheme(false)
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      media: query,
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }))
+    const user = userEvent.setup()
+    renderToggle()
+    expect(root).not.toHaveClass('theme-transition')
+    await user.click(screen.getByRole('button', { name: 'Ativar modo escuro' }))
+    expect(root).toHaveClass('theme-transition')
+    await waitFor(() => {
+      expect(root).not.toHaveClass('theme-transition')
+    })
   })
 
   it('valor inválido guardado cai em "system"', () => {

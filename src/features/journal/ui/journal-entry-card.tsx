@@ -54,13 +54,8 @@ export function JournalEntryCard({
             {entry.title}
           </h4>
         ) : null}
-        <p className="mt-1 text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">{authorName}</span>
-          {' · '}
-          <time dateTime={entry.createdAt}>{formatInstant(entry.createdAt)}</time>
-        </p>
 
-        <div className="mt-4 border-l-2 border-terracotta/50 pl-4">
+        <div className="mt-3 border-l-2 border-terracotta-deco pl-4">
           <p
             id={bodyId}
             className={`font-serif text-[1.0625rem] leading-relaxed break-words whitespace-pre-line ${
@@ -94,6 +89,12 @@ export function JournalEntryCard({
           featured={featured}
           onPhotoError={onPhotoError}
         />
+
+        <footer className="mt-4 border-t border-dashed border-border pt-3 font-mono text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">{authorName}</span>
+          {' · '}
+          <time dateTime={entry.createdAt}>{formatInstant(entry.createdAt)}</time>
+        </footer>
 
         {canEdit || canDelete ? (
           <div className="mt-3 flex flex-wrap items-center gap-x-2">

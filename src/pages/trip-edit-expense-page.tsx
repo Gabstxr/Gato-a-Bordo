@@ -13,10 +13,7 @@ export function TripEditExpensePage() {
   return (
     <section aria-labelledby="edit-expense-title" className="max-w-3xl">
       <p className="eyebrow">Financeiro</p>
-      <h2
-        id="edit-expense-title"
-        className="mt-3 text-[2.5rem] leading-tight font-light sm:text-5xl"
-      >
+      <h2 id="edit-expense-title" className="mt-3 text-[2.5rem] leading-tight sm:text-5xl">
         Editar despesa
       </h2>
       <p className="mt-3 max-w-md font-serif text-lg leading-snug text-muted-foreground italic">

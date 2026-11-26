@@ -16,6 +16,7 @@ import {
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 
+import { LuggageTag } from '@/components/luggage-tag'
 import { Button } from '@/components/ui/button'
 import type { MoveDirection } from '@/features/itinerary/data/itinerary-days'
 import { describeTime } from '@/features/itinerary/data/itinerary-time'
@@ -106,25 +107,27 @@ export function ItineraryItemCard({
   const longNotes = item.notes !== null && item.notes.length > NOTES_PREVIEW_CHARS
 
   return (
-    <li className="group/item grid grid-cols-[3.5rem_minmax(0,1fr)] sm:grid-cols-[4rem_minmax(0,1fr)]">
+    <li className="group/item grid grid-cols-[4.25rem_minmax(0,1fr)] sm:grid-cols-[4.5rem_minmax(0,1fr)]">
       {/* Coluna de horário: decorativa; o leitor de tela ouve o horário dentro do título (h4). */}
       <div className="pt-3 pr-3 text-right">
         <div aria-hidden="true">
           {time.start === null ? (
-            <p className="text-base leading-6 text-muted-foreground">&mdash;</p>
+            <p className="font-mono text-base leading-6 text-muted-foreground">&mdash;</p>
           ) : (
             <>
-              <p className="text-base leading-6 font-semibold tabular-nums">{time.start}</p>
+              <p className="font-mono text-base leading-6 font-medium tabular-nums">{time.start}</p>
               {time.until ? (
-                <p className="text-xs leading-4 text-muted-foreground tabular-nums">{time.until}</p>
+                <p className="font-mono text-xs leading-4 text-muted-foreground tabular-nums">
+                  {time.until}
+                </p>
               ) : null}
               {time.nextDay ? (
-                <p className="mt-0.5 inline-block rounded-sm bg-secondary px-1 text-xs leading-4 text-secondary-foreground">
+                <p className="mt-0.5 inline-block rounded-sm bg-secondary px-1 font-mono text-xs leading-4 text-secondary-foreground">
                   +1 dia
                 </p>
               ) : null}
               {time.duration ? (
-                <p className="text-xs leading-4 text-muted-foreground tabular-nums">
+                <p className="font-mono text-xs leading-4 text-muted-foreground tabular-nums">
                   {time.duration}
                 </p>
               ) : null}
@@ -133,10 +136,10 @@ export function ItineraryItemCard({
         </div>
       </div>
 
-      <div className="relative min-w-0 border-l-2 border-dotted border-input pb-3 pl-4 group-last/item:pb-1">
+      <div className="relative min-w-0 border-l-2 border-dotted border-lagoon/50 pb-3 pl-4 group-last/item:pb-1">
         <span
           aria-hidden="true"
-          className="absolute top-4 -left-1.5 size-2.5 rounded-full border-2 border-primary bg-background"
+          className="absolute top-4 -left-1.5 size-2.5 rounded-full bg-lagoon ring-2 ring-background"
         />
 
         <div
@@ -220,8 +223,8 @@ export function ItineraryItemCard({
               ) : null}
               {item.bookingRef ? (
                 <>
-                  <p>
-                    Reserva <span className="font-mono text-foreground">{item.bookingRef}</span>
+                  <p className="flex items-center gap-2">
+                    Reserva <LuggageTag>{item.bookingRef}</LuggageTag>
                   </p>
                   <Button
                     type="button"

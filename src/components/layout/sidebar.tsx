@@ -2,7 +2,6 @@ import { NavLink } from 'react-router'
 
 import { Brand } from '@/components/brand'
 import { useAuth } from '@/features/auth/use-auth'
-import { ThemeToggle } from '@/features/theme/theme-toggle'
 import { cn } from '@/lib/utils'
 
 import { NAV_ITEMS, resolveNavItem } from './nav-items'
@@ -29,7 +28,7 @@ export function Sidebar() {
                     cn(
                       'relative flex min-h-11 items-center gap-3 rounded-md px-4 text-[0.9375rem] transition-colors',
                       isActive
-                        ? 'bg-primary-soft/70 font-medium text-primary'
+                        ? 'bg-primary-soft/70 font-medium text-primary-ink'
                         : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
                     )
                   }
@@ -54,12 +53,7 @@ export function Sidebar() {
         </ul>
       </nav>
 
-      <div className="mt-auto flex items-center justify-between px-8 pb-4">
-        <span className="text-xs text-muted-foreground">Aparência</span>
-        <ThemeToggle />
-      </div>
-
-      <figure className="border-t border-border px-8 py-8">
+      <figure className="mt-auto border-t border-border px-8 py-8">
         <blockquote className="font-serif text-lg leading-snug text-foreground/80 italic">
           “Toda viagem começa numa página em branco.”
         </blockquote>

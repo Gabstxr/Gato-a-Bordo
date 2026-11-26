@@ -44,7 +44,7 @@ export function SignUpPage() {
     return (
       <PageContainer className="pt-8 pb-16 sm:pt-12 lg:pt-16">
         <p className="eyebrow">Quase lá</p>
-        <h1 className="mt-3 text-[2.75rem] leading-[1.02] font-light sm:text-6xl">Conta criada</h1>
+        <h1 className="mt-3 text-[2.5rem] leading-[1.05] sm:text-[3.25rem]">Conta criada</h1>
         <EmptyState
           className="mt-8"
           icon={MailCheck}
@@ -75,7 +75,7 @@ export function SignUpPage() {
           Já tem conta?{' '}
           <Link
             to={signInHref}
-            className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center font-medium text-primary-ink underline-offset-4 hover:underline"
           >
             Entrar
           </Link>

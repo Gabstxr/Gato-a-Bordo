@@ -34,10 +34,10 @@ export function TripModulePlaceholder({ slug }: TripModulePlaceholderProps) {
         </div>
         <h2
           id="module-title"
-          className="mt-3 flex items-center gap-3 text-[2.5rem] leading-tight font-light sm:text-5xl"
+          className="mt-3 flex items-center gap-3 text-[2.5rem] leading-tight sm:text-5xl"
         >
           {tripModule.label}
-          <Icon aria-hidden="true" className="size-6 text-primary" strokeWidth={1.4} />
+          <Icon aria-hidden="true" className="size-6 text-primary-ink" strokeWidth={1.4} />
         </h2>
         <p className="mt-3 max-w-md font-serif text-lg leading-snug text-muted-foreground italic">
           {tripModule.description}
@@ -54,7 +54,7 @@ export function TripModulePlaceholder({ slug }: TripModulePlaceholderProps) {
               key={item}
               className="flex items-start gap-3 border-b border-border py-3.5 text-[0.9375rem] leading-relaxed"
             >
-              <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />
+              <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary-ink" />
               {item}
             </li>
           ))}

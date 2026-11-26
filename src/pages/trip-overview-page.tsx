@@ -1,6 +1,8 @@
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 
+import { Illustration } from '@/components/illustration'
+import type { IllustrationName } from '@/components/illustrations/registry'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import {
@@ -18,9 +20,22 @@ import { cn } from '@/lib/utils'
 /** Aba colorida à esquerda da ficha; decorativa (o número e o nome já identificam o caderno). */
 const NOTEBOOK_TAB: Partial<Record<TripModuleSlug, string>> = {
   financeiro: 'border-l-primary',
-  roteiro: 'border-l-terracotta',
-  lugares: 'border-l-ochre',
-  diario: 'border-l-plum',
+  roteiro: 'border-l-terracotta-deco',
+  lugares: 'border-l-lagoon',
+  diario: 'border-l-primary-ink',
+}
+
+/** Ícone desenhado de cada caderno; o Financeiro mantém o ícone da biblioteca. */
+const NOTEBOOK_ILLUSTRATION: Partial<Record<TripModuleSlug, IllustrationName>> = {
+  roteiro: 'icone-mapa',
+  diario: 'icone-camera',
+  lugares: 'icone-farol',
+}
+
+function NotebookIcon({ slug, icon: Icon }: { slug: TripModuleSlug; icon: LucideIcon }) {
+  const drawing = NOTEBOOK_ILLUSTRATION[slug]
+  if (drawing) return <Illustration name={drawing} className="w-9 text-foreground/70" />
+  return <Icon aria-hidden="true" className="size-6 text-muted-foreground" strokeWidth={1.4} />
 }
 
 export function TripOverviewPage() {
@@ -29,11 +44,12 @@ export function TripOverviewPage() {
 
   const days = tripDurationDays(trip.startDate, trip.endDate)
   const details = [
-    { term: 'Destino', value: trip.destination },
-    { term: 'Período', value: formatDateRange(trip.startDate, trip.endDate) },
-    { term: 'Duração', value: days ? formatDuration(days) : '' },
+    { term: 'Destino', value: trip.destination, mono: false },
+    { term: 'Período', value: formatDateRange(trip.startDate, trip.endDate), mono: true },
+    { term: 'Duração', value: days ? formatDuration(days) : '', mono: true },
     {
       term: 'Orçamento',
+      mono: true,
       value: trip.budgetCents === null ? '' : formatCents(trip.budgetCents, trip.currency),
     },
   ].filter((item) => item.value !== '')
@@ -57,13 +73,13 @@ export function TripOverviewPage() {
             <li key={module.slug}>
               <Card
                 className={cn(
-                  'group shadow-paper relative grid h-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border-l-6 px-4 py-3 transition-colors hover:border-y-input hover:border-r-input has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring',
-                  NOTEBOOK_TAB[module.slug] ?? 'border-l-clay',
+                  'group shadow-paper relative grid h-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border-l-6 px-4 py-3 transition-colors hover:border-y-input hover:border-r-input has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring motion-safe:active:translate-y-px',
+                  NOTEBOOK_TAB[module.slug] ?? 'border-l-border',
                 )}
               >
                 <span
                   aria-hidden="true"
-                  className="font-serif text-2xl leading-none font-light text-terracotta"
+                  className="font-serif text-2xl leading-none font-normal text-terracotta"
                 >
                   {notebookNumber(module.slug)}
                 </span>
@@ -82,12 +98,13 @@ export function TripOverviewPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
+                  <NotebookIcon slug={module.slug} icon={module.icon} />
                   {IMPLEMENTED_NOTEBOOKS.has(module.slug) ? null : (
                     <Badge variant="outline">Em preparação</Badge>
                   )}
                   <ArrowUpRight
                     aria-hidden="true"
-                    className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+                    className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary-ink"
                   />
                 </div>
               </Card>
@@ -104,7 +121,9 @@ export function TripOverviewPage() {
           {details.map((item) => (
             <div key={item.term} className="border-b border-border py-4">
               <dt className="text-xs text-muted-foreground">{item.term}</dt>
-              <dd className="mt-1 font-serif text-lg">{item.value}</dd>
+              <dd className={cn('mt-1', item.mono ? 'font-mono text-base' : 'font-serif text-lg')}>
+                {item.value}
+              </dd>
             </div>
           ))}
         </dl>

@@ -1,10 +1,14 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { Illustration } from '@/components/illustration'
+import type { IllustrationName } from '@/components/illustrations/registry'
 import { cn } from '@/lib/utils'
 
 type EmptyStateProps = {
   icon?: LucideIcon
+  /** Gatinho desenhado; substitui o ícone. Um por tela, só em momentos de pausa. */
+  illustration?: IllustrationName
   eyebrow?: string
   title: string
   description: ReactNode
@@ -18,6 +22,7 @@ type EmptyStateProps = {
 /** Estado vazio editorial: página em branco com linhas finas e texto honesto. */
 export function EmptyState({
   icon: Icon,
+  illustration,
   eyebrow,
   title,
   description,
@@ -40,20 +45,30 @@ export function EmptyState({
         className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_1.4rem,var(--border)_1.4rem,var(--border)_calc(1.4rem+1px))] [mask-image:linear-gradient(to_top,black,transparent)] opacity-70"
       />
       {/* pb-6 + py-10 do card mantêm o texto acima da pauta (h-14) */}
-      <div className="relative flex max-w-lg flex-col items-start pb-6">
-        {Icon ? (
-          <span className="mb-6 inline-flex size-12 items-center justify-center rounded-full border border-border bg-background text-terracotta">
-            <Icon aria-hidden="true" className="size-5" strokeWidth={1.5} />
-          </span>
+      <div
+        className={cn(
+          'relative pb-6',
+          illustration && 'flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between',
+        )}
+      >
+        {illustration ? (
+          <Illustration name={illustration} className="w-28 sm:order-last sm:w-36 lg:w-44" />
         ) : null}
-        {eyebrow ? <p className="eyebrow mb-3">{eyebrow}</p> : null}
-        <Heading className="text-[1.75rem] leading-tight font-normal sm:text-[2rem]">
-          {title}
-        </Heading>
-        <div className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
-          {description}
+        <div className="flex max-w-lg flex-col items-start">
+          {Icon && !illustration ? (
+            <span className="mb-6 inline-flex size-12 items-center justify-center rounded-full border border-border bg-background text-terracotta">
+              <Icon aria-hidden="true" className="size-5" strokeWidth={1.5} />
+            </span>
+          ) : null}
+          {eyebrow ? <p className="eyebrow mb-3">{eyebrow}</p> : null}
+          <Heading className="text-[1.75rem] leading-tight font-normal sm:text-[2rem]">
+            {title}
+          </Heading>
+          <div className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
+            {description}
+          </div>
+          {action ? <div className="mt-7 flex flex-wrap items-center gap-3">{action}</div> : null}
         </div>
-        {action ? <div className="mt-7 flex flex-wrap items-center gap-3">{action}</div> : null}
       </div>
     </div>
   )

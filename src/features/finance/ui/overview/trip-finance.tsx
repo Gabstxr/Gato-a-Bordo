@@ -135,7 +135,10 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
         {notice ? <span key={notice.id}>{notice.text}</span> : null}
       </p>
       {notice ? (
-        <p aria-hidden="true" className="rounded-md bg-primary-soft px-4 py-3 text-sm text-primary">
+        <p
+          aria-hidden="true"
+          className="rounded-md bg-primary-soft px-4 py-3 text-sm text-primary-ink"
+        >
           {notice.text}
         </p>
       ) : null}

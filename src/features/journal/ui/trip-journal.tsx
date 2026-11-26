@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Illustration } from '@/components/illustration'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { FormAlert } from '@/components/form-alert'
@@ -164,6 +165,7 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
         <div ref={emptyRef} tabIndex={-1} className="outline-none">
           <EmptyState
             icon={NotebookPen}
+            illustration="gato-camera"
             headingLevel="h3"
             title="O caderno está em branco"
             description={
@@ -201,13 +203,14 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
       {isMember ? (
         <section
           aria-label="Ideia para escrever"
-          className="flex flex-col gap-3 rounded-2xl bg-secondary p-4 sm:flex-row sm:items-center sm:gap-4 sm:pl-5"
+          className="flex flex-col gap-3 rounded-2xl bg-primary-soft p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5"
         >
+          <Illustration name="gato-camera" className="w-14 sm:w-16" />
           <div className="min-w-0 flex-1">
-            <p className="font-hand text-2xl leading-tight text-foreground">
-              o que fez você sorrir hoje?
+            <p className="font-serif text-xl leading-tight text-foreground italic">
+              O que fez você sorrir hoje?
             </p>
-            <p className="mt-0.5 text-sm text-muted-foreground">Uma ideia para começar</p>
+            <p className="mt-1 font-mono text-xs text-foreground">Uma ideia para começar</p>
           </div>
           <Button asChild className="w-full sm:w-auto">
             <Link to="nova">

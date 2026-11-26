@@ -7,7 +7,7 @@ type SoloTripNoticeProps = {
 /** Viagem de uma pessoa só: a despesa é toda dela; convida quem vai junto para poder dividir. */
 export function SoloTripNotice({ tripId }: SoloTripNoticeProps) {
   return (
-    <p className="rounded-md bg-primary-soft px-4 py-3 text-sm leading-relaxed text-primary">
+    <p className="rounded-md bg-primary-soft px-4 py-3 text-sm leading-relaxed text-primary-ink">
       Convide quem vai com você para dividir as despesas.{' '}
       <Link
         to={`/viagens/${tripId}/pessoas`}

@@ -1,24 +1,25 @@
-import { ArrowLeft, CalendarDays, Eye, MapPin, MapPinned } from 'lucide-react'
+import { ArrowLeft, Eye, MapPin, MapPinned } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 
 import { CoverImage } from '@/components/cover-image'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { FormAlert } from '@/components/form-alert'
+import { LuggageTag } from '@/components/luggage-tag'
 import { PageContainer } from '@/components/layout/page-container'
 import { PhotoFrame } from '@/components/photo-frame'
 import { Button } from '@/components/ui/button'
+import { Illustration } from '@/components/illustration'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
-import { TRIP_MODULES } from '@/features/trips/trip-modules'
+import { NotebookSwitcher } from '@/features/trips/notebook-switcher'
 import type { TripOutletContext } from '@/features/trips/trip-outlet-context'
 import { COVER_FAILURE_MESSAGES, type CoverFailureCode } from '@/features/trips/trips-api'
 import { useTrip } from '@/features/trips/use-trip'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useKeepInViewOnNavigate } from '@/hooks/use-keep-in-view-on-navigate'
 import { formatDateRange, formatDuration, tripDurationDays } from '@/lib/dates'
-import { cn } from '@/lib/utils'
 
 export function TripLayout() {
   const { tripId } = useParams()
@@ -68,7 +69,7 @@ export function TripLayout() {
       {isExample ? (
         <div
           role="note"
-          className="border-b border-clay/60 bg-terracotta-soft text-secondary-foreground"
+          className="border-b border-terracotta-deco/50 bg-terracotta-soft text-secondary-foreground"
         >
           <PageContainer className="flex items-center gap-3 py-3 text-sm">
             <Eye aria-hidden="true" className="size-4 shrink-0 text-terracotta" />
@@ -115,23 +116,17 @@ export function TripLayout() {
               <MapPin aria-hidden="true" className="size-3.5" />
               {trip.destination}
             </p>
-            <h1 className="mt-3 text-[2.5rem] leading-[1.02] font-normal sm:text-5xl lg:text-[3.5rem]">
+            <h1 className="mt-3 text-[2.25rem] leading-[1.05] font-normal sm:text-5xl lg:text-[3.25rem]">
               {trip.title}
             </h1>
-            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.9375rem] text-muted-foreground">
-              {dateRange ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <CalendarDays aria-hidden="true" className="size-4" />
-                  {dateRange}
-                </span>
-              ) : null}
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+              {dateRange ? <LuggageTag>{dateRange}</LuggageTag> : null}
               {days ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="size-1 rounded-full bg-muted-foreground" />
+                <span className="font-mono text-xs text-muted-foreground">
                   {formatDuration(days)}
                 </span>
               ) : null}
-            </p>
+            </div>
           </div>
         </div>
       </header>
@@ -142,28 +137,8 @@ export function TripLayout() {
         aria-label="Cadernos da viagem"
         className="sticky top-14 z-20 border-b border-border bg-background/95 backdrop-blur-md lg:top-0"
       >
-        <PageContainer className="px-0 sm:px-8 lg:px-12">
-          <ul className="flex snap-x scroll-px-5 [scrollbar-width:none] gap-6 overflow-x-auto px-5 sm:scroll-px-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-            {TRIP_MODULES.map((module) => (
-              <li key={module.slug} className="shrink-0 snap-start">
-                <NavLink
-                  to={module.path}
-                  end={module.path === ''}
-                  preventScrollReset
-                  className={({ isActive }) =>
-                    cn(
-                      '-mb-px inline-flex min-h-12 items-center border-b-2 text-sm whitespace-nowrap transition-colors',
-                      isActive
-                        ? 'border-primary font-medium text-primary'
-                        : 'border-transparent text-muted-foreground hover:text-foreground',
-                    )
-                  }
-                >
-                  {module.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+        <PageContainer className="py-2">
+          <NotebookSwitcher />
         </PageContainer>
       </nav>
 
@@ -191,7 +166,9 @@ function TripLoading() {
     <div aria-busy="true">
       <span className="sr-only">Carregando viagem…</span>
       <div className="mx-auto max-w-5xl px-5 pt-6 sm:px-8 lg:px-12 lg:pt-10">
-        <Skeleton className="aspect-[4/3] max-w-xl rounded-xs" />
+        <Skeleton className="flex aspect-[4/3] max-w-xl items-center justify-center rounded-xs">
+          <Illustration name="gato-janela-aviao" className="w-1/3 text-muted-foreground" />
+        </Skeleton>
       </div>
       <PageContainer className="pt-8">
         <Skeleton className="h-4 w-2/3" />
@@ -207,9 +184,7 @@ function TripNotFound() {
   return (
     <PageContainer className="pt-8 pb-16 sm:pt-12 lg:pt-16">
       <p className="eyebrow">Viagens</p>
-      <h1 className="mt-3 text-[2.75rem] leading-[1.02] font-light sm:text-6xl">
-        Viagem não encontrada
-      </h1>
+      <h1 className="mt-3 text-[2.5rem] leading-[1.05] sm:text-[3.25rem]">Viagem não encontrada</h1>
       <EmptyState
         className="mt-8"
         icon={MapPinned}

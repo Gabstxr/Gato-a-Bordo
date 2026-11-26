@@ -23,7 +23,7 @@ type Row = { key: string; name: string; detail: string | null; isMe: boolean; ce
 function BalanceText({ cents, currency }: { cents: number; currency: string }) {
   if (cents > 0) {
     return (
-      <span className="text-primary">
+      <span className="text-primary-ink">
         tem a receber <strong className="font-medium">{formatCents(cents, currency)}</strong>
       </span>
     )

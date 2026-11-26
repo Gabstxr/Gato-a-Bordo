@@ -38,12 +38,12 @@ const RATIO_CLASS: Record<CoverRatio, string> = {
 
 const TONE_BACKGROUND: Record<CoverTone, string> = {
   forest: [
-    'radial-gradient(120% 90% at 85% 5%, color-mix(in oklab, var(--clay) 60%, transparent), transparent 60%)',
+    'radial-gradient(120% 90% at 85% 5%, color-mix(in oklab, var(--terracotta-deco) 45%, transparent), transparent 60%)',
     'linear-gradient(165deg, var(--primary-soft) 0%, color-mix(in oklab, var(--primary) 30%, var(--primary-soft)) 100%)',
   ].join(', '),
   earth: [
     'radial-gradient(110% 90% at 20% 0%, color-mix(in oklab, var(--primary-soft) 70%, transparent), transparent 55%)',
-    'linear-gradient(170deg, var(--terracotta-soft) 0%, var(--clay) 100%)',
+    'linear-gradient(170deg, var(--terracotta-soft) 0%, color-mix(in oklab, var(--terracotta-deco) 55%, var(--terracotta-soft)) 100%)',
   ].join(', '),
   sand: [
     'radial-gradient(100% 80% at 80% 10%, color-mix(in oklab, var(--terracotta-soft) 80%, transparent), transparent 60%)',
@@ -123,8 +123,8 @@ export function CoverImage({
         preserveAspectRatio="xMidYMax slice"
         className="absolute inset-0 size-full"
       >
-        <circle cx="292" cy="96" r="34" fill="currentColor" className="text-terracotta/20" />
-        <g fill="none" stroke="currentColor" strokeWidth="0.8" className="text-primary/20">
+        <circle cx="292" cy="96" r="34" fill="currentColor" className="text-terracotta-deco/40" />
+        <g fill="none" stroke="currentColor" strokeWidth="0.8" className="text-primary-ink/20">
           <path d="M-10 62 C 70 44, 150 84, 230 64 S 360 40, 410 58" />
           <path d="M-10 84 C 80 66, 150 104, 236 86 S 356 62, 410 80" />
           <path d="M-10 106 C 76 90, 160 124, 240 108 S 352 86, 410 102" />
@@ -132,17 +132,17 @@ export function CoverImage({
         <path
           d="M0 214 L58 176 L104 198 L168 140 L226 186 L284 158 L344 192 L400 170 V300 H0 Z"
           fill="currentColor"
-          className="text-primary/15"
+          className="text-primary-ink/15"
         />
         <path
           d="M0 252 C 70 222, 124 238, 182 218 C 242 198, 300 234, 400 208 V300 H0 Z"
           fill="currentColor"
-          className="text-primary/25"
+          className="text-primary-ink/25"
         />
         <path
           d="M0 282 C 90 262, 170 276, 250 262 C 310 252, 360 264, 400 256 V300 H0 Z"
           fill="currentColor"
-          className="text-primary/35"
+          className="text-primary-ink/35"
         />
       </svg>
       <div

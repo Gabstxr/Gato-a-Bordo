@@ -13,7 +13,7 @@ export function TripItineraryPage() {
   return (
     <section aria-labelledby="itinerary-title" className="max-w-3xl">
       <p className="eyebrow">Roteiro</p>
-      <h2 id="itinerary-title" className="mt-3 text-[2.5rem] leading-tight font-light sm:text-5xl">
+      <h2 id="itinerary-title" className="mt-3 text-[2.5rem] leading-tight sm:text-5xl">
         Dia a dia
       </h2>
       <p className="mt-3 max-w-md font-serif text-lg leading-snug text-muted-foreground italic">

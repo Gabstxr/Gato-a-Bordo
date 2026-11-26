@@ -61,6 +61,7 @@ export function ExpensesSection({
       <section aria-label="Despesas">
         <EmptyState
           icon={Receipt}
+          illustration="gato-dormindo-mala"
           eyebrow="Despesas"
           headingLevel="h3"
           title="Nenhuma despesa ainda"
@@ -124,7 +125,7 @@ export function ExpensesSection({
                     {canEdit ? (
                       <Link
                         to={`despesas/${expense.id}`}
-                        className="-mx-2 block min-h-11 rounded-md px-2 py-3 hover:bg-accent"
+                        className="-mx-2 block min-h-11 rounded-md px-2 py-3 transition-colors hover:bg-accent active:bg-accent/70"
                       >
                         {body}
                       </Link>

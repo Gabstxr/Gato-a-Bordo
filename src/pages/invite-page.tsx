@@ -123,6 +123,7 @@ function SignedOutInvite() {
   return (
     <EmptyState
       icon={LogIn}
+      illustration="gato-passaporte"
       headingLevel="h2"
       title="Entre ou crie uma conta para aceitar o convite"
       description={

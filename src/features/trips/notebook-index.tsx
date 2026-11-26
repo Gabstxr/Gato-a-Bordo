@@ -18,7 +18,7 @@ export function NotebookIndex() {
             >
               <span
                 aria-hidden="true"
-                className="font-serif text-2xl leading-none font-light text-terracotta sm:text-[2rem]"
+                className="font-serif text-2xl leading-none font-normal text-terracotta sm:text-[2rem]"
               >
                 {notebookNumber(module.slug)}
               </span>
@@ -37,7 +37,7 @@ export function NotebookIndex() {
               </span>
               <ArrowUpRight
                 aria-hidden="true"
-                className="mt-1 size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+                className="mt-1 size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary-ink"
                 strokeWidth={1.5}
               />
             </Link>

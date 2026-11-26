@@ -24,7 +24,7 @@ export function FinanceSummary({
       <h3 id="finance-summary-title" className="eyebrow">
         Resumo
       </h3>
-      <p className="mt-3 font-serif text-4xl leading-tight font-light sm:text-5xl">
+      <p className="mt-3 font-serif text-4xl leading-tight font-normal sm:text-5xl">
         {formatCents(totalSpentCents, currency)}
       </p>
       <p className="mt-1 text-sm text-muted-foreground">gastos até agora pelo grupo</p>

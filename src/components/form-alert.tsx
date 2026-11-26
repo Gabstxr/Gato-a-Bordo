@@ -19,7 +19,7 @@ export function FormAlert({ children, tone = 'error', className }: FormAlertProp
         'flex items-start gap-3 rounded-md border px-4 py-3 text-sm leading-relaxed',
         tone === 'error'
           ? 'border-destructive/30 bg-card text-foreground'
-          : 'border-clay/70 bg-terracotta-soft text-secondary-foreground',
+          : 'border-terracotta-deco/50 bg-terracotta-soft text-secondary-foreground',
         className,
       )}
     >

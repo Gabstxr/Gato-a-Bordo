@@ -15,7 +15,7 @@ export function Brand({ className, size = 'default' }: BrandProps) {
       aria-label="Tripbook, ir para o início"
       className={cn(
         // min-h-11: alvo de toque de 44px sem alterar o tamanho visual do logotipo
-        'inline-flex min-h-11 items-center rounded-sm font-serif leading-none font-medium tracking-tight text-primary',
+        'inline-flex min-h-11 items-center rounded-sm font-serif leading-none font-normal tracking-tight text-primary-ink',
         size === 'lg' ? 'text-[1.75rem]' : 'text-[1.375rem]',
         className,
       )}

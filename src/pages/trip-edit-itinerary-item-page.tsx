@@ -13,10 +13,7 @@ export function TripEditItineraryItemPage() {
   return (
     <section aria-labelledby="edit-itinerary-title" className="max-w-3xl">
       <p className="eyebrow">Roteiro</p>
-      <h2
-        id="edit-itinerary-title"
-        className="mt-3 text-[2.5rem] leading-tight font-light sm:text-5xl"
-      >
+      <h2 id="edit-itinerary-title" className="mt-3 text-[2.5rem] leading-tight sm:text-5xl">
         Editar item
       </h2>
       <p className="mt-3 max-w-md font-serif text-lg leading-snug text-muted-foreground italic">

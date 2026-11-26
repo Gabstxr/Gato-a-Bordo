@@ -24,7 +24,7 @@ export function SplitModeFieldset() {
             key={option.value}
             className={cn(
               'flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-input bg-card px-4 py-3 transition-colors',
-              'has-checked:border-primary has-checked:bg-primary-soft has-focus-visible:ring-2 has-focus-visible:ring-ring',
+              'has-checked:border-primary-ink has-checked:bg-primary-soft has-focus-visible:ring-2 has-focus-visible:ring-ring',
             )}
           >
             <input

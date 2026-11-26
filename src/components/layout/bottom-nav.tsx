@@ -24,7 +24,7 @@ export function BottomNav() {
                   cn(
                     'flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-md text-xs transition-colors',
                     isActive
-                      ? 'font-medium text-primary'
+                      ? 'font-medium text-primary-ink'
                       : 'text-muted-foreground hover:text-foreground',
                   )
                 }

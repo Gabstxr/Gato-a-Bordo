@@ -1,8 +1,9 @@
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { CoverImage } from '@/components/cover-image'
+import { Illustration } from '@/components/illustration'
 import { SectionHeading } from '@/components/section-heading'
+import { Stamp } from '@/components/stamp'
 import { Button } from '@/components/ui/button'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
 import { EXAMPLE_TRIP_ID } from '@/features/trips/example-trip'
@@ -22,7 +23,7 @@ export function HomeWelcome({ backendConfigured }: HomeWelcomeProps) {
         <p className="eyebrow">Caderno de viagens em grupo</p>
         <h1
           id="home-title"
-          className="mt-3 text-[3.25rem] leading-[0.95] font-light sm:text-7xl lg:text-[5.5rem]"
+          className="mt-3 text-[2.75rem] leading-[1] sm:text-[4.25rem] lg:text-[5rem]"
         >
           Toda viagem começa numa página em branco.
         </h1>
@@ -46,15 +47,19 @@ export function HomeWelcome({ backendConfigured }: HomeWelcomeProps) {
           <BackendNotConfigured variant="compact" className="mt-8" />
         )}
 
-        <figure className="-mx-5 mt-10 sm:mx-0">
-          <CoverImage
-            alt=""
-            ratio="4/5"
-            priority
-            placeholderLabel="Espaço para a sua fotografia"
-            className="max-h-[32rem] w-full sm:aspect-[21/9] sm:rounded-xl"
-          />
-          <figcaption className="mt-3 flex items-baseline gap-3 px-5 text-xs text-muted-foreground sm:px-0">
+        <figure className="mt-10">
+          <div
+            aria-hidden="true"
+            className="relative grid min-h-64 place-items-center overflow-hidden rounded-2xl border border-border bg-primary-soft px-6 py-10 sm:min-h-80"
+          >
+            <span className="absolute inset-x-6 top-5 border-t-2 border-dashed border-primary/60" />
+            <span className="absolute inset-x-6 bottom-5 border-t-2 border-dashed border-primary/60" />
+            <Illustration name="gato-chapeu-mala" className="w-44 sm:w-56" />
+            <Stamp className="absolute right-5 bottom-8 sm:right-10 sm:size-24">
+              Próxima parada
+            </Stamp>
+          </div>
+          <figcaption className="mt-3 flex items-baseline gap-3 text-xs text-muted-foreground">
             <span aria-hidden="true" className="h-px w-8 translate-y-[-0.2rem] bg-foreground/30" />
             As capas das suas viagens aparecem aqui, em tamanho grande.
           </figcaption>
@@ -88,7 +93,7 @@ export function HomeWelcome({ backendConfigured }: HomeWelcomeProps) {
           Ou vá direto ao{' '}
           <Link
             to={`/viagens/${EXAMPLE_TRIP_ID}/financeiro`}
-            className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center font-medium text-primary-ink underline-offset-4 hover:underline"
           >
             caderno Financeiro de exemplo
           </Link>

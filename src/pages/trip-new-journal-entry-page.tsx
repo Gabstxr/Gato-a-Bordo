@@ -10,10 +10,7 @@ export function TripNewJournalEntryPage() {
   return (
     <section aria-labelledby="new-journal-title" className="max-w-3xl">
       <p className="eyebrow">Diário</p>
-      <h2
-        id="new-journal-title"
-        className="mt-3 text-[2.5rem] leading-tight font-light sm:text-5xl"
-      >
+      <h2 id="new-journal-title" className="mt-3 text-[2.5rem] leading-tight sm:text-5xl">
         Nova memória
       </h2>
       <p className="mt-3 max-w-md font-serif text-lg leading-snug text-muted-foreground italic">

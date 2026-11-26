@@ -1,4 +1,4 @@
-import { ArrowDownUp, Plus, Route } from 'lucide-react'
+import { ArrowDownUp, ChevronDown, Plus, Route } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 
@@ -29,10 +29,13 @@ import type { ItineraryItemView } from '@/features/itinerary/data/itinerary-mapp
 import { useTripItinerary } from '@/features/itinerary/data/use-trip-itinerary'
 import type { PlaceView } from '@/features/places/data/place-mapper'
 import { useConfirmAction } from '@/hooks/use-confirm-action'
+import { toDateOnly } from '@/lib/dates'
 import type { TripbookClient } from '@/lib/supabase'
+import { cn } from '@/lib/utils'
 
 import { ItineraryItemCard } from './itinerary-item-card'
 import { moveButtonId } from './move-button-id'
+import { useOpenDays } from './use-open-days'
 
 type TripItineraryProps = {
   tripId: string
@@ -103,20 +106,56 @@ function DayItems({ group, handlers }: { group: DayGroup; handlers: ItemHandlers
   )
 }
 
-function DaySection({ group, handlers }: { group: DayGroup; handlers: ItemHandlers }) {
+function daySummary(count: number): string {
+  if (count === 0) return 'Nada planejado'
+  return count === 1 ? '1 item' : `${String(count)} itens`
+}
+
+type DaySectionProps = {
+  group: DayGroup
+  handlers: ItemHandlers
+  open: boolean
+  onToggle: () => void
+}
+
+/** Um dia da viagem. O título é o botão que abre e fecha; fechado, só o resumo aparece. */
+function DaySection({ group, handlers, open, onToggle }: DaySectionProps) {
   const headingId = `dia-titulo-${group.day}`
+  const summaryId = `dia-resumo-${group.day}`
+  const bodyId = `dia-corpo-${group.day}`
   return (
     <section id={`dia-${group.day}`} aria-labelledby={headingId} className="scroll-mt-24">
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h3 id={headingId} className="font-serif text-2xl leading-snug font-normal">
-          {formatDayHeading(group.day, group.number)}
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h3 id={headingId} className="min-w-0 font-serif text-2xl leading-snug">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            aria-describedby={summaryId}
+            onClick={onToggle}
+            className="-ml-2 flex min-h-11 items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-accent/70"
+          >
+            {formatDayHeading(group.day, group.number)}
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'size-5 shrink-0 text-muted-foreground transition-transform',
+                open && 'rotate-180',
+              )}
+            />
+          </button>
         </h3>
+        <p id={summaryId} className="font-mono text-xs text-muted-foreground">
+          {daySummary(group.items.length)}
+        </p>
+      </div>
+      <div id={bodyId} hidden={!open}>
         {handlers.canEdit && hasTimeConflict(group.items) ? (
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="min-h-11 text-muted-foreground"
+            className="mt-1 min-h-11 text-muted-foreground"
             aria-disabled={handlers.moveBlocked}
             onClick={() => {
               if (!handlers.moveBlocked) handlers.onSortByTime(group)
@@ -127,23 +166,49 @@ function DaySection({ group, handlers }: { group: DayGroup; handlers: ItemHandle
             <span className="sr-only">: {formatDayHeading(group.day, group.number)}</span>
           </Button>
         ) : null}
-      </div>
-      {group.items.length === 0 ? (
-        <div className="flex flex-wrap items-center gap-x-4">
-          <p className="text-sm text-muted-foreground">Nada planejado</p>
-          {handlers.canEdit ? (
+        {group.items.length === 0 ? (
+          handlers.canEdit ? (
             <Button asChild variant="link" className="min-h-11 text-sm">
               <Link to={`novo?dia=${group.day}`}>
                 Adicionar neste dia
                 <span className="sr-only">: {formatDayHeading(group.day, group.number)}</span>
               </Link>
             </Button>
-          ) : null}
-        </div>
-      ) : (
-        <DayItems group={group} handlers={handlers} />
-      )}
+          ) : null
+        ) : (
+          <DayItems group={group} handlers={handlers} />
+        )}
+      </div>
     </section>
+  )
+}
+
+type DayListProps = {
+  tripId: string
+  days: readonly DayGroup[]
+  handlers: ItemHandlers
+  /** Dia da âncora `#dia-…` (volta do formulário): começa aberto. */
+  revealDay: string | null
+}
+
+/** Os dias da viagem, recolhíveis. A escolha de dias abertos é lembrada por viagem na sessão. */
+function DayList({ tripId, days, handlers, revealDay }: DayListProps) {
+  const [today] = useState(() => toDateOnly(new Date()))
+  const openDays = useOpenDays(tripId, days, today, revealDay)
+  return (
+    <>
+      {days.map((group) => (
+        <DaySection
+          key={group.day}
+          group={group}
+          handlers={handlers}
+          open={openDays.isOpen(group.day)}
+          onToggle={() => {
+            openDays.toggle(group.day)
+          }}
+        />
+      ))}
+    </>
   )
 }
 
@@ -330,6 +395,7 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
         <div ref={emptyRef} tabIndex={-1} className="outline-none">
           <EmptyState
             icon={Route}
+            illustration="gato-mochila-mapa"
             headingLevel="h3"
             title="O roteiro ainda está em branco"
             description={
@@ -396,9 +462,12 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
       {actionError ? <FormAlert>{actionError}</FormAlert> : null}
 
       <div ref={listRef} tabIndex={-1} className="space-y-5 outline-none">
-        {days.map((group) => (
-          <DaySection key={group.day} group={group} handlers={handlers} />
-        ))}
+        <DayList
+          tripId={tripId}
+          days={days}
+          handlers={handlers}
+          revealDay={hash.startsWith('#dia-') ? hash.slice(5) : null}
+        />
 
         {outside.length > 0 ? (
           <section

@@ -60,6 +60,7 @@ export function TripsPage() {
         ) : (
           <EmptyState
             icon={MapIcon}
+            illustration="gato-chapeu-mala"
             eyebrow="Nenhuma viagem ainda"
             headingLevel="h3"
             title="Seu arquivo de viagens está em branco"

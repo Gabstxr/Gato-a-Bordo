@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -17,6 +18,13 @@ function renderApp(path: string) {
     </AuthContext.Provider>,
   )
   return router
+}
+
+/** O caderno atual aparece no botão do seletor e, com a lista aberta, como link com aria-current. */
+async function expectCurrentNotebook(label: string) {
+  const button = screen.getByRole('button', { name: `Caderno: ${label}` })
+  await userEvent.click(button)
+  expect(screen.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page')
 }
 
 beforeEach(() => {
@@ -49,75 +57,75 @@ describe('app sem backend configurado', () => {
     expect(screen.getByText('Pré-visualização de layout')).toBeInTheDocument()
   })
 
-  it('/viagens/exemplo/pessoas: explica a aba, sem pessoas fictícias', () => {
+  it('/viagens/exemplo/pessoas: explica a aba, sem pessoas fictícias', async () => {
     renderApp('/viagens/exemplo/pessoas')
     expect(
       screen.getByRole('heading', { name: 'Aqui ficam as pessoas da viagem' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Pessoas' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Pessoas')
   })
 
-  it('/viagens/exemplo/financeiro: explica a aba, sem dados financeiros fictícios', () => {
+  it('/viagens/exemplo/financeiro: explica a aba, sem dados financeiros fictícios', async () => {
     renderApp('/viagens/exemplo/financeiro')
     expect(
       screen.getByRole('heading', { name: 'Aqui ficam as contas da viagem' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Financeiro' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Financeiro')
     expect(screen.queryByText('Em preparação')).not.toBeInTheDocument()
   })
 
-  it('/viagens/exemplo/financeiro/nova: formulário de nova despesa, aba Financeiro ativa', () => {
+  it('/viagens/exemplo/financeiro/nova: formulário de nova despesa, aba Financeiro ativa', async () => {
     renderApp('/viagens/exemplo/financeiro/nova')
     expect(screen.getByRole('heading', { level: 2, name: 'Nova despesa' })).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Aqui você registra as despesas' }),
     ).toBeInTheDocument()
     expect(screen.queryByText(/saiu do mapa/)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Financeiro' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Financeiro')
   })
 
-  it('/viagens/exemplo/financeiro/despesas/:id: tela de edição, aba Financeiro ativa', () => {
+  it('/viagens/exemplo/financeiro/despesas/:id: tela de edição, aba Financeiro ativa', async () => {
     renderApp('/viagens/exemplo/financeiro/despesas/qualquer')
     expect(screen.getByRole('heading', { level: 2, name: 'Editar despesa' })).toBeInTheDocument()
     expect(screen.queryByText(/saiu do mapa/)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Financeiro' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Financeiro')
   })
 
-  it('/viagens/exemplo/lugares: explica a aba, sem lugares fictícios nem placeholder', () => {
+  it('/viagens/exemplo/lugares: explica a aba, sem lugares fictícios nem placeholder', async () => {
     renderApp('/viagens/exemplo/lugares')
     expect(
       screen.getByRole('heading', { name: 'Aqui ficam os lugares da viagem' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Lugares' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Lugares')
     expect(screen.queryByText('Em preparação')).not.toBeInTheDocument()
   })
 
-  it('/viagens/exemplo/lugares/novo: formulário de novo lugar, aba Lugares ativa', () => {
+  it('/viagens/exemplo/lugares/novo: formulário de novo lugar, aba Lugares ativa', async () => {
     renderApp('/viagens/exemplo/lugares/novo')
     expect(screen.getByRole('heading', { level: 2, name: 'Novo lugar' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Aqui você salva os lugares' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Lugares' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Lugares')
   })
 
-  it('/viagens/exemplo/lugares/:id: tela de edição, aba Lugares ativa', () => {
+  it('/viagens/exemplo/lugares/:id: tela de edição, aba Lugares ativa', async () => {
     renderApp('/viagens/exemplo/lugares/qualquer')
     expect(screen.getByRole('heading', { level: 2, name: 'Editar lugar' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Lugares' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Lugares')
   })
 
-  it('/viagens/exemplo/roteiro: explica a aba, sem itens fictícios nem placeholder', () => {
+  it('/viagens/exemplo/roteiro: explica a aba, sem itens fictícios nem placeholder', async () => {
     renderApp('/viagens/exemplo/roteiro')
     expect(
       screen.getByRole('heading', { name: 'Aqui fica o roteiro da viagem' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Roteiro' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Roteiro')
   })
 
-  it('/viagens/exemplo/roteiro/novo e /:id: formulário e edição, aba Roteiro ativa', () => {
+  it('/viagens/exemplo/roteiro/novo e /:id: formulário e edição, aba Roteiro ativa', async () => {
     renderApp('/viagens/exemplo/roteiro/novo')
     expect(screen.getByRole('heading', { level: 2, name: 'Novo item' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Aqui você monta o roteiro' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Roteiro' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Roteiro')
   })
 
   it('/viagens/exemplo/roteiro/:id: tela de edição', () => {
@@ -125,26 +133,26 @@ describe('app sem backend configurado', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Editar item' })).toBeInTheDocument()
   })
 
-  it('/viagens/exemplo/diario: explica a aba, sem entradas fictícias nem placeholder', () => {
+  it('/viagens/exemplo/diario: explica a aba, sem entradas fictícias nem placeholder', async () => {
     renderApp('/viagens/exemplo/diario')
     expect(
       screen.getByRole('heading', { name: 'Aqui fica o diário da viagem' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Diário' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Diário')
     expect(screen.queryByText('Em preparação')).not.toBeInTheDocument()
   })
 
-  it('/viagens/exemplo/diario/nova: formulário de nova memória, aba Diário ativa', () => {
+  it('/viagens/exemplo/diario/nova: formulário de nova memória, aba Diário ativa', async () => {
     renderApp('/viagens/exemplo/diario/nova')
     expect(screen.getByRole('heading', { level: 2, name: 'Nova memória' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Aqui você escreve o diário' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Diário' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Diário')
   })
 
-  it('/viagens/exemplo/diario/:id: tela de edição, aba Diário ativa', () => {
+  it('/viagens/exemplo/diario/:id: tela de edição, aba Diário ativa', async () => {
     renderApp('/viagens/exemplo/diario/qualquer')
     expect(screen.getByRole('heading', { level: 2, name: 'Editar memória' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Diário' })).toHaveAttribute('aria-current', 'page')
+    await expectCurrentNotebook('Diário')
   })
 
   it('rota inexistente dentro do diário cai no 404', () => {
@@ -159,12 +167,9 @@ describe('app sem backend configurado', () => {
 
   it.each(TRIP_NOTEBOOKS.filter((module) => IMPLEMENTED_NOTEBOOKS.has(module.slug)))(
     'caderno pronto /viagens/exemplo/$path não cai no 404 nem no "Em preparação"',
-    (module) => {
+    async (module) => {
       renderApp(`/viagens/exemplo/${module.path}`)
-      expect(screen.getByRole('link', { name: module.label })).toHaveAttribute(
-        'aria-current',
-        'page',
-      )
+      await expectCurrentNotebook(module.label)
       expect(screen.queryByText(/saiu do mapa/)).not.toBeInTheDocument()
       expect(screen.queryByText('Em preparação')).not.toBeInTheDocument()
     },

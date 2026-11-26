@@ -67,7 +67,7 @@ export function MemberList({
               <div className="flex min-w-0 items-center gap-4">
                 <span
                   aria-hidden="true"
-                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-background font-serif text-lg text-primary"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-background font-serif text-lg text-primary-ink"
                 >
                   {member.displayName.charAt(0).toUpperCase()}
                 </span>

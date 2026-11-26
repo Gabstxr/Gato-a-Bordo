@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { ThemeContext, type ThemeContextValue } from './theme-context'
 import {
@@ -44,8 +44,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const theme = resolveTheme(preference, systemDark)
 
+  // Só anima as trocas feitas depois do primeiro desenho (o script de index.html já aplicou o tema).
+  const firstApply = useRef(true)
   useEffect(() => {
-    applyTheme(theme)
+    applyTheme(theme, !firstApply.current)
+    firstApply.current = false
   }, [theme])
 
   const setPreference = useCallback((next: ThemePreference) => {

@@ -151,6 +151,7 @@ function TripPlacesContent({ client, userId, tripId }: ContentProps) {
         <div ref={emptyRef} tabIndex={-1} className="outline-none">
           <EmptyState
             icon={MapPin}
+            illustration="gato-globo"
             headingLevel="h3"
             title="Nenhum lugar na lista ainda"
             description={

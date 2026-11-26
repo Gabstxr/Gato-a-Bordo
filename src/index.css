@@ -1,60 +1,67 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/fraunces';
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/caveat';
+@import '@fontsource/dm-serif-display/400.css';
+@import '@fontsource/dm-serif-display/400-italic.css';
+@import '@fontsource-variable/dm-sans';
+@import '@fontsource/dm-mono/400.css';
+@import '@fontsource/dm-mono/500.css';
 
 /* Modo escuro: classe `.dark` no <html> (ver src/features/theme e o script de index.html). */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
  * Tripbook — design tokens
- * Direção: álbum de recortes, com contenção. Papel kraft, fotos com moldura e fita, legendas
- * curtas à mão, verde profundo e terrosos. Claro e escuro (classe `.dark` no <html>).
+ * Direção: "Modern Travel Journal". Papel quente, lavanda como marca, lagoa e terracota como
+ * apoio, títulos serifados (DM Serif Display), texto em DM Sans e metadados em DM Mono. Gatinhos e ícones
+ * desenhados à mão em momentos de pausa. Claro e escuro (classe `.dark` no <html>).
  * Todos os componentes usam estes tokens; não use cores hex direto nas classes.
+ *
+ * Lavanda: `primary` é só FUNDO (botões, seleção); como TEXTO, ícone ou foco use `primary-ink`.
  */
 :root {
   color-scheme: light;
 
   /* Superfícies */
-  --background: #f4ede1; /* papel */
-  --foreground: #2b2620; /* tinta */
-  --card: #fffdf8;
-  --card-foreground: #2b2620;
-  --popover: #fffdf8;
-  --popover-foreground: #2b2620;
+  --background: #f5f0e8; /* papel */
+  --foreground: #292b35; /* tinta */
+  --card: #ffffff;
+  --card-foreground: #292b35;
+  --popover: #ffffff;
+  --popover-foreground: #292b35;
 
-  /* Marca */
-  --primary: #2f5d46; /* verde floresta */
-  --primary-foreground: #fffdf8;
-  --primary-soft: #dce7df; /* fundo de destaque verde */
+  /* Marca: lavanda */
+  --primary: #a995df; /* fundo de botão/seleção */
+  --primary-foreground: #292b35;
+  --primary-ink: #6b55b0; /* lavanda como texto, ícone e foco */
+  --primary-soft: #ece6f8; /* fundo de destaque lavanda */
 
-  /* Terrosos */
-  --secondary: #eadfcb; /* areia */
-  --secondary-foreground: #3a3027;
-  --terracotta: #a4472b; /* texto/ícone terroso */
-  --terracotta-soft: #f1ddd0;
-  --ochre: #a8742f; /* só decorativo */
-  --clay: #d9c3a5;
-  --plum: #8c6a9e; /* só decorativo (aba de caderno) */
+  /* Apoio */
+  --secondary: #e8dfd2; /* areia */
+  --secondary-foreground: #292b35;
+  --lagoon: #42bfc0; /* só decorativo (pontos, preenchimentos) */
+  --lagoon-ink: #17706f; /* lagoa como texto */
+  --terracotta: #9e5236; /* terracota como texto/ícone */
+  --terracotta-soft: #f6e3da;
+  --terracotta-deco: #d98e72; /* só decorativo (fita, carimbos, gradientes) */
 
   /* Neutros */
-  --muted: #ede5d6;
-  --muted-foreground: #5e554a;
-  --accent: #e6dbc6;
-  --accent-foreground: #2b2620;
-  --border: #e2d8c6;
-  --input: #d8ccb6;
-  --ring: #2f5d46;
+  --muted: #efe8dc;
+  --muted-foreground: #625c54;
+  --accent: #ede5d8;
+  --accent-foreground: #292b35;
+  --border: #e3dacb;
+  --input: #d8cdbb;
+  --ring: #6b55b0;
   --destructive: #a63a2b;
-  --destructive-foreground: #fffdf8;
+  --destructive-foreground: #ffffff;
 
-  /* Álbum de recortes */
-  --frame: #fffdf8; /* moldura de foto */
-  --tape: rgb(200 96 63 / 0.55); /* fita adesiva, só enfeite */
-  --nav: #fffdf8; /* menu inferior e sidebar */
-  --scrim: #1e1a15; /* fundo escuro sobre fotos e atrás de diálogos, nos dois modos */
-  --scrim-foreground: #fffdf8; /* texto sobre --scrim */
-  --paper-grain: 0.05; /* opacidade do grão de papel */
+  /* Detalhes */
+  --frame: #ffffff; /* moldura de foto */
+  --tape: rgb(217 142 114 / 0.55); /* fita adesiva, só enfeite */
+  --nav: #ffffff; /* menu inferior e sidebar */
+  --scrim: #1c1d26; /* fundo escuro sobre fotos e atrás de diálogos, nos dois modos */
+  --scrim-foreground: #f5f0e8; /* texto sobre --scrim */
+  --shadow-color: 41 43 53; /* rgb da sombra de recorte */
+  --paper-grain: 0.04; /* opacidade do grão de papel */
 
   --radius: 0.75rem;
 }
@@ -62,41 +69,43 @@
 .dark {
   color-scheme: dark;
 
-  --background: #171511;
-  --foreground: #f1eadc;
-  --card: #221f1a;
-  --card-foreground: #f1eadc;
-  --popover: #221f1a;
-  --popover-foreground: #f1eadc;
+  --background: #191a22;
+  --foreground: #f5f0e8;
+  --card: #252731;
+  --card-foreground: #f5f0e8;
+  --popover: #252731;
+  --popover-foreground: #f5f0e8;
 
-  --primary: #8cc3a4;
-  --primary-foreground: #10231a;
-  --primary-soft: #2a3b32;
+  --primary: #bdaaef;
+  --primary-foreground: #191a22;
+  --primary-ink: #bdaaef;
+  --primary-soft: #34304a;
 
-  --secondary: #2c2822;
-  --secondary-foreground: #e4d9c4;
-  --terracotta: #e08a6b;
-  --terracotta-soft: #3b2a22;
-  --ochre: #d9a441;
-  --clay: #5a4a38;
-  --plum: #b79bc6;
+  --secondary: #30313d;
+  --secondary-foreground: #f5f0e8;
+  --lagoon: #64c9c5;
+  --lagoon-ink: #64c9c5;
+  --terracotta: #e6a58b;
+  --terracotta-soft: #3a2b2b;
+  --terracotta-deco: #d98e72;
 
-  --muted: #26231d;
-  --muted-foreground: #b9ae9c;
-  --accent: #302b24;
-  --accent-foreground: #f1eadc;
-  --border: #3a342c;
-  --input: #4a4339;
-  --ring: #8cc3a4;
-  --destructive: #e5776a;
-  --destructive-foreground: #1a0f0d;
+  --muted: #2a2b36;
+  --muted-foreground: #b9b4b0;
+  --accent: #30313d;
+  --accent-foreground: #f5f0e8;
+  --border: #41414b;
+  --input: #50505c;
+  --ring: #bdaaef;
+  --destructive: #ee8a7d;
+  --destructive-foreground: #191a22;
 
-  --frame: #2c2822;
-  --tape: rgb(224 138 107 / 0.4);
-  --nav: #1d1a16;
-  --scrim: #14110d;
-  --scrim-foreground: #f1eadc;
-  --paper-grain: 0.07;
+  --frame: #30313d;
+  --tape: rgb(217 142 114 / 0.38);
+  --nav: #1f2029;
+  --scrim: #121318;
+  --scrim-foreground: #f5f0e8;
+  --shadow-color: 0 0 0;
+  --paper-grain: 0.05;
 }
 
 @theme inline {
@@ -108,14 +117,15 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
   --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-lagoon: var(--lagoon);
+  --color-lagoon-ink: var(--lagoon-ink);
   --color-terracotta: var(--terracotta);
   --color-terracotta-soft: var(--terracotta-soft);
-  --color-ochre: var(--ochre);
-  --color-clay: var(--clay);
-  --color-plum: var(--plum);
+  --color-terracotta-deco: var(--terracotta-deco);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -137,10 +147,10 @@
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 12px);
 
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'Fraunces Variable', ui-serif, Georgia, serif;
-  /* Só legendas curtas e decorativas; nunca dados, botões ou rótulos. */
-  --font-hand: 'Caveat Variable', 'Segoe Print', 'Bradley Hand', cursive;
+  --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'DM Serif Display', Georgia, ui-serif, serif;
+  /* Datas, etiquetas, códigos de reserva e metadados. */
+  --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Altura do menu inferior mobile, usada para reservar espaço no conteúdo */
   --spacing-bottom-nav: 4.5rem;
@@ -148,7 +158,7 @@
 
 /*
  * Grão de papel: ruído fractal (SVG inline, sem imagem externa) por cima de tudo, sem capturar
- * cliques. Estático (sem animação) e sem efeito sobre a leitura: 5% no claro, 7% no escuro.
+ * cliques. Estático (sem animação) e sem efeito sobre a leitura: 4% no claro, 5% no escuro.
  */
 body::before {
   content: '';
@@ -166,6 +176,28 @@ body::before {
   }
 }
 
+/*
+ * Troca de tema suave: o ThemeProvider põe `theme-transition` no <html> por ~300 ms só quando o
+ * usuário troca o tema (nunca no carregamento). Anima apenas cores, nunca o layout.
+ */
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition-property: background-color, color, border-color, fill, stroke !important;
+  transition-duration: 200ms !important;
+  transition-timing-function: ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transition,
+  html.theme-transition *,
+  html.theme-transition *::before,
+  html.theme-transition *::after {
+    transition: none !important;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/40;
@@ -175,15 +207,19 @@ body::before {
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
-    font-feature-settings: 'ss01', 'cv11';
   }
   h1,
   h2,
   h3 {
     @apply font-serif tracking-tight text-balance;
-    font-variation-settings:
-      'opsz' 96,
-      'SOFT' 50;
+  }
+  /* DM Serif Display só tem peso 400: sem negrito falso. */
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-serif {
+    font-synthesis-weight: none;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
@@ -209,8 +245,8 @@ body::before {
   /* Sombra de recorte: no escuro usa sombra preta mais forte, e a borda do cartão ajuda a destacá-lo. */
   .shadow-paper {
     box-shadow:
-      0 1px 2px rgb(43 38 32 / 0.08),
-      0 6px 16px rgb(43 38 32 / 0.08);
+      0 1px 2px rgb(var(--shadow-color) / 0.07),
+      0 6px 16px rgb(var(--shadow-color) / 0.07);
   }
   .dark .shadow-paper {
     box-shadow:

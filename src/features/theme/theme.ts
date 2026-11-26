@@ -6,8 +6,8 @@ export const THEME_STORAGE_KEY = 'tripbook-theme'
 
 /** Cor da barra do navegador (`<meta name="theme-color">`), igual ao `--background` de cada modo. */
 export const THEME_COLORS: Record<ResolvedTheme, string> = {
-  light: '#f4ede1',
-  dark: '#171511',
+  light: '#f5f0e8',
+  dark: '#191a22',
 }
 
 export const DARK_QUERY = '(prefers-color-scheme: dark)'
@@ -45,9 +45,30 @@ export function resolveTheme(preference: ThemePreference, systemDark: boolean): 
   return preference
 }
 
-/** Aplica o tema no documento: classe `.dark`, `color-scheme` e `theme-color`. */
-export function applyTheme(theme: ResolvedTheme): void {
+/** Duração máxima (ms) da classe `theme-transition`; a transição em si dura 200 ms (index.css). */
+const TRANSITION_MS = 300
+let transitionTimer: ReturnType<typeof setTimeout> | undefined
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
+/**
+ * Aplica o tema no documento: classe `.dark`, `color-scheme` e `theme-color`.
+ * Com `animate`, as cores mudam suavemente (nunca no carregamento; desligado com movimento reduzido).
+ */
+export function applyTheme(theme: ResolvedTheme, animate = false): void {
   const root = document.documentElement
+  if (animate && !prefersReducedMotion()) {
+    root.classList.add('theme-transition')
+    clearTimeout(transitionTimer)
+    transitionTimer = setTimeout(() => {
+      root.classList.remove('theme-transition')
+    }, TRANSITION_MS)
+  }
   root.classList.toggle('dark', theme === 'dark')
   root.style.colorScheme = theme
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme])

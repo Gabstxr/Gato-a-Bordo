@@ -14,7 +14,7 @@ export function RouteErrorPage() {
     <main className="min-h-svh py-10">
       <PageContainer className="max-w-2xl">
         <Brand size="lg" />
-        <h1 className="mt-12 text-[2.5rem] leading-[1.05] font-light">Uma página se rasgou.</h1>
+        <h1 className="mt-12 text-[2.5rem] leading-[1.05]">Uma página se rasgou.</h1>
         <p className="mt-4 font-serif text-lg leading-snug text-muted-foreground italic">
           Algo inesperado aconteceu ao abrir esta tela.
         </p>
@@ -26,7 +26,7 @@ export function RouteErrorPage() {
         />
         <a
           href="/"
-          className="mt-6 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+          className="mt-6 inline-flex min-h-11 items-center text-sm font-medium text-primary-ink underline-offset-4 hover:underline"
         >
           Voltar ao início
         </a>

@@ -66,6 +66,19 @@ export function tripDurationDays(start: string, end: string): number | null {
   return Math.round((endUtc - startUtc) / MS_PER_DAY) + 1
 }
 
+/**
+ * Dias de `today` até `target` (ambos `YYYY-MM-DD`): positivo no futuro, 0 hoje, negativo no
+ * passado. `null` se alguma data for inválida.
+ */
+export function daysBetween(today: string, target: string): number | null {
+  const from = parseDateOnly(today)
+  const to = parseDateOnly(target)
+  if (!from || !to) return null
+  const fromUtc = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())
+  const toUtc = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate())
+  return Math.round((toUtc - fromUtc) / MS_PER_DAY)
+}
+
 const instantFormatter = new Intl.DateTimeFormat('pt-BR', {
   day: 'numeric',
   month: 'short',

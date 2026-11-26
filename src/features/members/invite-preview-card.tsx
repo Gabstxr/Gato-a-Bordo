@@ -33,9 +33,7 @@ export function InvitePreviewCard({
         <MapPin aria-hidden="true" className="size-3.5" />
         {trip.destination}
       </p>
-      <h2 className="mt-3 text-[2rem] leading-tight font-light break-words sm:text-[2.5rem]">
-        {trip.title}
-      </h2>
+      <h2 className="mt-3 text-[2rem] leading-tight break-words sm:text-[2.5rem]">{trip.title}</h2>
       {dates ? (
         <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
           <CalendarDays aria-hidden="true" className="size-4" />

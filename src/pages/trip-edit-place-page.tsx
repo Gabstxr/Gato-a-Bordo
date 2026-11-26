@@ -13,7 +13,7 @@ export function TripEditPlacePage() {
   return (
     <section aria-labelledby="edit-place-title" className="max-w-3xl">
       <p className="eyebrow">Lugares</p>
-      <h2 id="edit-place-title" className="mt-3 text-[2.5rem] leading-tight font-light sm:text-5xl">
+      <h2 id="edit-place-title" className="mt-3 text-[2.5rem] leading-tight sm:text-5xl">
         Editar lugar
       </h2>
       <p className="mt-3 max-w-md font-serif text-lg leading-snug text-muted-foreground italic">

@@ -146,12 +146,12 @@ export function CoverPicker({
             onDrop={handleDrop}
             className={cn(
               'group flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed border-input bg-card/60 px-4 py-5 text-center text-sm text-muted-foreground transition-colors hover:bg-accent/50 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring',
-              dragging && 'border-primary bg-primary-soft text-foreground',
+              dragging && 'border-primary-ink bg-primary-soft text-foreground',
             )}
           >
             <ImagePlus
               aria-hidden="true"
-              className="size-5 shrink-0 text-primary"
+              className="size-5 shrink-0 text-primary-ink"
               strokeWidth={1.5}
             />
             <span className="font-medium text-foreground">
