@@ -4,9 +4,25 @@
 
 **Última conferência:** 27/11/2026. Fontes: `CLAUDE.md`, `docs/banco.md`, `docs/financeiro.md`, `docs/tempo-real.md`, `docs/frontend.md`, `docs/AI-TEAM.md`, `docs/arquivo/HISTORICO-CONVERSA.md` e a auditoria desta data.
 
+**Estado em 27/11/2026, depois dos commits `209fec1` (documentação) e `6a75040` (despesa idempotente) em `master`, sem push:**
+
+- **Lote "Financeiro e integridade" (1.1, 2.2, 2.4, 2.5 e 3.6): concluído em 27/11/2026.**
+  - 1.1 implementado e validado no banco real (itens 3.9 e 4.8).
+  - 2.2, 2.4 e 2.5 decididos (item 4.5).
+  - 3.6 validado no app (item 4.7).
+- **Abertos:**
+  - Pendências confirmadas: 1.2 a 1.7.
+  - Decisões do produto: 2.1, 2.3 e 2.6 a 2.8.
+  - Verificações: 3.1 a 3.5 e 3.8.
+- **Fechados nesta data:**
+  - 1.1, implementado e validado.
+  - 2.2, 2.4 e 2.5, decididos.
+  - 3.6, 3.7 e 3.9, verificados.
+- **Próximo passo do usuário:** publicar o frontend do commit `6a75040`. A migration já está no banco, e a validação foi feita com o app rodando localmente (`npm run dev`) contra o banco real.
+
 **Evidência da conferência (27/11/2026, na máquina local):**
 
-- `npm test`: 1685 testes passaram (1685).
+- `npm test`: 1699 testes passaram (1699), em 100 arquivos.
 - `npm run typecheck`, `npm run lint` e `npm run format:check`: sem erros.
 - `npm run build`: concluído, com o aviso "Some chunks are larger than 500 kB" (`index-*.js` com 1.180,15 kB, 349,39 kB gzip).
 - Ambiente: o Supabase CLI responde (`npx supabase --version` = 3.4.0), mas o Docker não está instalado (`docker: command not found`). Sem Docker não há Postgres local do Supabase.
@@ -26,7 +42,7 @@ Itens conferidos no código ou na documentação atual em 27/11/2026.
 
 ### 1.1 Criação de despesa não é idempotente
 
-Implementado e testado localmente em 27/11/2026. Falta aplicar no banco e validar: ver o item 3.9.
+Concluído em 27/11/2026 (commit `6a75040`; migration `20261203000001` aplicada). Validado no banco real: ver o item 4.8. Falta só publicar o frontend.
 
 ### 1.2 Criação de viagem não é idempotente
 
@@ -37,7 +53,7 @@ Implementado e testado localmente em 27/11/2026. Falta aplicar no banco e valida
   - Conferir se o grant de INSERT em `trips` aceita a coluna `id`.
   - Se não aceitar, fazer uma nova migration antes do frontend.
 - **Origem:**
-  - `docs/banco.md`, "Duplicação ao criar".
+  - `docs/banco.md`, "Duplicação ao criar viagem".
   - `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3.
   - Conferido em `src/features/trips/trips-api.ts:156-172`: o objeto `insert` não tem `id`.
 - **Concluído quando:**
@@ -48,7 +64,7 @@ Implementado e testado localmente em 27/11/2026. Falta aplicar no banco e valida
 
 ### 1.3 Testes de concorrência com duas conexões
 
-- **Descrição:** as travas de `accept_trip_invite` (`FOR UPDATE`) e de `create_expense`/`update_expense` (`FOR SHARE` ao reler o papel) só foram verificadas pela leitura do código. O mesmo vale para os limites do endurecimento de segurança. O PGlite tem uma conexão só.
+- **Descrição:** as travas de `accept_trip_invite` (`FOR UPDATE`) e de `create_expense`/`update_expense` (`FOR SHARE` ao reler o papel) só foram verificadas pela leitura do código. O mesmo vale para os limites do endurecimento de segurança e para a corrida de dois `create_expense` com o mesmo `p_expense_id` (caminho `unique_violation` em `expenses_pkey`, item 4.8). O PGlite tem uma conexão só.
 - **Módulo:** Banco (convites, Financeiro, limites).
 - **Prioridade:** média.
 - **Dependências:**
@@ -255,33 +271,7 @@ Decidido em 27/11/2026: os dois padrões foram confirmados. Ver o item 4.5.
 
 ### 3.6 Confirmação de pagamento no ambiente real
 
-- **Descrição:** a migration `20261202000001` está registrada como aplicada, e os testes automatizados passam. Não há registro de validação manual do fluxo no app com o banco real:
-  - registrar como pagador;
-  - confirmar como recebedor;
-  - "Não recebi";
-  - atualização em tempo real na outra aba.
-- **Módulo:** Financeiro.
-- **Prioridade:** média.
-- **Dependências:** projeto Supabase real e dois usuários de teste. O usuário faz o login: o Claude não digita senhas no projeto real.
-- **Origem:** `docs/financeiro.md`, "Confirmação de acerto" e "Confirmação de pagamento".
-- **Roteiro:** use duas janelas, A = owner e B = editor ou viewer, na mesma viagem. A viagem precisa ter uma despesa de A dividida com B, para B dever a A.
-  1. Em B, abra Financeiro e registre um pagamento para A pela sugestão "Quem paga quem".
-     - Esperado em B: o aviso "Fica pendente até A confirmar".
-     - Esperado em B: o acerto aparece em "Aguardando confirmação".
-     - Esperado em B: o saldo não muda.
-     - Esperado em B: a sugestão mostra "aguardando confirmação de A".
-  2. Em A, sem recarregar, o mesmo pendente aparece em até alguns segundos (tempo real), com "Confirmar recebimento" e "Não recebi".
-  3. Em A, clique em "Confirmar recebimento".
-     - Esperado nas duas janelas: o acerto vai para "Pagamentos registrados".
-     - Esperado nas duas janelas: os saldos de A e B zeram para essa dívida.
-     - Esperado nas duas janelas: a sugestão some.
-  4. Em B, registre outro pagamento para A. Em A, clique em "Não recebi" e confirme no diálogo.
-     - Esperado nas duas janelas: o registro some.
-     - Esperado nas duas janelas: o saldo continua o de antes.
-  5. Se B for viewer, procure em B a opção de apagar o acerto confirmado no passo 3.
-     - Esperado: a opção não existe, porque só owner/editor apagam um acerto confirmado.
-     - Se B for editor, a opção existe (correção de erro), e o passo não se aplica.
-- **Concluído quando:** os 5 passos foram executados com o resultado esperado, e a data e qualquer divergência estão registradas aqui.
+Concluído em 27/11/2026. Ver o item 4.7.
 
 ### 3.7 Migrations aplicadas no projeto ligado
 
@@ -298,32 +288,7 @@ Concluído em 27/11/2026. Ver o item 4.6.
 
 ### 3.9 Despesa idempotente: validar no projeto real
 
-- **Descrição:** item 1.1, implementado em 27/11/2026.
-  - `create_expense` aceita `p_expense_id`, e o formulário gera o id uma vez e o reenvia em toda tentativa.
-  - Reenvio com os mesmos dados: o banco devolve a despesa já gravada.
-  - Reenvio com dados diferentes: `expense_already_saved`.
-  - Id de outra viagem ou de outro autor: `expense_id_conflict`.
-  - Detalhes em `docs/financeiro.md`, "Criação idempotente".
-- **Módulo:** Financeiro (banco e frontend).
-- **Prioridade:** alta.
-- **Dependências:**
-  - A migration `20261203000001_idempotent_create_expense.sql` **foi aplicada** em 27/11/2026, com autorização do usuário: `npx supabase db push --remote --yes`, depois de um `--dry-run`. O `migration list --remote` confirma que ela está no remoto.
-  - Agora o frontend novo pode ser publicado. O frontend antigo continua funcionando com o banco novo, porque o parâmetro é opcional.
-- **Origem:**
-  - Item 1.1.
-  - `docs/banco.md`, "Duplicação ao criar viagem".
-  - `docs/financeiro.md`, "Criação idempotente".
-- **Validação local (27/11/2026):**
-  - `supabase/tests/idempotent-expense.test.ts`: 12 testes passaram. Cobrem reenvio igual, reenvio diferente (inclusive modo, cotas, conta conjunta e parte repetida), conflito, viewer e não membro, chamada antiga, privilégios e a fonte do caminho de corrida.
-  - Testes de frontend: o mesmo `p_expense_id` no reenvio após falha de rede, e a mensagem de `expense_already_saved`.
-  - `npm test`: 1699 testes passaram; `typecheck`, `lint`, `format:check` e `build` sem erros.
-  - Revisão independente (`code-reviewer`): nada Crítico nem Alto. Os dois Médios (lacunas de teste) e dois Baixos (mensagem e contagem de partes) foram corrigidos; os outros três Baixos foram registrados como riscos aceitos em `docs/financeiro.md`.
-- **Não verificado:**
-  - A corrida entre duas chamadas simultâneas com o mesmo id, que passa pelo `unique_violation` de `expenses_pkey`. O PGlite tem uma conexão só; ver o item 1.3.
-  - O comportamento no projeto real: a migration foi aplicada, mas o fluxo ainda não foi usado no app.
-- **Concluído quando:**
-  - No app real, uma despesa criada aparece uma vez só.
-  - Uma chamada repetida à RPC com o mesmo `p_expense_id` e os mesmos dados devolve o mesmo id sem criar outra linha. Pode ser conferido pelo app com a rede instável ou por SQL autorizado.
+Concluído em 27/11/2026. Ver o item 4.8.
 
 ---
 
@@ -341,7 +306,7 @@ Itens com evidência registrada. A coluna "Validação" diz o que foi verificado
   - `supabase/migrations/20261202000001_settlement_confirmation.sql`, registrada como aplicada.
   - Frontend em `src/features/finance`.
 - **Origem:** `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3 ("Acertos forjados"), e `docs/financeiro.md`.
-- **Validação:** testes automatizados passando em 27/11/2026 (`supabase/tests/settlement-confirmation.test.ts` e os testes de frontend, dentro de `npm test`). A validação manual no ambiente real está pendente (item 3.6).
+- **Validação:** testes automatizados passando em 27/11/2026 (`supabase/tests/settlement-confirmation.test.ts` e os testes de frontend, dentro de `npm test`). Validação manual no ambiente real em 27/11/2026: item 4.7.
 
 ### 4.2 Telas do Financeiro
 
@@ -359,6 +324,16 @@ Itens com evidência registrada. A coluna "Validação" diz o que foi verificado
   - Testes automatizados passando em 27/11/2026 (`supabase/tests/realtime.test.ts` e `realtime-refresh.test.tsx`).
   - Teste no navegador contra o Realtime real em 26/11/2026: duas abas no Roteiro, mudança em cerca de 1,5 s.
   - Os casos negativos e a configuração do painel seguem pendentes (itens 3.1 a 3.4).
+
+### 4.4 Portões de qualidade locais
+
+- **Descrição:** testes, tipos, lint, formatação e build.
+- **Módulo:** Qualidade.
+- **Origem:** `CLAUDE.md`, "Comandos".
+- **Validação:** em 27/11/2026, no código dos commits `209fec1` e `6a75040`:
+  - `npm test`: 1699 testes passaram, em 100 arquivos;
+  - `typecheck`, `lint` e `format:check` sem erros;
+  - `build` concluído, com o aviso do item 1.7.
 
 ### 4.5 Decisões do Financeiro (27/11/2026)
 
@@ -383,12 +358,51 @@ Itens com evidência registrada. A coluna "Validação" diz o que foi verificado
   - Depois do push, o mesmo comando respondeu "Remote database is up to date".
   - O `npx supabase migration list --remote` lista as 12 migrations, de `20261120000001` até `20261203000001`, com local igual ao remoto.
 
-### 4.4 Portões de qualidade locais
+### 4.7 Confirmação de pagamento no ambiente real (antigo 3.6)
 
-- **Descrição:** testes, tipos, lint, formatação e build.
-- **Módulo:** Qualidade.
-- **Origem:** `CLAUDE.md`, "Comandos".
-- **Validação:** em 27/11/2026:
-  - `npm test`: 1685 testes passaram;
-  - `typecheck`, `lint` e `format:check` sem erros;
-  - `build` concluído, com o aviso do item 1.7.
+- **Descrição:** validação manual, no banco real, do fluxo de confirmação de pagamento (migration `20261202000001`):
+  - registrar o pagamento;
+  - ver o pendente chegar em tempo real;
+  - confirmar o recebimento;
+  - "Não recebi";
+  - permissão de apagar um acerto confirmado.
+- **Módulo:** Financeiro.
+- **Origem:** `docs/financeiro.md`, "Confirmação de acerto" e "Confirmação de pagamento".
+- **Roteiro usado:**
+  - Duas sessões: A (owner) numa janela normal e B (viewer) numa janela anônima.
+  - O app rodou localmente (`npm run dev`), ligado ao Supabase real.
+  - A viagem de teste tinha uma despesa de A dividida com B. Os passos:
+  1. B registra o pagamento pela sugestão "Quem paga quem". Esperado: aviso "Fica pendente até A confirmar", item em "Aguardando confirmação", saldo sem mudança e a sugestão marcada "aguardando confirmação de A".
+  2. A vê o pendente chegar sem recarregar, com "Confirmar recebimento" e "Não recebi".
+  3. A confirma. Esperado nas duas janelas: o acerto em "Pagamentos registrados", os saldos zerados e a sugestão sumindo.
+  4. B registra outro pagamento, e A clica em "Não recebi". Esperado: o registro some e o saldo não muda.
+  5. B (viewer) não tem a opção de apagar o acerto confirmado.
+- **Validação (27/11/2026):** o usuário executou o roteiro e relatou que "deu certo", sem divergências. O resultado não foi registrado passo a passo.
+
+### 4.8 Despesa idempotente no projeto real (antigo 3.9 e 1.1)
+
+- **Descrição:** `create_expense` aceita `p_expense_id`, e o formulário gera o id uma vez e o reenvia em toda tentativa.
+  - Reenvio com os mesmos dados: o banco devolve a despesa já gravada.
+  - Reenvio com dados diferentes: `expense_already_saved`.
+  - Id de outra viagem ou de outro autor: `expense_id_conflict`.
+  - Detalhes em `docs/financeiro.md`, "Criação idempotente".
+- **Módulo:** Financeiro (banco e frontend).
+- **Implementação:**
+  - Commit `6a75040`, em `master`, sem push.
+  - A migration `20261203000001_idempotent_create_expense.sql` foi aplicada em 27/11/2026, com autorização do usuário: `npx supabase db push --remote --yes`, depois de um `--dry-run`.
+  - O frontend ainda não foi publicado. O frontend antigo continua funcionando com o banco novo, porque o parâmetro é opcional.
+- **Origem:**
+  - Item 1.1.
+  - `docs/banco.md`, "Duplicação ao criar viagem".
+  - `docs/financeiro.md`, "Criação idempotente".
+- **Validação local (27/11/2026):**
+  - `supabase/tests/idempotent-expense.test.ts`: 12 testes passaram. Cobrem reenvio igual, reenvio diferente (inclusive modo, cotas, conta conjunta e parte repetida), conflito, viewer e não membro, chamada antiga, privilégios e a fonte do caminho de corrida.
+  - Testes de frontend: o mesmo `p_expense_id` no reenvio após falha de rede, e a mensagem de `expense_already_saved`.
+  - `npm test`: 1699 testes passaram; `typecheck`, `lint`, `format:check` e `build` sem erros.
+  - Revisão independente (`code-reviewer`): nada Crítico nem Alto. Os dois Médios (lacunas de teste) e dois Baixos (mensagem e contagem de partes) foram corrigidos. Os outros três Baixos foram registrados como riscos aceitos em `docs/financeiro.md`.
+- **Validação no banco real (27/11/2026):**
+  - Com o app local ligado ao Supabase real, foi registrada a despesa "Trihappy" (R$ 40,00, dividida igualmente entre 2 pessoas).
+  - O pedido `create_expense` foi reenviado pelas DevTools: Network, depois "Copy as fetch", depois o Console. O pedido levava o mesmo corpo e o mesmo `p_expense_id`.
+  - A resposta trouxe o mesmo id (`b54847fd-5d2c-4de3-9769-11c647f913a1`). Depois de recarregar o Financeiro, a despesa aparece uma vez só.
+  - Observação: o "Copy as fetch" do Chrome gera `credentials: "include"`, que o CORS do Supabase recusa ("Failed to fetch"). Para reenviar, troque por `"omit"`. O "Replay XHR" não existe para chamadas `fetch`.
+- **Não verificado:** a corrida entre duas chamadas simultâneas com o mesmo id, que passa pelo `unique_violation` de `expenses_pkey`. Ver o item 1.3.
