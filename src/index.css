@@ -9,7 +9,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Tripbook — design tokens
+ * Gato a Bordo — design tokens
  * Direção: "Modern Travel Journal". Papel quente, lavanda como marca, lagoa e terracota como
  * apoio, títulos serifados (DM Serif Display), texto em DM Sans e metadados em DM Mono. Gatinhos e ícones
  * desenhados à mão em momentos de pausa. Claro e escuro (classe `.dark` no <html>).

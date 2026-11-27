@@ -4,6 +4,8 @@ import { useAuth } from '@/features/auth/use-auth'
 import type { TripbookClient } from '@/lib/supabase'
 
 import { EXAMPLE_TRIP, EXAMPLE_TRIP_ID } from './example-trip'
+import { TRIP_TABLES } from './realtime/trip-change-bus'
+import { useTripTableRefresh } from './realtime/use-trip-table-refresh'
 import { fetchTrip, isUuid } from './trips-api'
 import type { Trip } from './types'
 import { useTripsResource } from './use-trips-resource'
@@ -31,11 +33,13 @@ export function useTrip(tripId: string | undefined): UseTripResult {
     (client: TripbookClient) => (validId ? fetchTrip(client, validId) : Promise.resolve(null)),
     [validId],
   )
+  const subscribeRealtime = useTripTableRefresh(validId ?? undefined, TRIP_TABLES.trips)
   const result = useTripsResource(
     signedIn ? auth.client : null,
     signedIn && validId ? `trip:${auth.user.id}:${validId}` : null,
     load,
     'trips:detail',
+    subscribeRealtime,
   )
   const { retry } = result
 

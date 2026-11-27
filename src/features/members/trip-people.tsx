@@ -6,6 +6,8 @@ import { ErrorState } from '@/components/error-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
 import { useAuth } from '@/features/auth/use-auth'
+import { TRIP_TABLES } from '@/features/trips/realtime/trip-change-bus'
+import { useTripTableRefresh } from '@/features/trips/realtime/use-trip-table-refresh'
 import { useAsyncResource } from '@/hooks/use-async-resource'
 import type { TripbookClient } from '@/lib/supabase'
 
@@ -30,8 +32,10 @@ type ContentProps = { client: TripbookClient; userId: string; tripId: string }
 
 function TripPeopleContent({ client, userId, tripId }: ContentProps) {
   const load = useCallback(() => fetchMembers(client, tripId), [client, tripId])
+  const subscribe = useTripTableRefresh(tripId, TRIP_TABLES.members)
   const members = useAsyncResource(`members:${userId}:${tripId}`, load, {
     errorContext: 'members:list',
+    subscribe,
   })
 
   if (members.status === 'loading') {

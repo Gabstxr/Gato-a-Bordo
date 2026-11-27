@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { findPendingFor, pendingTotalFor } from '@/features/finance'
 import type { HouseholdView, MemberView } from '@/features/finance/data/finance-api'
 import type { FinanceDerived } from '@/features/finance/data/use-trip-finance'
 import { formatCents } from '@/lib/money'
@@ -82,6 +83,18 @@ export function SuggestionsSection({
     }
   }
 
+  function pendingCentsOf(row: Row): number {
+    return pendingTotalFor(derived.pendingSettlements, row.fromIds, row.toIds)
+  }
+
+  /** Quem deve confirmar: o nome, "você" ou, se a pessoa saiu da viagem, o dono. */
+  function recipientLabel(userId: string): string {
+    if (userId === meId) return 'você'
+    return members.some((member) => member.userId === userId)
+      ? memberName(members, userId)
+      : 'o dono da viagem'
+  }
+
   function dialogProps(state: DialogState): {
     fromOptions: PersonOption[]
     toOptions: PersonOption[]
@@ -140,22 +153,44 @@ export function SuggestionsSection({
           {rows.map((row) => {
             const canRegister = canEdit || row.fromIds.includes(meId)
             const amount = formatCents(row.amountCents, currency)
+            const pendingMatch = findPendingFor(derived.pendingSettlements, row.fromIds, row.toIds)
+            const waiting = pendingMatch ? recipientLabel(pendingMatch.toUserId) : null
+            const pendingCents = pendingCentsOf(row)
+            const covered = pendingCents >= row.amountCents
+            const noteId = `suggestion-note-${row.key}`
             return (
               <li
                 key={row.key}
                 className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border py-4"
               >
-                <p className="min-w-0 font-serif text-lg leading-snug break-words">
-                  {row.fromLabel} paga <strong className="font-medium">{amount}</strong> a{' '}
-                  {row.toLabel}
-                </p>
+                <div className="min-w-0">
+                  <p className="font-serif text-lg leading-snug break-words">
+                    {row.fromLabel} paga <strong className="font-medium">{amount}</strong> a{' '}
+                    {row.toLabel}
+                  </p>
+                  {waiting ? (
+                    <p id={noteId} className="text-sm text-terracotta">
+                      {formatCents(pendingCents, currency)} aguardando confirmação de {waiting}
+                      {covered
+                        ? '. Já cobre este valor: não registre de novo.'
+                        : `. Falta registrar ${formatCents(row.amountCents - pendingCents, currency)}.`}
+                    </p>
+                  ) : null}
+                </div>
                 {canRegister ? (
                   <Button
                     type="button"
                     variant="outline"
-                    aria-label={`Registrar pagamento de ${amount}: ${row.fromLabel} a ${row.toLabel}`}
+                    aria-label={`Registrar pagamento de ${formatCents(covered ? row.amountCents : row.amountCents - pendingCents, currency)}: ${row.fromLabel} a ${row.toLabel}`}
+                    aria-disabled={covered}
+                    aria-describedby={waiting ? noteId : undefined}
+                    className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
                     onClick={() => {
-                      setDialog({ kind: 'suggestion', row })
+                      if (covered) return
+                      setDialog({
+                        kind: 'suggestion',
+                        row: { ...row, amountCents: row.amountCents - pendingCents },
+                      })
                     }}
                   >
                     Registrar pagamento
@@ -191,7 +226,9 @@ export function SuggestionsSection({
                 : 'Registre um pagamento que você fez a alguém do grupo.'
               : activeView === 'household'
                 ? 'A sugestão é entre núcleos, mas o pagamento é gravado entre duas pessoas: escolha quem pagou e quem recebeu.'
-                : 'Confirme o valor e a data. O valor entra nos saldos.'
+                : pendingCentsOf(dialog.row) > 0
+                  ? `Já existe um pagamento pendente de ${formatCents(pendingCentsOf(dialog.row), currency)}; o valor sugerido é só a diferença. Confirme o valor e a data.`
+                  : 'Confirme o valor e a data. O valor entra nos saldos.'
           }
           fromOptions={props.fromOptions}
           toOptions={props.toOptions}

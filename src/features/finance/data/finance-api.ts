@@ -66,6 +66,10 @@ export interface ExpenseView extends StoredExpense {
 
 /** Acerto gravado (`Settlement` do motor) mais os metadados de exibição. */
 export interface SettlementView extends Settlement {
+  /** Pendente = o recebedor ainda não confirmou (`confirmed_at` nulo); não conta nos saldos. */
+  pending: boolean
+  /** ISO 8601; `null` enquanto pendente. */
+  confirmedAt: string | null
   /** YYYY-MM-DD */
   paidAt: string
   note: string | null
@@ -89,7 +93,7 @@ export const EXPENSE_SELECT =
 const COUNT_EXACT = { count: 'exact' } as const
 
 export const SETTLEMENT_SELECT =
-  'id,from_user_id,to_user_id,amount_cents,paid_at,note,created_by,created_at'
+  'id,from_user_id,to_user_id,amount_cents,paid_at,note,created_by,created_at,confirmed_at'
 
 /**
  * Lê membros, núcleos, despesas (com partes, num único select com embed) e acertos.
@@ -188,6 +192,9 @@ export async function fetchFinanceSnapshot(
       fromUserId: row.from_user_id,
       toUserId: row.to_user_id,
       amountCents: row.amount_cents,
+      // Só `null` é pendente: o banco confirma as linhas antigas e as registradas pelo recebedor.
+      pending: row.confirmed_at === null,
+      confirmedAt: row.confirmed_at ?? null,
       paidAt: row.paid_at,
       note: row.note,
       createdBy: row.created_by,
@@ -348,6 +355,28 @@ export function createSettlements(
     () => client.from('settlements').insert(rows).select('id'),
     (data): { ok: true; ids: string[] } | null =>
       data.length > 0 ? { ok: true, ids: data.map((row) => row.id) } : null,
+  )
+}
+
+/**
+ * O recebedor (ou o owner, se ele saiu da viagem) confirma que recebeu: o acerto passa a contar
+ * nos saldos. RPC `confirm_settlement`; o banco decide quem pode. O cliente nunca envia
+ * `confirmed_*`. "Não recebi" é `deleteSettlement`.
+ */
+export function confirmSettlement(
+  client: TripbookClient,
+  settlementId: string,
+): Promise<FinanceWriteResult> {
+  return run(
+    'finance:confirm-settlement',
+    // A RPC não devolve linha; a ausência de erro é o sucesso (data nulo não é falha aqui).
+    async () => {
+      const { error, status } = await client.rpc('confirm_settlement', {
+        p_settlement_id: settlementId,
+      })
+      return { data: error ? null : true, error, status }
+    },
+    (): { ok: true } => ({ ok: true }),
   )
 }
 

@@ -7,12 +7,12 @@ type BrandProps = {
   size?: 'default' | 'lg'
 }
 
-/** Logotipo tipográfico do Tripbook: serifada com um ponto terroso. */
+/** Logotipo tipográfico do Gato a Bordo: serifada com um ponto terroso. */
 export function Brand({ className, size = 'default' }: BrandProps) {
   return (
     <Link
       to="/"
-      aria-label="Tripbook, ir para o início"
+      aria-label="Gato a Bordo, ir para o início"
       className={cn(
         // min-h-11: alvo de toque de 44px sem alterar o tamanho visual do logotipo
         'inline-flex min-h-11 items-center rounded-sm font-serif leading-none font-normal tracking-tight text-primary-ink',
@@ -21,8 +21,8 @@ export function Brand({ className, size = 'default' }: BrandProps) {
       )}
     >
       <span aria-hidden="true" className="inline-flex items-baseline">
-        <span className="italic">Trip</span>
-        <span>book</span>
+        <span className="italic">Gato</span>
+        <span className="ml-[0.25em]">a Bordo</span>
         <span className="ml-0.5 inline-block size-1.5 rounded-full bg-terracotta" />
       </span>
     </Link>

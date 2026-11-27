@@ -57,7 +57,7 @@ export function Sidebar() {
         <blockquote className="font-serif text-lg leading-snug text-foreground/80 italic">
           “Toda viagem começa numa página em branco.”
         </blockquote>
-        <figcaption className="eyebrow mt-3">Tripbook</figcaption>
+        <figcaption className="eyebrow mt-3">Gato a Bordo</figcaption>
       </figure>
     </div>
   )

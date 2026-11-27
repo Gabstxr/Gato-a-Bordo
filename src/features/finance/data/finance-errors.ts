@@ -31,6 +31,9 @@ const SERVER_CODES = [
   'too_many_settlements_by_user',
   'currency_locked',
   'too_many_households',
+  'settlement_not_found',
+  'not_settlement_recipient',
+  'settlement_already_confirmed',
 ] as const
 
 type ServerCode = (typeof SERVER_CODES)[number]
@@ -104,6 +107,12 @@ const CODE_MESSAGES: Record<Exclude<FinanceErrorKey, 'unknown'>, string> = {
     'Não é possível trocar a moeda depois de registrar despesas ou pagamentos nesta viagem.',
   too_many_households:
     'Esta viagem chegou ao limite de 50 grupos. Apague um grupo para criar outro.',
+  settlement_not_found:
+    'Este pagamento não existe mais (foi apagado ou desfeito). Atualize a página para ver a lista atual.',
+  not_settlement_recipient:
+    'Só quem recebeu o pagamento pode confirmá-lo. Se essa pessoa saiu da viagem, o dono pode confirmar.',
+  settlement_already_confirmed:
+    'Este pagamento já foi confirmado. Atualize a página para ver os saldos atuais.',
   duplicate_household_name:
     'Já existe um grupo com este nome nesta viagem. Escolha um nome diferente.',
   not_allowed:

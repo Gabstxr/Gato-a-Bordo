@@ -6,6 +6,7 @@ import { calledRoutes, fakeFetch, type FakeRoute } from '@/test/fake-fetch'
 
 import { EXPENSE_CATEGORY_LABELS } from './category-labels'
 import {
+  confirmSettlement,
   createExpense,
   createHousehold,
   createSettlements,
@@ -27,6 +28,7 @@ const CAIO = '00000000-0000-4000-8000-00000000000c'
 const HOUSEHOLD_ID = '22222222-2222-4222-8222-222222222222'
 const EXPENSE_ID = '33333333-3333-4333-8333-333333333333'
 const SETTLEMENT_ID = '44444444-4444-4444-8444-444444444444'
+const PENDING_ID = '55555555-5555-4555-8555-555555555555'
 
 const PATHS = {
   members: '/rest/v1/trip_members',
@@ -159,6 +161,18 @@ function snapshotRoutes(
             note: 'Pix',
             created_by: CAIO,
             created_at: '2026-11-11T10:00:00Z',
+            confirmed_at: '2026-11-11T12:00:00Z',
+          },
+          {
+            id: PENDING_ID,
+            from_user_id: ANA,
+            to_user_id: CAIO,
+            amount_cents: 300,
+            paid_at: '2026-11-12',
+            note: null,
+            created_by: ANA,
+            created_at: '2026-11-12T10:00:00Z',
+            confirmed_at: null,
           },
         ],
       },
@@ -219,7 +233,7 @@ describe('fetchFinanceSnapshot', () => {
 
     const settlements = callTo(fetch, PATHS.settlements)
     expect(settlements.searchParams.get('select')).toBe(
-      'id,from_user_id,to_user_id,amount_cents,paid_at,note,created_by,created_at',
+      'id,from_user_id,to_user_id,amount_cents,paid_at,note,created_by,created_at,confirmed_at',
     )
     expect(settlements.searchParams.get('order')).toMatch(/^paid_at\.desc/)
     expect(callTo(fetch, PATHS.members).searchParams.get('trip_id')).toBe(`eq.${TRIP_ID}`)
@@ -290,6 +304,20 @@ describe('fetchFinanceSnapshot', () => {
         note: 'Pix',
         createdBy: CAIO,
         createdAt: '2026-11-11T10:00:00Z',
+        pending: false,
+        confirmedAt: '2026-11-11T12:00:00Z',
+      },
+      {
+        id: PENDING_ID,
+        fromUserId: ANA,
+        toUserId: CAIO,
+        amountCents: 300,
+        paidAt: '2026-11-12',
+        note: null,
+        createdBy: ANA,
+        createdAt: '2026-11-12T10:00:00Z',
+        pending: true,
+        confirmedAt: null,
       },
     ])
   })
@@ -495,6 +523,41 @@ describe('deleteExpense / deleteSettlement', () => {
       { method: 'DELETE', path: PATHS.settlements, respond: 'network-error' },
     ])
     expect(await deleteSettlement(testClient(offline), TRIP_ID, SETTLEMENT_ID)).toEqual({
+      ok: false,
+      reason: 'network',
+      code: 'unknown',
+    })
+  })
+})
+
+describe('confirmSettlement', () => {
+  const RPC = '/rest/v1/rpc/confirm_settlement'
+
+  it('chama a RPC só com o id; resposta sem corpo (204) é sucesso', async () => {
+    const fetch = fakeFetch([{ method: 'POST', path: RPC, respond: { status: 204 } }])
+    expect(await confirmSettlement(testClient(fetch), SETTLEMENT_ID)).toEqual({ ok: true })
+    expect(requestBody(fetch)).toEqual({ p_settlement_id: SETTLEMENT_ID })
+  })
+
+  it.each([
+    'not_authenticated',
+    'settlement_not_found',
+    'not_settlement_recipient',
+    'settlement_already_confirmed',
+  ])('traduz o erro estável %s', async (message) => {
+    const fetch = fakeFetch([
+      { method: 'POST', path: RPC, respond: { status: 400, body: { message, code: 'P0001' } } },
+    ])
+    expect(await confirmSettlement(testClient(fetch), SETTLEMENT_ID)).toEqual({
+      ok: false,
+      reason: 'server',
+      code: message,
+    })
+  })
+
+  it('falha de rede vira network', async () => {
+    const fetch = fakeFetch([{ method: 'POST', path: RPC, respond: 'network-error' }])
+    expect(await confirmSettlement(testClient(fetch), SETTLEMENT_ID)).toEqual({
       ok: false,
       reason: 'network',
       code: 'unknown',

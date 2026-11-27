@@ -54,7 +54,7 @@ export function AccountPage() {
 
   return (
     <PageContainer className="pb-16 lg:pb-24">
-      <PageHeader eyebrow="Perfil" title="Conta" description="Quem você é no Tripbook." />
+      <PageHeader eyebrow="Perfil" title="Conta" description="Quem você é no Gato a Bordo." />
       {auth.status === 'signed-in' ? (
         <AccountDetails
           client={auth.client}

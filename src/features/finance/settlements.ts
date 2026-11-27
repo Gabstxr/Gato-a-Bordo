@@ -6,7 +6,9 @@ import type {
   HouseholdMap,
   HouseholdTransfer,
   PersonBalance,
+  Settlement,
   Transfer,
+  UserId,
 } from './types'
 
 /**
@@ -21,6 +23,55 @@ export function chunkSettlementAmount(amountCents: number): number[] {
     chunks.push(Math.min(left, MAX_CENTS))
   }
   return chunks
+}
+
+/** Acertos aguardando a confirmação do recebedor (não contam nos saldos), na ordem recebida. */
+export function pendingSettlements<T extends Settlement>(settlements: readonly T[]): T[] {
+  return settlements.filter((settlement) => settlement.pending === true)
+}
+
+/** Acertos confirmados (os únicos que contam nos saldos), na ordem recebida. */
+export function confirmedSettlements<T extends Settlement>(settlements: readonly T[]): T[] {
+  return settlements.filter((settlement) => settlement.pending !== true)
+}
+
+/**
+ * Pagamento pendente equivalente a uma sugestão: mesmo de→para (qualquer pessoa de `fromIds`
+ * para qualquer pessoa de `toIds`; numa sugestão por pessoa, cada lista tem um id). Serve para
+ * avisar "aguardando confirmação" sem esconder a sugestão. Devolve o mais antigo na ordem dada.
+ */
+export function findPendingFor<T extends Settlement>(
+  pending: readonly T[],
+  fromIds: readonly UserId[],
+  toIds: readonly UserId[],
+): T | null {
+  return (
+    pending.find(
+      (settlement) =>
+        settlement.pending === true &&
+        fromIds.includes(settlement.fromUserId) &&
+        toIds.includes(settlement.toUserId),
+    ) ?? null
+  )
+}
+
+/** Soma, em centavos, dos pendentes de→para (mesmo critério de `findPendingFor`). */
+export function pendingTotalFor(
+  pending: readonly Settlement[],
+  fromIds: readonly UserId[],
+  toIds: readonly UserId[],
+): number {
+  let total = 0
+  for (const settlement of pending) {
+    if (
+      settlement.pending === true &&
+      fromIds.includes(settlement.fromUserId) &&
+      toIds.includes(settlement.toUserId)
+    ) {
+      total += settlement.amountCents
+    }
+  }
+  return total
 }
 
 interface Entry {

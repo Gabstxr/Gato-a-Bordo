@@ -9,6 +9,6 @@
  */
 export function reportError(error: unknown, context: string): void {
   if (import.meta.env.DEV) {
-    console.error(`[Tripbook] ${context}`, error)
+    console.error(`[Gato a Bordo] ${context}`, error)
   }
 }

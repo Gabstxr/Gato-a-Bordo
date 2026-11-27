@@ -96,24 +96,84 @@ const SUPABASE_STUB_SQL = /* sql */ `
   grant all on storage.objects to anon, authenticated, service_role;
   grant select on storage.buckets to anon, authenticated, service_role;
   grant execute on function storage.foldername(text) to anon, authenticated, service_role;
+
+  -- realtime ---------------------------------------------------------------------
+  -- Forma reduzida do schema do Supabase Realtime. Diferenças conhecidas: messages não é
+  -- particionada por inserted_at e não há o servidor Realtime (a autorização dele é
+  -- simulada fazendo SELECT como o usuário com realtime.topic definido). Os grants são os
+  -- mais amplos possíveis para que só a RLS decida.
+  create schema realtime;
+  create table realtime.messages (
+    topic text not null,
+    extension text not null,
+    payload jsonb,
+    event text,
+    private boolean default false,
+    updated_at timestamp not null default now(),
+    inserted_at timestamp not null default now(),
+    id uuid not null default gen_random_uuid() primary key
+  );
+  alter table realtime.messages enable row level security;
+
+  create function realtime.topic() returns text
+  language sql stable
+  as $$ select nullif(current_setting('realtime.topic', true), '')::text $$;
+
+  -- Mesmo corpo da função real (SECURITY INVOKER; erros viram WARNING).
+  create function realtime.send(payload jsonb, event text, topic text, private boolean default true)
+  returns void
+  language plpgsql
+  as $$
+  begin
+    begin
+      execute format('set local realtime.topic to %L', topic);
+      insert into realtime.messages (payload, event, topic, private, extension)
+      values (payload, event, topic, private, 'broadcast');
+    exception
+      when others then
+        raise warning 'ErrorSendingBroadcastMessage: %', sqlerrm;
+    end;
+  end;
+  $$;
+
+  grant usage on schema realtime to anon, authenticated, service_role;
+  grant select, insert, update, delete on realtime.messages to anon, authenticated, service_role;
+  grant execute on function realtime.topic() to anon, authenticated, service_role;
+
+  create publication supabase_realtime;
 `
 
+export interface TestDbOptions {
+  /** SQL executado logo depois do stub (ex.: remover parte do schema realtime). */
+  afterStub?: string
+  /** SQL executado imediatamente antes da migration com esse nome de arquivo. */
+  beforeMigration?: Record<string, string>
+}
+
 /** Cria um banco novo com o stub do Supabase e todas as migrations aplicadas em ordem. */
-export async function createTestDb(): Promise<PGlite> {
+export async function createTestDb(options: TestDbOptions = {}): Promise<PGlite> {
   const db = await PGlite.create()
-  await db.exec(SUPABASE_STUB_SQL)
+  try {
+    await db.exec(SUPABASE_STUB_SQL)
+    if (options.afterStub !== undefined) await db.exec(options.afterStub)
 
-  const files = (await readdir(MIGRATIONS_DIR)).filter((file) => file.endsWith('.sql')).sort()
-  if (files.length === 0) throw new Error('Nenhuma migration encontrada em supabase/migrations')
+    const files = (await readdir(MIGRATIONS_DIR)).filter((file) => file.endsWith('.sql')).sort()
+    if (files.length === 0) throw new Error('Nenhuma migration encontrada em supabase/migrations')
 
-  for (const file of files) {
-    const sql = await readFile(new URL(file, MIGRATIONS_DIR), 'utf8')
-    try {
-      await db.exec(sql)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      throw new Error(`Falha ao aplicar a migration ${file}: ${message}`, { cause: error })
+    for (const file of files) {
+      const before = options.beforeMigration?.[file]
+      if (before !== undefined) await db.exec(before)
+      const sql = await readFile(new URL(file, MIGRATIONS_DIR), 'utf8')
+      try {
+        await db.exec(sql)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        throw new Error(`Falha ao aplicar a migration ${file}: ${message}`, { cause: error })
+      }
     }
+  } catch (error) {
+    await db.close()
+    throw error
   }
   return db
 }

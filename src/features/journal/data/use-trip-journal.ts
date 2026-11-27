@@ -1,6 +1,8 @@
 import { useCallback } from 'react'
 
 import { useAsyncResource, type AsyncResource } from '@/hooks/use-async-resource'
+import { TRIP_TABLES } from '@/features/trips/realtime/trip-change-bus'
+import { useTripTableRefresh } from '@/features/trips/realtime/use-trip-table-refresh'
 import type { TripbookClient } from '@/lib/supabase'
 
 import { fetchJournalSnapshot, type JournalSnapshot } from './journal-api'
@@ -25,8 +27,10 @@ export function useTripJournal(
     () => fetchJournalSnapshot(client, tripId, userId),
     [client, tripId, userId],
   )
+  const subscribe = useTripTableRefresh(tripId, TRIP_TABLES.journal)
   const resource = useAsyncResource(`journal:${userId}:${tripId}`, load, {
     errorContext: 'journal:load',
+    subscribe,
   })
   const role = resource.status === 'ready' ? resource.data.myRole : null
   const isMember = role !== null

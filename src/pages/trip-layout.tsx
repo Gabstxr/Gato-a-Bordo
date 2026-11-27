@@ -16,6 +16,8 @@ import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
 import { NotebookSwitcher } from '@/features/trips/notebook-switcher'
 import type { TripOutletContext } from '@/features/trips/trip-outlet-context'
 import { COVER_FAILURE_MESSAGES, type CoverFailureCode } from '@/features/trips/trips-api'
+import { RealtimeIndicator } from '@/features/trips/realtime/realtime-indicator'
+import { useTripRealtime } from '@/features/trips/realtime/use-trip-realtime'
 import { useTrip } from '@/features/trips/use-trip'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useKeepInViewOnNavigate } from '@/hooks/use-keep-in-view-on-navigate'
@@ -24,6 +26,10 @@ import { formatDateRange, formatDuration, tripDurationDays } from '@/lib/dates'
 export function TripLayout() {
   const { tripId } = useParams()
   const result = useTrip(tripId)
+  // Uma assinatura por viagem aberta; o exemplo e ids inválidos não assinam.
+  const realtimeStatus = useTripRealtime(
+    result.status === 'ready' && !result.isExample ? result.trip.id : undefined,
+  )
   const location = useLocation()
   const navigate = useNavigate()
   // O aviso de capa chega uma vez pelo state da navegação; guardamos para qual viagem ele vale.
@@ -126,6 +132,7 @@ export function TripLayout() {
                   {formatDuration(days)}
                 </span>
               ) : null}
+              <RealtimeIndicator status={realtimeStatus} />
             </div>
           </div>
         </div>

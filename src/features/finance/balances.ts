@@ -129,6 +129,10 @@ export function splitPaid(total: bigint, ids: readonly UserId[]): [UserId, bigin
  * Soma de todos os saldos = 0. Resultado ordenado por id. Falha no primeiro erro de domínio.
  * Ids repetidos de despesa ou de acerto falham com `duplicate_id`.
  *
+ * Só acertos CONFIRMADOS entram no saldo: um acerto com `pending: true` é ignorado (a soma
+ * continua zero); valor, id repetido e pagador = recebedor ainda são validados, mas a pertença à
+ * viagem não (o recebedor pode ter saído). A lista de pendentes sai de `pendingSettlements`.
+ *
  * Consistência de leitura: despesas e partes devem vir de uma leitura consistente (um único
  * SELECT com embed, `expenses?select=*,expense_splits(*)`, ou uma RPC/view). Com leituras
  * separadas, um update concorrente da despesa entre elas gera `amount_mismatch` e derruba o
@@ -183,6 +187,9 @@ export function computeBalancesFromStored(
     if (s.fromUserId === s.toUserId) {
       return err({ type: 'settlement_self', index, userId: s.fromUserId })
     }
+    // Pendente: não mexe nos saldos até o recebedor confirmar; por isso quem já saiu da viagem
+    // não derruba o cálculo (o owner confirma por ele). Valor, ids e "para si mesmo" valem igual.
+    if (s.pending === true) continue
     const from = totals.get(s.fromUserId)
     const to = totals.get(s.toUserId)
     if (!from) return err({ type: 'settlement_not_member', index, userId: s.fromUserId })

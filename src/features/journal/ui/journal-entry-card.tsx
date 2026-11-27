@@ -58,7 +58,7 @@ export function JournalEntryCard({
         <div className="mt-3 border-l-2 border-terracotta-deco pl-4">
           <p
             id={bodyId}
-            className={`font-serif text-[1.0625rem] leading-relaxed break-words whitespace-pre-line ${
+            className={`text-base leading-relaxed break-words whitespace-pre-line ${
               long && !expanded ? 'line-clamp-6' : ''
             }`}
           >

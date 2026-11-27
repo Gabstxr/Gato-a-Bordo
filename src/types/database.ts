@@ -342,6 +342,10 @@ export type Database = {
       settlements: {
         Row: {
           amount_cents: number
+          // Confirmação de recebimento (sempre juntos); null = pendente. O banco confirma sozinho
+          // quando quem registra é o recebedor; o cliente nunca envia estas colunas.
+          confirmed_at: string | null
+          confirmed_by: string | null
           created_at: string
           created_by: string | null
           from_user_id: string
@@ -353,6 +357,8 @@ export type Database = {
         }
         Insert: {
           amount_cents: number
+          confirmed_at?: string | null
+          confirmed_by?: string | null
           created_at?: string
           created_by?: string | null
           from_user_id: string
@@ -364,6 +370,8 @@ export type Database = {
         }
         Update: {
           amount_cents?: number
+          confirmed_at?: string | null
+          confirmed_by?: string | null
           created_at?: string
           created_by?: string | null
           from_user_id?: string
@@ -374,6 +382,13 @@ export type Database = {
           trip_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: 'settlements_confirmed_by_fkey'
+            columns: ['confirmed_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
           {
             foreignKeyName: 'settlements_created_by_fkey'
             columns: ['created_by']
@@ -693,6 +708,10 @@ export type Database = {
       accept_trip_invite: {
         Args: { p_token: string }
         Returns: string
+      }
+      confirm_settlement: {
+        Args: { p_settlement_id: string }
+        Returns: undefined
       }
       create_expense: {
         Args: {

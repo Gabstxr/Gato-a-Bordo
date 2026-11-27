@@ -9,6 +9,8 @@ import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TRIP_TABLES } from '@/features/trips/realtime/trip-change-bus'
+import { useTripTableRefresh } from '@/features/trips/realtime/use-trip-table-refresh'
 import { useAsyncResource } from '@/hooks/use-async-resource'
 import { useFocusOnShrink } from '@/hooks/use-focus-on-shrink'
 import type { TripbookClient } from '@/lib/supabase'
@@ -33,8 +35,10 @@ type InviteSectionProps = {
 /** Só para o dono: gerar link de convite e gerenciar os convites pendentes. */
 export function InviteSection({ client, userId, tripId }: InviteSectionProps) {
   const load = useCallback(() => fetchPendingInvites(client, tripId), [client, tripId])
+  const subscribe = useTripTableRefresh(tripId, TRIP_TABLES.members)
   const pending = useAsyncResource(`invites:${userId}:${tripId}`, load, {
     errorContext: 'members:invites',
+    subscribe,
   })
   const [link, setLink] = useState<{ url: string; role: AssignableRole; inviteId: string } | null>(
     null,

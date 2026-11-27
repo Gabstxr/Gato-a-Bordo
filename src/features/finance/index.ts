@@ -16,6 +16,10 @@ export {
 export { err, ok, type Result } from './result'
 export {
   chunkSettlementAmount,
+  confirmedSettlements,
+  findPendingFor,
+  pendingSettlements,
+  pendingTotalFor,
   suggestHouseholdSettlements,
   suggestSettlements,
 } from './settlements'

@@ -14,7 +14,11 @@ import { formatLongDay, parseDateOnly } from '@/lib/dates'
 import { personName } from './people'
 import { useFinanceConfirm } from './use-finance-confirm'
 
+/** Id da seção, usado para levar o foco para cá depois que um pagamento é confirmado. */
+export const SETTLEMENTS_SECTION_ID = 'finance-settlements'
+
 type SettlementsSectionProps = {
+  /** Só os confirmados; os pendentes ficam em "Aguardando confirmação". */
   settlements: readonly SettlementView[]
   members: readonly MemberView[]
   meId: string
@@ -29,7 +33,7 @@ function dateLabel(paidAt: string): string {
   return date ? formatLongDay(date) : paidAt
 }
 
-/** Pagamentos já registrados; apaga quem edita, quem registrou ou quem recebeu (para contestar). */
+/** Pagamentos confirmados; só quem edita (owner/editor) apaga. Pendentes têm seção própria. */
 export function SettlementsSection({
   settlements,
   members,
@@ -47,6 +51,7 @@ export function SettlementsSection({
   return (
     <section
       ref={listRef}
+      id={SETTLEMENTS_SECTION_ID}
       tabIndex={-1}
       aria-labelledby="finance-settlements-title"
       className="outline-none"
@@ -65,8 +70,8 @@ export function SettlementsSection({
             const from = personName(members, settlement.fromUserId, meId)
             const to = personName(members, settlement.toUserId, meId)
             const amount = formatCents(settlement.amountCents, currency)
-            const canDelete =
-              canEdit || settlement.createdBy === meId || settlement.toUserId === meId
+            // Depois de confirmado, só owner/editor apagam (decisão do banco).
+            const canDelete = canEdit
             return (
               <li
                 key={settlement.id}

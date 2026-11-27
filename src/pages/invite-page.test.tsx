@@ -98,7 +98,7 @@ describe('InvitePage', () => {
         screen.getByRole('heading', { level: 1, name: 'Backend ainda não configurado' }),
       ).toBeInTheDocument()
       await waitFor(() => expect(router.state.location.hash).toBe(''))
-      expect(document.title).toBe('Backend não configurado · Tripbook')
+      expect(document.title).toBe('Backend não configurado · Gato a Bordo')
     })
 
     it('deslogado: guarda o convite, limpa o hash e oferece entrar/criar conta sem o token', async () => {
@@ -205,7 +205,7 @@ describe('InvitePage', () => {
     expect(await screen.findByRole('heading', { name: 'Férias em Lisboa' })).toBeInTheDocument()
     expect(screen.getByText('Ana')).toBeInTheDocument()
     expect(screen.getByText('Editor')).toBeInTheDocument()
-    expect(document.title).toBe('Convite · Tripbook')
+    expect(document.title).toBe('Convite · Gato a Bordo')
     expect(document.title).not.toContain(TOKEN)
 
     await user.dblClick(screen.getByRole('button', { name: 'Entrar na viagem' }))

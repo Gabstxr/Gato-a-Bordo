@@ -18,6 +18,7 @@ import { useTripFinance } from '@/features/finance/data/use-trip-finance'
 import type { TripbookClient } from '@/lib/supabase'
 
 import { DeleteExpenseSection } from './delete-expense-section'
+import { ExpenseChangedNotice } from './expense-changed-notice'
 import { ExpenseForm, type ExpenseSubmitResult } from './expense-form'
 import type { ExpenseFormValues } from './expense-form-schema'
 import { defaultExpenseValues, valuesFromExpense } from './expense-form-values'
@@ -162,6 +163,7 @@ function ExpenseScreenContent({ client, userId, trip, expenseId }: ContentProps)
 
   return (
     <>
+      {expense ? <ExpenseChangedNotice updatedAt={expense.updatedAt} /> : null}
       <ExpenseForm
         trip={trip}
         members={members}

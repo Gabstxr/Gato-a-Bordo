@@ -83,6 +83,7 @@ function settlementRow(overrides: Record<string, unknown> = {}) {
     note: 'Pix',
     created_by: ANA,
     created_at: '2026-11-12T10:00:00Z',
+    confirmed_at: '2026-11-12T10:00:00Z',
     ...overrides,
   }
 }
@@ -242,6 +243,8 @@ describe('TripFinancePage: registrar pagamento', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
     expect(screen.getAllByText(/Pagamento registrado/).length).toBeGreaterThan(0)
+    // Quem paga a outra pessoa fica pendente até o recebedor confirmar.
+    expect(screen.getAllByText(/Fica pendente até Caio confirmar/).length).toBeGreaterThan(0)
     // Depois de gravar, a página recarrega os dados.
     await waitFor(() => {
       expect(calledRoutes(fetch).filter((r) => r === 'GET /rest/v1/settlements')).toHaveLength(2)
@@ -516,8 +519,7 @@ describe('TripFinancePage: orçamento', () => {
 })
 
 describe('TripFinancePage: pagamentos registrados', () => {
-  it('quem recebeu pode apagar mesmo sendo leitor', async () => {
-    const user = userEvent.setup()
+  it('confirmado: quem recebeu, sendo leitor, não apaga', async () => {
     const fetch = fakeFetch([
       {
         method: 'GET',
@@ -549,17 +551,10 @@ describe('TripFinancePage: pagamentos registrados', () => {
     renderPage(fetch)
 
     const list = await screen.findByRole('list', { name: 'Pagamentos registrados' })
-    // O pagamento Beto -> Caio não é meu: sem botão. O que recebi (Caio -> Ana) tem.
-    expect(within(list).getAllByRole('button')).toHaveLength(1)
-    await user.click(within(list).getByRole('button', { name: /Apagar pagamento .*Caio a Você/ }))
-    const dialog = screen.getByRole('dialog')
-    await user.click(within(dialog).getByRole('button', { name: 'Apagar pagamento' }))
-
-    await waitFor(() => {
-      expect(calledRoutes(fetch)).toContain('DELETE /rest/v1/settlements')
-    })
-    const call = fetch.mock.calls.find(([, init]) => init?.method === 'DELETE')
-    expect(String(call?.[0])).toContain('id=eq.s1')
+    // Confirmado: nem quem recebeu (Caio -> Ana) apaga mais; só owner/editor.
+    expect(list).toHaveTextContent(/Caio pagou R\$\s*25,00 a Você/)
+    expect(within(list).queryByRole('button')).not.toBeInTheDocument()
+    expect(calledRoutes(fetch)).not.toContain('DELETE /rest/v1/settlements')
   })
 
   it('mostra de, para, valor, data e observação', async () => {
@@ -894,17 +889,304 @@ describe('TripFinancePage: quem vê "Apagar" no pagamento (matriz)', () => {
     expect(within(list).getAllByRole('button', { name: /Apagar pagamento/ })).toHaveLength(expected)
   })
 
-  it('leitor que criou o pagamento o vê; o de terceiros não', async () => {
+  it('leitor que criou o pagamento confirmado não o apaga mais', async () => {
     renderPage(fakeFetch(routes({ myRole: 'viewer', settlements: [settlementRow(), others] })))
     const list = await screen.findByRole('list', { name: 'Pagamentos registrados' })
-    const buttons = within(list).getAllByRole('button', { name: /Apagar pagamento/ })
-    expect(buttons).toHaveLength(1)
-    expect(buttons[0]).toHaveAccessibleName(/Você a Caio/)
+    expect(within(list).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('leitor sem relação com nenhum pagamento não vê botão algum', async () => {
     renderPage(fakeFetch(routes({ myRole: 'viewer', settlements: [others] })))
     const list = await screen.findByRole('list', { name: 'Pagamentos registrados' })
     expect(within(list).queryByRole('button')).not.toBeInTheDocument()
+  })
+})
+
+describe('TripFinancePage: pagamentos aguardando confirmação', () => {
+  const GHOST = '00000000-0000-4000-8000-0000000000ee'
+  const RPC = '/rest/v1/rpc/confirm_settlement'
+  /** Ana pagou R$ 300 e dividiu em 3: Ana +200, Beto -100, Caio -100. */
+  const ANA_DINNER = { ...DINNER, paid_by: ANA, created_by: ANA }
+  /** Caio diz que pagou R$ 25 a Ana; Ana ainda não confirmou. */
+  const TO_ME = settlementRow({
+    id: 's1',
+    from_user_id: CAIO,
+    to_user_id: ANA,
+    created_by: CAIO,
+    confirmed_at: null,
+  })
+  /** Ana diz que pagou R$ 40 a Caio; Caio ainda não confirmou. */
+  const FROM_ME = settlementRow({
+    id: 's2',
+    from_user_id: ANA,
+    to_user_id: CAIO,
+    amount_cents: 4000,
+    created_by: ANA,
+    confirmed_at: null,
+  })
+
+  function setup(settlements: unknown[], extra: FakeRoute[] = [], myRole: Role = 'owner') {
+    return fakeFetch([...routes({ expenses: [ANA_DINNER], settlements, myRole }), ...extra])
+  }
+
+  it('lista os pendentes à parte e não os conta nos saldos nem em "Pagamentos registrados"', async () => {
+    renderPage(setup([TO_ME, FROM_ME]))
+
+    const pending = await screen.findByRole('list', { name: 'Pagamentos aguardando confirmação' })
+    expect(within(pending).getAllByRole('listitem')).toHaveLength(2)
+    expect(pending).toHaveTextContent(/Caio pagou R\$\s*25,00 a Você/)
+    expect(pending).toHaveTextContent(/Você pagou R\$\s*40,00 a Caio/)
+    // Data em DM Mono (font-mono).
+    expect(
+      within(pending)
+        .getAllByText(/12 de novembro/)[0]
+        ?.closest('p'),
+    ).toHaveClass('font-mono')
+
+    const balances = screen.getByRole('list', { name: 'Saldos' })
+    expect(within(balances).getByText('Caio').closest('li')).toHaveTextContent(
+      /deve\s*R\$\s*100,00/,
+    )
+    expect(within(balances).getByText('Ana').closest('li')).toHaveTextContent(
+      /tem a receber\s*R\$\s*200,00/,
+    )
+    expect(screen.getByText('Nenhum pagamento registrado ainda.')).toBeInTheDocument()
+  })
+
+  it('só aparece quando há pendente', async () => {
+    renderPage(setup([]))
+    await screen.findByRole('list', { name: 'Saldos' })
+    expect(
+      screen.queryByRole('heading', { name: 'Aguardando confirmação' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('o recebedor vê Confirmar e Não recebi; os demais veem "aguardando <nome>"', async () => {
+    renderPage(setup([TO_ME, FROM_ME]))
+    const pending = await screen.findByRole('list', { name: 'Pagamentos aguardando confirmação' })
+    const [toMe, fromMe] = within(pending).getAllByRole('listitem')
+
+    const confirm = within(toMe as HTMLElement).getByRole('button', {
+      name: /Confirmar recebimento de .*25,00: Caio a Você/,
+    })
+    expect(confirm).toHaveTextContent('Confirmar recebimento')
+    expect(
+      within(toMe as HTMLElement).getByRole('button', { name: /Não recebi/ }),
+    ).toBeInTheDocument()
+
+    expect(fromMe).toHaveTextContent('aguardando Caio')
+    expect(
+      within(fromMe as HTMLElement).queryByRole('button', { name: /Confirmar|Não recebi/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('a sugestão continua visível e avisa "aguardando confirmação de <nome>"', async () => {
+    renderPage(setup([TO_ME]))
+    const suggestions = await screen.findByRole('list', { name: 'Pagamentos sugeridos' })
+    const row = within(suggestions)
+      .getByText(/Caio paga/)
+      .closest('li')
+    expect(row).toHaveTextContent(/Caio paga\s*R\$\s*100,00 a Você/)
+    expect(row).toHaveTextContent('aguardando confirmação de você')
+  })
+
+  it('sem pendente equivalente (outro de->para), a sugestão não tem aviso', async () => {
+    renderPage(setup([FROM_ME]))
+    const suggestions = await screen.findByRole('list', { name: 'Pagamentos sugeridos' })
+    expect(within(suggestions).queryByText(/aguardando confirmação/)).not.toBeInTheDocument()
+  })
+
+  it('pendente parcial: mostra o valor e sugere registrar só a diferença', async () => {
+    const user = userEvent.setup()
+    renderPage(setup([TO_ME]))
+    const suggestions = await screen.findByRole('list', { name: 'Pagamentos sugeridos' })
+    const row = within(suggestions)
+      .getByText(/Caio paga/)
+      .closest('li') as HTMLElement
+    expect(row).toHaveTextContent(
+      /R\$\s*25,00 aguardando confirmação de você\. Falta registrar R\$\s*75,00/,
+    )
+    await user.click(within(row).getByRole('button', { name: /Registrar pagamento de .*75,00/ }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('Valor')).toHaveValue('75,00')
+    expect(dialog).toHaveTextContent(/pagamento pendente de R\$\s*25,00/)
+  })
+
+  it('pendente que cobre a sugestão: o botão fica indisponível e explica', async () => {
+    const user = userEvent.setup()
+    const covering = { ...TO_ME, amount_cents: 12000 }
+    renderPage(setup([covering]))
+    const suggestions = await screen.findByRole('list', { name: 'Pagamentos sugeridos' })
+    const row = within(suggestions)
+      .getByText(/Caio paga/)
+      .closest('li') as HTMLElement
+    expect(row).toHaveTextContent(/Já cobre este valor/)
+    const button = within(row).getByRole('button', { name: /Registrar pagamento/ })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription(/Já cobre este valor/)
+    await user.click(button)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('o owner que apaga pelo recebedor que saiu vê o texto de apagar, não "você não recebeu"', async () => {
+    const user = userEvent.setup()
+    renderPage(
+      setup([
+        settlementRow({
+          id: 's3',
+          from_user_id: CAIO,
+          to_user_id: '00000000-0000-4000-8000-0000000000ee',
+          created_by: CAIO,
+          confirmed_at: null,
+        }),
+      ]),
+    )
+    await user.click(await screen.findByRole('button', { name: /Não recebi/ }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).not.toHaveTextContent(/Você não recebeu/)
+    expect(dialog).toHaveTextContent(/Apagar este pagamento/)
+  })
+
+  it('confirmar chama a RPC, anuncia, recarrega e passa o acerto para os saldos', async () => {
+    const user = userEvent.setup()
+    const before = setup([TO_ME])
+    const after = setup([{ ...TO_ME, confirmed_at: '2026-11-13T09:00:00Z' }])
+    let confirmed = false
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      if (String(input instanceof Request ? input.url : input).includes(RPC)) {
+        confirmed = true
+        return new Response(null, { status: 204 })
+      }
+      return (confirmed ? after : before)(input, init)
+    })
+    renderPage(fetch)
+
+    await user.click(await screen.findByRole('button', { name: /Confirmar recebimento de/ }))
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('heading', { name: 'Aguardando confirmação' }),
+      ).not.toBeInTheDocument()
+    })
+    const rpc = fetch.mock.calls.find(([input]) => String(input).includes(RPC))
+    expect(JSON.parse(String(rpc?.[1]?.body))).toEqual({ p_settlement_id: 's1' })
+    expect(screen.getAllByText(/Recebimento confirmado/).length).toBeGreaterThan(0)
+
+    // Agora conta: Caio devia 100 e pagou 25.
+    const balances = screen.getByRole('list', { name: 'Saldos' })
+    expect(within(balances).getByText('Caio').closest('li')).toHaveTextContent(/deve\s*R\$\s*75,00/)
+    expect(screen.getByRole('list', { name: 'Pagamentos registrados' })).toHaveTextContent(
+      /Caio pagou R\$\s*25,00 a Você/,
+    )
+    // O botão que tinha o foco saiu da tela: o foco vai para os pagamentos registrados.
+    expect(document.activeElement).toBe(document.getElementById('finance-settlements'))
+  })
+
+  it('erro ao confirmar aparece junto do item, em português', async () => {
+    const user = userEvent.setup()
+    renderPage(
+      setup(
+        [TO_ME],
+        [
+          {
+            method: 'POST',
+            path: RPC,
+            respond: {
+              status: 400,
+              body: { message: 'settlement_already_confirmed', code: 'P0001' },
+            },
+          },
+        ],
+      ),
+    )
+    await user.click(await screen.findByRole('button', { name: /Confirmar recebimento de/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/já foi confirmado/)
+    expect(screen.getByRole('button', { name: /Confirmar recebimento de/ })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+  })
+
+  it('"Não recebi" explica que o registro será apagado e só então apaga', async () => {
+    const user = userEvent.setup()
+    const fetch = setup(
+      [TO_ME],
+      [
+        {
+          method: 'DELETE',
+          path: PATH.settlements,
+          respond: { status: 200, body: [{ id: 's1' }] },
+        },
+      ],
+    )
+    renderPage(fetch)
+
+    await user.click(await screen.findByRole('button', { name: /Não recebi/ }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent(/será apagado e não entra nos saldos/)
+    expect(calledRoutes(fetch)).not.toContain('DELETE /rest/v1/settlements')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Apagar registro' }))
+    await waitFor(() => {
+      expect(calledRoutes(fetch)).toContain('DELETE /rest/v1/settlements')
+    })
+    const call = fetch.mock.calls.find(([, init]) => init?.method === 'DELETE')
+    expect(String(call?.[0])).toContain('id=eq.s1')
+  })
+
+  it('quem pagou pode apagar o próprio registro pendente', async () => {
+    const user = userEvent.setup()
+    const fetch = setup(
+      [FROM_ME],
+      [
+        {
+          method: 'DELETE',
+          path: PATH.settlements,
+          respond: { status: 200, body: [{ id: 's2' }] },
+        },
+      ],
+    )
+    renderPage(fetch)
+
+    await user.click(await screen.findByRole('button', { name: /Apagar pagamento de/ }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent(/Os saldos não mudam/)
+    await user.click(within(dialog).getByRole('button', { name: 'Apagar registro' }))
+    await waitFor(() => {
+      expect(calledRoutes(fetch)).toContain('DELETE /rest/v1/settlements')
+    })
+  })
+
+  describe('recebedor que saiu da viagem', () => {
+    const TO_GHOST = settlementRow({
+      id: 's3',
+      from_user_id: CAIO,
+      to_user_id: GHOST,
+      created_by: CAIO,
+      confirmed_at: null,
+    })
+
+    it('o owner confirma por ele', async () => {
+      renderPage(setup([TO_GHOST]))
+      const pending = await screen.findByRole('list', { name: 'Pagamentos aguardando confirmação' })
+      expect(pending).toHaveTextContent(/Caio pagou R\$\s*25,00 a Ex-participante/)
+      expect(
+        within(pending).getByRole('button', { name: /Confirmar recebimento de/ }),
+      ).toBeInTheDocument()
+    })
+
+    it('os outros só veem que aguarda o dono da viagem', async () => {
+      renderPage(setup([TO_GHOST], [], 'viewer'))
+      const pending = await screen.findByRole('list', { name: 'Pagamentos aguardando confirmação' })
+      expect(pending).toHaveTextContent('aguardando o dono da viagem')
+      expect(within(pending).queryByRole('button', { name: /Confirmar/ })).not.toBeInTheDocument()
+    })
+  })
+
+  it('um leitor que é o recebedor também confirma', async () => {
+    renderPage(setup([TO_ME], [], 'viewer'))
+    expect(
+      await screen.findByRole('button', { name: /Confirmar recebimento de/ }),
+    ).toBeInTheDocument()
   })
 })

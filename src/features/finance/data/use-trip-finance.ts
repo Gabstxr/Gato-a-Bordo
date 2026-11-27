@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react'
 import {
   computeBalancesFromStored,
   householdBalances,
+  pendingSettlements,
   suggestHouseholdSettlements,
   suggestSettlements,
   type FinanceError,
@@ -13,11 +14,13 @@ import {
   type Transfer,
 } from '@/features/finance'
 import type { MemberRole } from '@/features/members/roles'
-import { useAsyncResource, type AsyncResource } from '@/hooks/use-async-resource'
+import { useAsyncResource, type AsyncResource, type LoadContext } from '@/hooks/use-async-resource'
 import { reportError } from '@/lib/report-error'
+import { TRIP_TABLES } from '@/features/trips/realtime/trip-change-bus'
+import { useTripTableRefresh } from '@/features/trips/realtime/use-trip-table-refresh'
 import type { TripbookClient } from '@/lib/supabase'
 
-import { fetchFinanceSnapshot, type FinanceSnapshot } from './finance-api'
+import { fetchFinanceSnapshot, type FinanceSnapshot, type SettlementView } from './finance-api'
 
 /** Dados derivados do snapshot pelo motor puro. */
 export interface FinanceDerived {
@@ -31,6 +34,8 @@ export interface FinanceDerived {
   householdSuggestions: HouseholdTransfer[]
   /** Pessoa -> núcleo, só de quem tem núcleo (o formato que o motor espera). */
   householdMap: HouseholdMap
+  /** Pagamentos aguardando a confirmação do recebedor; não contam nos saldos acima. */
+  pendingSettlements: SettlementView[]
   /** Papel do usuário na viagem; `null` se ele não aparece na lista de membros. */
   myRole: MemberRole | null
   /** owner ou editor. */
@@ -84,6 +89,7 @@ function compute(snapshot: FinanceSnapshot, userId: string): Computed {
         suggestions: suggestions.value,
         householdSuggestions: householdSuggestions.value,
         householdMap,
+        pendingSettlements: pendingSettlements(snapshot.settlements),
         myRole,
         canEditExpenses: myRole === 'owner' || myRole === 'editor',
         totalSpentCents: snapshot.expenses.reduce((sum, expense) => sum + expense.amountCents, 0),
@@ -132,12 +138,28 @@ export function useTripFinance(
   userId: string,
   tripId: string,
 ): UseTripFinanceResult {
-  const load = useCallback(async () => {
-    const first = await fetchFinanceSnapshot(client, tripId)
-    return isTransient(compute(first, userId)) ? fetchFinanceSnapshot(client, tripId) : first
-  }, [client, tripId, userId])
+  const load = useCallback(
+    async ({ silent }: LoadContext) => {
+      // Em segundo plano, dados que o motor recusa não trocam a tela (nem um formulário aberto)
+      // por um erro: a recarga falha em silêncio e o snapshot anterior continua.
+      const refuse = () => new Error('Dados financeiros incoerentes numa recarga em segundo plano')
+      const first = await fetchFinanceSnapshot(client, tripId)
+      const firstResult = compute(first, userId)
+      if (firstResult.ok) return first
+      if (!isTransient(firstResult)) {
+        if (silent) throw refuse()
+        return first
+      }
+      const second = await fetchFinanceSnapshot(client, tripId)
+      if (silent && !compute(second, userId).ok) throw refuse()
+      return second
+    },
+    [client, tripId, userId],
+  )
+  const subscribe = useTripTableRefresh(tripId, TRIP_TABLES.finance)
   const resource = useAsyncResource(`finance:${userId}:${tripId}`, load, {
     errorContext: 'finance:load',
+    subscribe,
   })
   const data = resource.data
   const computed = useMemo(() => (data ? compute(data, userId) : null), [data, userId])

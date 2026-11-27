@@ -94,6 +94,11 @@ export interface Settlement {
   readonly fromUserId: UserId
   readonly toUserId: UserId
   readonly amountCents: number
+  /**
+   * Aguardando a confirmação do recebedor. Acerto pendente NÃO entra nos saldos; só passa a
+   * contar quando confirmado. Ausente ou `false` = confirmado (linhas antigas já vêm assim).
+   */
+  readonly pending?: boolean
 }
 
 export interface PersonBalance {
