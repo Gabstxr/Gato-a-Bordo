@@ -1,6 +1,6 @@
 # Equipe de agentes de IA — Tripbook
 
-Configuração do Claude Code como uma equipe de desenvolvimento especializada. As regras de delegação ficam no `CLAUDE.md` (seção **DELEGAÇÃO DE TAREFAS**); este documento detalha os papéis, as ferramentas e os fluxos.
+Configuração do Claude Code como uma equipe de desenvolvimento especializada. As regras de delegação ficam no `CLAUDE.md` (seção **Como os agentes trabalham juntos**); este documento detalha os papéis, as ferramentas e os fluxos.
 
 ## Visão geral
 
@@ -77,5 +77,23 @@ Testes completos ficam nas skills e na regra "após alterações relevantes" do 
 ## Manutenção
 
 - Agentes: `.claude/agents/<nome>.md`; skills: `.claude/skills/<nome>/SKILL.md`.
-- Ao criar o projeto, preencha as seções **[A PREENCHER]** do `CLAUDE.md` e confira se os nomes de scripts batem com a tabela de comandos.
-- Mantenha os prompts curtos: regras do projeto vão no `CLAUDE.md`, e só o que é específico do papel vai no agente.
+- Confira se os nomes de scripts batem com a tabela de comandos do `CLAUDE.md` e com a tabela "Quem usa cada script" abaixo.
+- Mantenha os prompts curtos: regras gerais vão no `CLAUDE.md`, regras de cada área em `docs/` ("Documentação por área"), e só o que é específico do papel vai no agente. Agentes e skills **apontam** para os arquivos de `docs/`, sem copiar o conteúdo.
+
+## Quem usa cada script
+
+| Script         | Usado por                                                |
+| -------------- | -------------------------------------------------------- |
+| `dev`          | desenvolvimento                                          |
+| `build`        | release-check                                            |
+| `typecheck`    | hook Stop, release-check                                 |
+| `lint`         | hook Stop, release-check                                 |
+| `format`       | habilita o hook de formatação                            |
+| `format:check` | release-check                                            |
+| `preview`      | validação do build                                       |
+| `test`         | skills, qa-engineer                                      |
+| `test:watch`   | desenvolvimento                                          |
+| `test:e2e`     | qa-engineer (_a criar_)                                  |
+| `db:types`     | backend-engineer (exige o Supabase CLI e um banco local) |
+
+Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorados até serem adicionados.

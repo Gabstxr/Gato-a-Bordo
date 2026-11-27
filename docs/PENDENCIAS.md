@@ -1,0 +1,394 @@
+# Pendências do desenvolvimento
+
+> Documento central de acompanhamento do Gato a Bordo (antigo Tripbook). **Consulte no início de cada tarefa nova.** Ao concluir, decidir ou verificar um item, mova-o de seção, registre a data e a evidência (comando e saída real). O detalhe técnico continua no arquivo de origem de cada área; este documento só consolida.
+
+**Última conferência:** 27/11/2026. Fontes: `CLAUDE.md`, `docs/banco.md`, `docs/financeiro.md`, `docs/tempo-real.md`, `docs/frontend.md`, `docs/AI-TEAM.md`, `docs/arquivo/HISTORICO-CONVERSA.md` e a auditoria desta data.
+
+**Evidência da conferência (27/11/2026, na máquina local):**
+
+- `npm test`: 1685 testes passaram (1685).
+- `npm run typecheck`, `npm run lint` e `npm run format:check`: sem erros.
+- `npm run build`: concluído, com o aviso "Some chunks are larger than 500 kB" (`index-*.js` com 1.180,15 kB, 349,39 kB gzip).
+- Ambiente: o Supabase CLI responde (`npx supabase --version` = 3.4.0), mas o Docker não está instalado (`docker: command not found`). Sem Docker não há Postgres local do Supabase.
+
+**Legenda:**
+
+- **Implementado:** o código existe.
+- **Validado:** há evidência registrada de execução (teste automatizado, conferência no navegador ou no banco real), com data.
+- Prioridade: crítica, alta, média ou baixa. A prioridade é a proposta desta consolidação; o produto pode revisar.
+- Itens do histórico antigo só entram como pendentes depois de conferidos no código atual.
+
+---
+
+## 1. Pendências confirmadas
+
+Itens conferidos no código ou na documentação atual em 27/11/2026.
+
+### 1.1 Criação de despesa não é idempotente
+
+Implementado e testado localmente em 27/11/2026. Falta aplicar no banco e validar: ver o item 3.9.
+
+### 1.2 Criação de viagem não é idempotente
+
+- **Descrição:** o INSERT em `trips` não envia `id`. Um timeout seguido de reenvio pode criar a viagem duas vezes.
+- **Módulo:** Viagens (frontend; banco só se a API não aceitar `id` no INSERT).
+- **Prioridade:** média.
+- **Dependências:**
+  - Conferir se o grant de INSERT em `trips` aceita a coluna `id`.
+  - Se não aceitar, fazer uma nova migration antes do frontend.
+- **Origem:**
+  - `docs/banco.md`, "Duplicação ao criar".
+  - `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3.
+  - Conferido em `src/features/trips/trips-api.ts:156-172`: o objeto `insert` não tem `id`.
+- **Concluído quando:**
+  - O cliente gera o `id`.
+  - O reenvio com o mesmo `id` não cria uma segunda viagem: o 23505 na pkey conta como "já criada", como no Diário.
+  - Há teste cobrindo o reenvio.
+  - `docs/banco.md` foi atualizado.
+
+### 1.3 Testes de concorrência com duas conexões
+
+- **Descrição:** as travas de `accept_trip_invite` (`FOR UPDATE`) e de `create_expense`/`update_expense` (`FOR SHARE` ao reler o papel) só foram verificadas pela leitura do código. O mesmo vale para os limites do endurecimento de segurança. O PGlite tem uma conexão só.
+- **Módulo:** Banco (convites, Financeiro, limites).
+- **Prioridade:** média.
+- **Dependências:**
+  - Postgres local do Supabase CLI, que exige Docker (não instalado nesta máquina).
+  - Alternativa: um Postgres com duas conexões reais.
+- **Origem:**
+  - `docs/banco.md`: "Concorrência real no aceite" e o fim de "Endurecimento de segurança".
+  - `docs/financeiro.md`: o parágrafo sobre `create_expense`/`update_expense`.
+  - `docs/arquivo/HISTORICO-CONVERSA.md`, seções 2 e 3.
+- **Concluído quando:**
+  - Há testes com duas conexões simultâneas.
+  - Aceite duplo do mesmo convite: só um aceite vale.
+  - Troca de papel durante `create_expense`/`update_expense`: a escrita respeita o papel relido.
+  - Os testes rodam por um comando documentado e a saída foi registrada.
+
+### 1.4 Testes E2E (Playwright)
+
+- **Descrição:** o Playwright não está instalado. O script `test:e2e` não existe no `package.json` e está marcado como "a criar".
+- **Módulo:** Qualidade (todos os fluxos).
+- **Prioridade:** alta. A estratégia de testes do `CLAUDE.md` exige E2E.
+- **Dependências:**
+  - Um backend para os testes: Supabase local (exige Docker) ou um ambiente de teste.
+  - Credenciais de teste fora do repositório.
+- **Origem:** `CLAUDE.md` ("Stack", "Comandos" e "Estratégia de testes") e `docs/AI-TEAM.md` ("Quem usa cada script").
+- **Concluído quando:**
+  - O `npm run test:e2e` existe e passa.
+  - Ele cobre cadastro/login, criar viagem, convidar e registrar e dividir despesa.
+  - O `CLAUDE.md` e o `docs/AI-TEAM.md` não marcam mais o script como "a criar".
+
+### 1.5 Tipos do banco escritos à mão
+
+- **Descrição:** `src/types/database.ts` não é gerado. Depois de `npm run db:types`, é preciso reaplicar o ajuste de `get_trip_invite`: campos da viagem `string | null`, porque vêm nulos para convite inválido de não membro.
+- **Módulo:** Banco e frontend (tipos).
+- **Prioridade:** média.
+- **Dependências:**
+  - `db:types` usa `--local`, que exige Supabase CLI e banco local (Docker).
+  - Alternativa: gerar com `--project-id` no projeto remoto.
+- **Origem:**
+  - `docs/banco.md`: "Tipos escritos à mão" e "Conectar a um projeto Supabase", passo 5.
+  - `docs/financeiro.md`: "Ordem de deploy obrigatória".
+  - `CLAUDE.md`: "Estrutura" e "Comandos".
+- **Concluído quando:**
+  - `src/types/database.ts` foi gerado pelo CLI, com o ajuste de nulos reaplicado e documentado no arquivo.
+  - `npm run typecheck` e `npm test` passam.
+
+### 1.6 Arquivos órfãos no Storage
+
+- **Descrição:** ao apagar uma viagem, a capa continua no bucket `trip-covers`. No Diário, órfãos sem limpeza automática são um risco aceito.
+- **Módulo:** Banco (Storage).
+- **Prioridade:** baixa.
+- **Dependências:**
+  - Edge Function ou job com `service_role`, sempre fora do frontend.
+  - Decisão de infraestrutura sobre onde roda.
+- **Origem:**
+  - `docs/banco.md`: "Capas órfãs" e "Diário" (risco aceito).
+  - `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3.
+- **Concluído quando:**
+  - Apagar uma viagem remove a pasta `<trip_id>/` de `trip-covers` (e de `trip-journal`, se incluída), sem depender do navegador.
+  - Há teste ou conferência no projeto real registrada.
+
+### 1.7 Bundle principal acima de 500 kB
+
+- **Descrição:** o JS principal tem 1.180,15 kB (349,39 kB gzip). Falta code-splitting por rota.
+- **Módulo:** Frontend (build).
+- **Prioridade:** baixa.
+- **Dependências:** nenhuma.
+- **Origem:**
+  - `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3.
+  - Conferido com `npm run build` em 27/11/2026.
+- **Concluído quando:**
+  - `npm run build` termina sem o aviso de chunk acima de 500 kB, sem aumentar o limite do aviso.
+  - Testes e navegação continuam funcionando.
+
+---
+
+## 2. Precisa de decisão do produto
+
+### 2.1 Excluir conta (LGPD)
+
+- **Descrição:** a exclusão é bloqueada para quem criou viagens (`trips.created_by ON DELETE RESTRICT`) e para quem tem movimentação financeira (`member_has_finance`; `confirmed_by` também é `ON DELETE RESTRICT`). Opções registradas: anonimizar o perfil, transferir a posse ou apagar as viagens.
+- **Módulo:** Auth, Viagens, Financeiro (banco).
+- **Prioridade:** alta. É um problema de LGPD.
+- **Dependências:**
+  - Decisão do produto.
+  - Depois: migration, tela e testes de RLS.
+  - Relaciona-se com o item 2.2.
+- **Origem:**
+  - `docs/banco.md`: "Excluir conta".
+  - `docs/financeiro.md`: `confirmed_by ON DELETE RESTRICT`.
+  - `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3.
+- **Concluído quando:**
+  - A decisão está registrada em `docs/banco.md`.
+  - Um usuário consegue excluir a conta nos casos com viagem criada e com histórico financeiro.
+  - Testes cobrem os dois casos.
+
+### 2.2 Saída de membro com histórico financeiro
+
+Decidido em 27/11/2026: a saída continua bloqueada. Ver o item 4.5.
+
+### 2.3 Convite pendente guardado no navegador
+
+- **Descrição:** sem login, o token do convite fica no `localStorage` (`tripbook:pending-invite`) por 1 hora, no navegador e não na conta. Outra pessoa no mesmo navegador poderia vê-lo. O logout e o `SIGNED_OUT` limpam o token.
+- **Módulo:** Convites (frontend).
+- **Prioridade:** baixa.
+- **Dependências:** decisão do produto (aceitar o risco ou mudar o fluxo).
+- **Origem:**
+  - `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3.
+  - `docs/frontend.md`: "Sessão e convites".
+  - Conferido em `src/features/members/pending-invite.ts:6-8`.
+- **Concluído quando:** o risco foi registrado como aceito em `docs/frontend.md`, ou o fluxo foi alterado e testado.
+
+### 2.4 Despesa paga por viewer
+
+Decidido em 27/11/2026: continua permitida. Ver o item 4.5.
+
+### 2.5 Padrões do Financeiro adotados pelo coordenador
+
+Decidido em 27/11/2026: os dois padrões foram confirmados. Ver o item 4.5.
+
+### 2.6 Chave do Unsplash exposta no bundle
+
+- **Descrição:** `VITE_UNSPLASH_ACCESS_KEY` vai no bundle, então terceiros podem esgotar a cota. A evolução registrada é um proxy numa Edge Function. Hoje é risco aceito.
+- **Módulo:** Viagens (capa).
+- **Prioridade:** baixa.
+- **Dependências:** decisão do produto e Edge Function.
+- **Origem:** `docs/financeiro.md`, "Risco aceito".
+- **Concluído quando:** o risco segue aceito e registrado, ou o proxy existe e a chave saiu do bundle (conferido no `dist/`).
+
+### 2.7 Tela de editar viagem
+
+- **Descrição:** não há tela para editar a viagem. O banco já permite UPDATE por owner/editor, e o erro `currency_locked` só tem mensagem traduzida.
+- **Módulo:** Viagens (frontend).
+- **Prioridade:** baixa.
+- **Dependências:** decisão do produto sobre o escopo.
+- **Origem:** `docs/frontend.md`, "Erros traduzidos".
+- **Concluído quando:** a decisão foi registrada. Se a tela for feita, ela tem estados de carregando, erro e sucesso, trata `currency_locked` e tem testes.
+
+### 2.8 Escrita do avatar
+
+- **Descrição:** o app não grava `profiles.avatar_url`, e o UPDATE da coluna foi revogado. Se houver avatar, é preciso criar o caminho de escrita: bucket próprio ou CHECK restrito ao host do Storage.
+- **Módulo:** Perfil (banco).
+- **Prioridade:** baixa.
+- **Dependências:** decisão do produto (se haverá avatar).
+- **Origem:** `docs/banco.md`, "Endurecimento de segurança".
+- **Concluído quando:** a decisão foi registrada. Se houver avatar, há migration com RLS e testes.
+
+---
+
+## 3. Precisa de verificação
+
+### 3.1 Acesso público do Realtime desligado no painel
+
+- **Descrição:** é o passo 1 da conferência depois do push: em Realtime → Settings, desligar "Allow public access" para exigir canais privados. É passo do usuário no painel e não há registro de que foi feito.
+- **Módulo:** Tempo real (segurança).
+- **Prioridade:** alta.
+- **Dependências:** acesso do usuário ao painel do Supabase.
+- **Origem:** `docs/tempo-real.md`, "Conferência depois do push", passo 1.
+- **Concluído quando:** o usuário confirmou no painel e a data está registrada em `docs/tempo-real.md`.
+
+### 3.2 Políticas e publicação do Realtime no projeto ligado
+
+- **Descrição:** é o passo 2 da conferência depois do push. Rodar as duas consultas de `docs/tempo-real.md`:
+  - só a política do Tripbook deve ser permissiva de SELECT em `realtime.messages`;
+  - a publicação `supabase_realtime` não deve ter `expenses` nem `settlements`.
+
+  O documento diz que as checagens da migration passaram, mas não registra a saída dessas consultas.
+
+- **Módulo:** Tempo real (segurança).
+- **Prioridade:** alta.
+- **Dependências:** acesso ao banco remoto, com autorização explícita do usuário (`psql` exige confirmação).
+- **Origem:** `docs/tempo-real.md`, "Conferência depois do push", passo 2.
+- **Concluído quando:** a saída das duas consultas está registrada e bate com o esperado.
+
+### 3.3 Autorização do servidor Realtime real
+
+- **Descrição:** os testes usam um stub de `realtime`. O documento diz que o comportamento real do servidor ainda precisa ser conferido.
+  - O caso positivo foi testado no navegador em 26/11/2026: duas abas, mudança em cerca de 1,5 s.
+  - Os casos negativos não foram conferidos: anon, não membro e ex-membro não podem receber.
+- **Módulo:** Tempo real.
+- **Prioridade:** alta.
+- **Dependências:** Supabase local (Docker) ou o projeto real com dois usuários de teste.
+- **Origem:** `docs/tempo-real.md`, "Testes" e "Risco residual".
+- **Concluído quando:** está registrado que um não membro e um anon não recebem broadcasts de `trip:<id>`, com data e método.
+
+### 3.4 Membro removido sai do canal
+
+- **Descrição:** o servidor só confere a política ao entrar no canal e ao renovar o token. Então o cliente deve sair do canal quando perde o acesso.
+  - O código assina só com `useTrip` em `ready` (`src/pages/trip-layout.tsx:30`), o que sugere a saída quando a viagem deixa de carregar.
+  - Não foi encontrado teste desse caso.
+- **Módulo:** Tempo real (frontend).
+- **Prioridade:** média.
+- **Dependências:** nenhuma.
+- **Origem:** `docs/tempo-real.md`, "Risco residual".
+- **Concluído quando:** um teste mostra que, quando o usuário é removido da viagem aberta, o canal é removido (`removeChannel`) e não volta a assinar.
+
+### 3.5 Restrição da chave do Google Maps
+
+- **Descrição:** `VITE_GOOGLE_MAPS_API_KEY` vai no bundle e precisa de restrição por referrer e por API. Não há registro de que a restrição foi feita.
+- **Módulo:** Lugares.
+- **Prioridade:** alta.
+- **Dependências:** acesso do usuário ao console do Google Cloud.
+- **Origem:** `docs/financeiro.md`, "Risco aceito".
+- **Concluído quando:** o usuário confirmou as restrições de referrer e de API, e a data está registrada.
+
+### 3.6 Confirmação de pagamento no ambiente real
+
+- **Descrição:** a migration `20261202000001` está registrada como aplicada, e os testes automatizados passam. Não há registro de validação manual do fluxo no app com o banco real:
+  - registrar como pagador;
+  - confirmar como recebedor;
+  - "Não recebi";
+  - atualização em tempo real na outra aba.
+- **Módulo:** Financeiro.
+- **Prioridade:** média.
+- **Dependências:** projeto Supabase real e dois usuários de teste. O usuário faz o login: o Claude não digita senhas no projeto real.
+- **Origem:** `docs/financeiro.md`, "Confirmação de acerto" e "Confirmação de pagamento".
+- **Roteiro:** use duas janelas, A = owner e B = editor ou viewer, na mesma viagem. A viagem precisa ter uma despesa de A dividida com B, para B dever a A.
+  1. Em B, abra Financeiro e registre um pagamento para A pela sugestão "Quem paga quem".
+     - Esperado em B: o aviso "Fica pendente até A confirmar".
+     - Esperado em B: o acerto aparece em "Aguardando confirmação".
+     - Esperado em B: o saldo não muda.
+     - Esperado em B: a sugestão mostra "aguardando confirmação de A".
+  2. Em A, sem recarregar, o mesmo pendente aparece em até alguns segundos (tempo real), com "Confirmar recebimento" e "Não recebi".
+  3. Em A, clique em "Confirmar recebimento".
+     - Esperado nas duas janelas: o acerto vai para "Pagamentos registrados".
+     - Esperado nas duas janelas: os saldos de A e B zeram para essa dívida.
+     - Esperado nas duas janelas: a sugestão some.
+  4. Em B, registre outro pagamento para A. Em A, clique em "Não recebi" e confirme no diálogo.
+     - Esperado nas duas janelas: o registro some.
+     - Esperado nas duas janelas: o saldo continua o de antes.
+  5. Se B for viewer, procure em B a opção de apagar o acerto confirmado no passo 3.
+     - Esperado: a opção não existe, porque só owner/editor apagam um acerto confirmado.
+     - Se B for editor, a opção existe (correção de erro), e o passo não se aplica.
+- **Concluído quando:** os 5 passos foram executados com o resultado esperado, e a data e qualquer divergência estão registradas aqui.
+
+### 3.7 Migrations aplicadas no projeto ligado
+
+Concluído em 27/11/2026. Ver o item 4.6.
+
+### 3.8 Mensagem de `too_many_cover_uploads` vinda do Storage
+
+- **Descrição:** o erro é levantado dentro da política do Storage, e o Storage API pode não repassar o `message`. O cliente trata a falha de upload de forma genérica.
+- **Módulo:** Viagens (capa).
+- **Prioridade:** baixa.
+- **Dependências:** projeto real ou Supabase local.
+- **Origem:** `docs/banco.md`, "Endurecimento de segurança".
+- **Concluído quando:** está registrado se o código chega ao cliente. Se não chegar, a mensagem genérica foi aceita no documento.
+
+### 3.9 Despesa idempotente: validar no projeto real
+
+- **Descrição:** item 1.1, implementado em 27/11/2026.
+  - `create_expense` aceita `p_expense_id`, e o formulário gera o id uma vez e o reenvia em toda tentativa.
+  - Reenvio com os mesmos dados: o banco devolve a despesa já gravada.
+  - Reenvio com dados diferentes: `expense_already_saved`.
+  - Id de outra viagem ou de outro autor: `expense_id_conflict`.
+  - Detalhes em `docs/financeiro.md`, "Criação idempotente".
+- **Módulo:** Financeiro (banco e frontend).
+- **Prioridade:** alta.
+- **Dependências:**
+  - A migration `20261203000001_idempotent_create_expense.sql` **foi aplicada** em 27/11/2026, com autorização do usuário: `npx supabase db push --remote --yes`, depois de um `--dry-run`. O `migration list --remote` confirma que ela está no remoto.
+  - Agora o frontend novo pode ser publicado. O frontend antigo continua funcionando com o banco novo, porque o parâmetro é opcional.
+- **Origem:**
+  - Item 1.1.
+  - `docs/banco.md`, "Duplicação ao criar viagem".
+  - `docs/financeiro.md`, "Criação idempotente".
+- **Validação local (27/11/2026):**
+  - `supabase/tests/idempotent-expense.test.ts`: 12 testes passaram. Cobrem reenvio igual, reenvio diferente (inclusive modo, cotas, conta conjunta e parte repetida), conflito, viewer e não membro, chamada antiga, privilégios e a fonte do caminho de corrida.
+  - Testes de frontend: o mesmo `p_expense_id` no reenvio após falha de rede, e a mensagem de `expense_already_saved`.
+  - `npm test`: 1699 testes passaram; `typecheck`, `lint`, `format:check` e `build` sem erros.
+  - Revisão independente (`code-reviewer`): nada Crítico nem Alto. Os dois Médios (lacunas de teste) e dois Baixos (mensagem e contagem de partes) foram corrigidos; os outros três Baixos foram registrados como riscos aceitos em `docs/financeiro.md`.
+- **Não verificado:**
+  - A corrida entre duas chamadas simultâneas com o mesmo id, que passa pelo `unique_violation` de `expenses_pkey`. O PGlite tem uma conexão só; ver o item 1.3.
+  - O comportamento no projeto real: a migration foi aplicada, mas o fluxo ainda não foi usado no app.
+- **Concluído quando:**
+  - No app real, uma despesa criada aparece uma vez só.
+  - Uma chamada repetida à RPC com o mesmo `p_expense_id` e os mesmos dados devolve o mesmo id sem criar outra linha. Pode ser conferido pelo app com a rede instável ou por SQL autorizado.
+
+---
+
+## 4. Concluído e validado
+
+Itens com evidência registrada. A coluna "Validação" diz o que foi verificado e o que não foi.
+
+### 4.1 Confirmação de pagamento (antigo "acertos forjados")
+
+- **Descrição:** um leitor podia registrar "paguei X a Y" e mudar o saldo sozinho.
+  - Agora o acerto nasce pendente quando não é o recebedor quem registra.
+  - Ele só entra no saldo depois de `confirm_settlement`.
+- **Módulo:** Financeiro.
+- **Implementação:**
+  - `supabase/migrations/20261202000001_settlement_confirmation.sql`, registrada como aplicada.
+  - Frontend em `src/features/finance`.
+- **Origem:** `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3 ("Acertos forjados"), e `docs/financeiro.md`.
+- **Validação:** testes automatizados passando em 27/11/2026 (`supabase/tests/settlement-confirmation.test.ts` e os testes de frontend, dentro de `npm test`). A validação manual no ambiente real está pendente (item 3.6).
+
+### 4.2 Telas do Financeiro
+
+- **Descrição:** é o "próximo passo 1" do histórico: despesas, saldos e acertos com leitura consistente (embed `expenses?select=*,expense_splits(*)`) e tempo real. Hoje também têm gráficos.
+- **Módulo:** Financeiro.
+- **Origem:** `docs/arquivo/HISTORICO-CONVERSA.md`, "Próximos passos sugeridos", e `docs/financeiro.md`.
+- **Validação:** testes automatizados passando em 27/11/2026 (`npm test`). Não há registro de validação manual completa no navegador. O E2E está pendente (item 1.4).
+
+### 4.3 Tempo real por broadcast privado
+
+- **Descrição:** canal `trip:<id>`, triggers, autorização por política, recarga silenciosa e reconexão.
+- **Módulo:** Tempo real.
+- **Origem:** `docs/tempo-real.md`.
+- **Validação:**
+  - Testes automatizados passando em 27/11/2026 (`supabase/tests/realtime.test.ts` e `realtime-refresh.test.tsx`).
+  - Teste no navegador contra o Realtime real em 26/11/2026: duas abas no Roteiro, mudança em cerca de 1,5 s.
+  - Os casos negativos e a configuração do painel seguem pendentes (itens 3.1 a 3.4).
+
+### 4.5 Decisões do Financeiro (27/11/2026)
+
+- **Descrição:** o produto decidiu manter o comportamento atual nos itens 2.2, 2.4 e 2.5.
+  - **2.2:** a saída ou remoção de quem tem despesas, partes ou acertos continua bloqueada (`member_has_finance`). O caso `settlement_not_member` fica inalcançável de propósito. Se a saída for liberada um dia, o motor precisa ser ajustado junto.
+  - **2.4:** a despesa paga por viewer continua permitida. Quem registra continua sendo owner/editor.
+  - **2.5:** saldo exibido por pessoa **e** por núcleo, e núcleo fixo na viagem.
+- **Módulo:** Financeiro e Pessoas.
+- **Origem:** `docs/financeiro.md`, "Saída de membro com histórico financeiro", "Despesa paga por viewer" e "Decisões do módulo financeiro" 2 e 4.
+- **Validação:**
+  - Decisões registradas em `docs/financeiro.md`, sem mudança de código.
+  - O bloqueio e a mensagem da aba Pessoas já têm teste: `src/features/members/trip-people.test.tsx`, `members-api.test.ts` e os testes de banco de `member_has_finance`.
+  - Todos passaram no `npm test` de 27/11/2026.
+
+### 4.6 Migrations aplicadas no projeto ligado (antigo 3.7)
+
+- **Descrição:** as migrations do remoto batem com as locais.
+- **Módulo:** Banco.
+- **Origem:** `CLAUDE.md`, "Status".
+- **Validação (27/11/2026):**
+  - `npx supabase db push --remote --dry-run` mostrou que só faltava a `20261203000001`.
+  - Depois do push, o mesmo comando respondeu "Remote database is up to date".
+  - O `npx supabase migration list --remote` lista as 12 migrations, de `20261120000001` até `20261203000001`, com local igual ao remoto.
+
+### 4.4 Portões de qualidade locais
+
+- **Descrição:** testes, tipos, lint, formatação e build.
+- **Módulo:** Qualidade.
+- **Origem:** `CLAUDE.md`, "Comandos".
+- **Validação:** em 27/11/2026:
+  - `npm test`: 1685 testes passaram;
+  - `typecheck`, `lint` e `format:check` sem erros;
+  - `build` concluído, com o aviso do item 1.7.

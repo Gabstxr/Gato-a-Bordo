@@ -31,4 +31,4 @@ Para erros não triviais, delegue ao agente `debugger`. Um erro óbvio de uma li
 
 ## 7. Documentar a prevenção
 - Teste de regressão adicionado e/ou proposta de validação, tipo, constraint ou regra de lint.
-- Se for um padrão recorrente, adicione uma nota curta ao `CLAUDE.md`.
+- Se for um padrão recorrente, adicione uma nota curta ao arquivo da área em `docs/` (ou ao `CLAUDE.md`, se for regra geral).

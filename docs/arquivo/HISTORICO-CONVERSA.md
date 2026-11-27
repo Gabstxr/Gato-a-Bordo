@@ -1,5 +1,7 @@
 # Tripbook — histórico da conversa com o Claude (handoff)
 
+> **Arquivado em 27/11/2026.** Passagem de bastão de 25/11/2026, mantida só como registro histórico. O estado atual do projeto está no `CLAUDE.md` e em `docs/` ("Documentação por área"); onde este texto divergir, valem eles.
+
 > Documento para continuar o trabalho em outra conta/sessão do Claude Code.
 > Gerado em 25/11/2026. Leia junto com `CLAUDE.md` (regras do projeto) e `docs/AI-TEAM.md` (equipe de agentes).
 

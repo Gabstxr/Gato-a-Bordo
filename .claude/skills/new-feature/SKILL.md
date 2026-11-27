@@ -12,7 +12,7 @@ Você é o coordenador. Siga as etapas em ordem; não pule testes nem revisão.
 - Liste perguntas abertas. Se uma delas mudar o que será construído, pergunte ao usuário antes de seguir.
 
 ## 2. Analisar a arquitetura existente
-- Leia o `CLAUDE.md` e localize código relacionado (Grep/Glob): componentes, hooks, tabelas, políticas RLS, testes.
+- Leia o `CLAUDE.md`, o arquivo da área em `docs/` ("Documentação por área") e localize código relacionado (Grep/Glob): componentes, hooks, tabelas, políticas RLS, testes.
 - Identifique o que pode ser reaproveitado e o que precisa mudar em cada camada (UI, estado, banco, permissões).
 
 ## 3. Definir o plano
@@ -21,7 +21,7 @@ Você é o coordenador. Siga as etapas em ordem; não pule testes nem revisão.
 - Identifique riscos: segurança, dados financeiros, migração de dados existentes.
 
 ## 4. Identificar agentes
-Use a tabela "DELEGAÇÃO DE TAREFAS" do `CLAUDE.md`. Delegue apenas o que justifica um agente; faça você mesmo as tarefas pequenas.
+Use a tabela de delegação do `CLAUDE.md` (seção "Como os agentes trabalham juntos"). Delegue apenas o que justifica um agente; faça você mesmo as tarefas pequenas.
 - Subtarefas **independentes** (sem arquivos em comum e sem depender uma da outra) podem rodar em paralelo.
 - Cada delegação inclui: objetivo, arquivos/área, critérios de aceite e o que já foi decidido.
 
@@ -40,7 +40,7 @@ Use a tabela "DELEGAÇÃO DE TAREFAS" do `CLAUDE.md`. Delegue apenas o que justi
 - Depois das correções, rode os testes novamente.
 
 ## 8. Documentar
-- Atualize o `CLAUDE.md` se mudaram modelo de dados, convenções ou comandos.
+- Atualize o arquivo da área em `docs/` se mudaram modelo de dados, telas ou regras; o `CLAUDE.md` só se mudaram convenções, comandos ou regras gerais.
 - Resumo final ao usuário: o que foi feito, arquivos, migrations, comandos de teste com resultado real, apontamentos da revisão e pendências.
 
 **Não declare a funcionalidade pronta sem evidência de testes executados.**
