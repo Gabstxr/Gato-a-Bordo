@@ -27,6 +27,7 @@ import { BalancesSection, type BalanceView } from './balances-section'
 import { ExpensesSection } from './expenses-section'
 import { FinanceSummary } from './finance-summary'
 import { HouseholdsSection } from './households-section'
+import { SpendingChartsSection } from '@/features/finance/ui/charts/spending-charts-section'
 import { SoloTripNotice } from '@/features/finance/ui/solo-trip-notice'
 import { memberName } from './people'
 import { PENDING_SECTION_ID, PendingSettlementsSection } from './pending-settlements-section'
@@ -180,6 +181,23 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
         myCostCents={derived.myCostCents}
       />
 
+      <ExpensesSection
+        expenses={expenses}
+        members={members}
+        households={households}
+        meId={userId}
+        currency={currency}
+        canEdit={canEdit}
+      />
+
+      <SpendingChartsSection
+        expenses={expenses}
+        derived={derived}
+        members={members}
+        meId={userId}
+        currency={currency}
+      />
+
       {solo ? <SoloTripNotice tripId={trip.id} /> : null}
 
       {solo ? null : (
@@ -227,15 +245,6 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
           onRegister={register}
         />
       )}
-
-      <ExpensesSection
-        expenses={expenses}
-        members={members}
-        households={households}
-        meId={userId}
-        currency={currency}
-        canEdit={canEdit}
-      />
 
       {solo ? null : (
         <SettlementsSection

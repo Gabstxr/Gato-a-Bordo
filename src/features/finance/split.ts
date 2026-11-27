@@ -38,7 +38,7 @@ interface Entry {
  * Método do maior resto (Hamilton). `items` já em ordem estável por id; o desempate dos restos
  * usa essa ordem. BigInt porque `total * peso` pode passar de 2^53 (10^12 × 10^5).
  */
-function largestRemainder(totalCents: number, items: readonly Weighted[]): WeightedAmount[] {
+export function largestRemainder(totalCents: number, items: readonly Weighted[]): WeightedAmount[] {
   const total = BigInt(totalCents)
   const weightSum = items.reduce((acc, item) => acc + BigInt(item.weight), 0n)
   const rows = items.map((item, index) => ({
