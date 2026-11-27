@@ -87,6 +87,9 @@ function ExpenseScreenContent({ client, userId, trip, expenseId }: ContentProps)
   const navigate = useNavigate()
   // Fixa "hoje" no primeiro render: o padrão da data não muda se a tela re-renderizar.
   const [today] = useState(() => new Date())
+  // Id da despesa nova, gerado uma vez por formulário e reenviado em toda tentativa: um
+  // reenvio depois de timeout não duplica a despesa (create_expense com p_expense_id).
+  const [newExpenseId] = useState(() => crypto.randomUUID())
   const backTo = `/viagens/${trip.id}/financeiro`
 
   if (finance.status === 'loading') {
@@ -155,7 +158,7 @@ function ExpenseScreenContent({ client, userId, trip, expenseId }: ContentProps)
     const input = toInput(values)
     const result = expense
       ? await updateExpense(client, expense.id, input)
-      : await createExpense(client, trip.id, input)
+      : await createExpense(client, trip.id, newExpenseId, input)
     if (!result.ok) return { ok: false, message: financeErrorMessage(result.reason, result.code) }
     void navigate(backTo, { replace: true })
     return { ok: true }

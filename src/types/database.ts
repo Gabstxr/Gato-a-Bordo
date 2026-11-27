@@ -19,6 +19,9 @@
 // Conta conjunta: create_expense/update_expense aceitam p_paid_by_household_id (opcional,
 // default null). Para despesa individual, OMITA o parâmetro (o tipo não aceita null);
 // update_expense sem ele grava paid_by_household_id = null.
+// create_expense aceita p_expense_id (opcional, migration 20261203000001): id gerado no cliente
+// e reenviado em toda tentativa; o reenvio igual devolve o mesmo id sem duplicar, o diferente
+// dá expense_already_saved, e id de outra viagem ou autor dá expense_id_conflict.
 // Capa: cover_path (upload) e cover_url (Unsplash) são exclusivos; ao trocar de fonte, zere a
 // outra no mesmo update. cover_url exige cover_credit_name e cover_credit_url.
 // Lugares (trip_places): insert/update/delete direto por owner/editor; membros leem. O Insert e
@@ -718,6 +721,7 @@ export type Database = {
           p_amount_cents: number
           p_category: string
           p_description: string
+          p_expense_id?: string
           p_paid_by: string
           p_paid_by_household_id?: string
           p_split_mode: Database['public']['Enums']['expense_split_mode']

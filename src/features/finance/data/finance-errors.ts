@@ -34,6 +34,8 @@ const SERVER_CODES = [
   'settlement_not_found',
   'not_settlement_recipient',
   'settlement_already_confirmed',
+  'expense_already_saved',
+  'expense_id_conflict',
 ] as const
 
 type ServerCode = (typeof SERVER_CODES)[number]
@@ -113,6 +115,10 @@ const CODE_MESSAGES: Record<Exclude<FinanceErrorKey, 'unknown'>, string> = {
     'Só quem recebeu o pagamento pode confirmá-lo. Se essa pessoa saiu da viagem, o dono pode confirmar.',
   settlement_already_confirmed:
     'Este pagamento já foi confirmado. Atualize a página para ver os saldos atuais.',
+  expense_already_saved:
+    'Esta despesa já foi salva numa tentativa anterior. Volte ao financeiro para conferir e, se precisar, edite a despesa.',
+  expense_id_conflict:
+    'Não foi possível salvar esta despesa. Volte ao financeiro e registre-a de novo.',
   duplicate_household_name:
     'Já existe um grupo com este nome nesta viagem. Escolha um nome diferente.',
   not_allowed:

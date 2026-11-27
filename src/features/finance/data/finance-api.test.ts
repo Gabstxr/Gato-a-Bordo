@@ -29,6 +29,7 @@ const HOUSEHOLD_ID = '22222222-2222-4222-8222-222222222222'
 const EXPENSE_ID = '33333333-3333-4333-8333-333333333333'
 const SETTLEMENT_ID = '44444444-4444-4444-8444-444444444444'
 const PENDING_ID = '55555555-5555-4555-8555-555555555555'
+const NEW_EXPENSE_ID = '66666666-6666-4666-8666-666666666666'
 
 const PATHS = {
   members: '/rest/v1/trip_members',
@@ -372,12 +373,13 @@ describe('createExpense / updateExpense', () => {
       { method: 'POST', path: PATHS.createExpense, respond: { status: 200, body: EXPENSE_ID } },
     ])
 
-    expect(await createExpense(testClient(fetch), TRIP_ID, buildInput())).toEqual({
+    expect(await createExpense(testClient(fetch), TRIP_ID, NEW_EXPENSE_ID, buildInput())).toEqual({
       ok: true,
       id: EXPENSE_ID,
     })
     expect(calledRoutes(fetch)).toEqual([`POST ${PATHS.createExpense}`])
     expect(requestBody(fetch)).toEqual({
+      p_expense_id: NEW_EXPENSE_ID,
       p_trip_id: TRIP_ID,
       p_paid_by: CAIO,
       p_amount_cents: 30000,
@@ -397,7 +399,7 @@ describe('createExpense / updateExpense', () => {
     const fetch = fakeFetch([
       { method: 'POST', path: PATHS.createExpense, respond: { status: 200, body: EXPENSE_ID } },
     ])
-    await createExpense(testClient(fetch), TRIP_ID, {
+    await createExpense(testClient(fetch), TRIP_ID, NEW_EXPENSE_ID, {
       ...buildInput(),
       paidBy: ANA,
       paidByHouseholdId: HOUSEHOLD_ID,
@@ -444,7 +446,9 @@ describe('createExpense / updateExpense', () => {
         respond: { status: 400, body: { code: 'P0001', message: 'split_sum_mismatch' } },
       },
     ])
-    expect(await createExpense(testClient(mismatch), TRIP_ID, buildInput())).toEqual({
+    expect(
+      await createExpense(testClient(mismatch), TRIP_ID, NEW_EXPENSE_ID, buildInput()),
+    ).toEqual({
       ok: false,
       reason: 'server',
       code: 'split_sum_mismatch',
@@ -465,11 +469,13 @@ describe('createExpense / updateExpense', () => {
     const offline = fakeFetch([
       { method: 'POST', path: PATHS.createExpense, respond: 'network-error' },
     ])
-    expect(await createExpense(testClient(offline), TRIP_ID, buildInput())).toEqual({
-      ok: false,
-      reason: 'network',
-      code: 'unknown',
-    })
+    expect(await createExpense(testClient(offline), TRIP_ID, NEW_EXPENSE_ID, buildInput())).toEqual(
+      {
+        ok: false,
+        reason: 'network',
+        code: 'unknown',
+      },
+    )
   })
 })
 

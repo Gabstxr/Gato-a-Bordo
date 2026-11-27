@@ -270,14 +270,21 @@ function runRpc(
   return run(context, write, (id): { ok: true; id: string } => ({ ok: true, id }))
 }
 
-/** Cria a despesa e suas partes (RPC atômica, só owner/editor). Devolve o id. */
+/**
+ * Cria a despesa e suas partes (RPC atômica, só owner/editor). Devolve o id.
+ * `expenseId` é gerado no cliente (`crypto.randomUUID()`) e reaproveitado em todo reenvio do
+ * mesmo formulário: o banco devolve a despesa já gravada em vez de duplicá-la, e recusa com
+ * `expense_already_saved` se os dados mudaram desde a tentativa que gravou.
+ */
 export function createExpense(
   client: TripbookClient,
   tripId: string,
+  expenseId: string,
   input: ExpenseInput,
 ): Promise<FinanceCreateResult> {
   return runRpc('finance:create-expense', () =>
     client.rpc('create_expense', {
+      p_expense_id: expenseId,
       p_trip_id: tripId,
       p_paid_by: input.paidBy,
       p_amount_cents: input.amountCents,

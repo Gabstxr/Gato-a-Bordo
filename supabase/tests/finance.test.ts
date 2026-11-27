@@ -611,7 +611,7 @@ describe('update_expense', () => {
 
   it('create_expense trava a linha do autor em trip_members (FOR SHARE) ao checar o papel', async () => {
     const src = await functionSource(
-      'public.create_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid)',
+      'public.create_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid, uuid)',
     )
     const memberLock = src.search(
       /from public\.trip_members \w+ where [^;]*\.user_id = v_uid [^;]*\.role in \('owner', 'editor'\) for share;/,

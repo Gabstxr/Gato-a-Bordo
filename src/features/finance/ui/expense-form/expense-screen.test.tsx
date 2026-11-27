@@ -98,6 +98,19 @@ function renderScreen(
   return { fetch, router }
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+/** Corpo de cada chamada à RPC, na ordem. */
+function rpcBodies(fetch: ReturnType<typeof fakeFetch>, name: string): unknown[] {
+  return fetch.mock.calls
+    .filter(([input]) =>
+      new URL(input instanceof Request ? input.url : String(input)).pathname.endsWith(
+        `/rpc/${name}`,
+      ),
+    )
+    .map(([, init]) => (typeof init?.body === 'string' ? JSON.parse(init.body) : undefined))
+}
+
 function rpcBody(fetch: ReturnType<typeof fakeFetch>, name: string): unknown {
   const call = fetch.mock.calls.find(([input]) =>
     new URL(input instanceof Request ? input.url : String(input)).pathname.endsWith(`/rpc/${name}`),
@@ -180,6 +193,7 @@ describe('ExpenseScreen: nova despesa', () => {
     })
     expect(calledRoutes(fetch)).toContain('POST /rest/v1/rpc/create_expense')
     expect(rpcBody(fetch, 'create_expense')).toEqual({
+      p_expense_id: expect.stringMatching(UUID_RE),
       p_trip_id: TRIP_ID,
       p_paid_by: CAIO,
       p_amount_cents: 30000,
@@ -225,6 +239,41 @@ describe('ExpenseScreen: nova despesa', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/fora do período permitido/)
     expect(screen.getByLabelText('Descrição')).toHaveValue('Jantar')
     expect(screen.getByRole('button', { name: 'Registrar despesa' })).toBeEnabled()
+  })
+
+  it('reenvio depois de falha de rede manda o mesmo p_expense_id (não duplica)', async () => {
+    const user = userEvent.setup()
+    const { fetch } = renderScreen([
+      ...financeRoutes('owner'),
+      { method: 'POST', path: '/rest/v1/rpc/create_expense', respond: 'network-error' },
+    ])
+    await fillBasics(user)
+    const submit = screen.getByRole('button', { name: 'Registrar despesa' })
+    await user.click(submit)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await waitFor(() => expect(submit).toBeEnabled())
+    await user.click(submit)
+
+    await waitFor(() => expect(rpcBodies(fetch, 'create_expense')).toHaveLength(2))
+    const [first, second] = rpcBodies(fetch, 'create_expense') as { p_expense_id: string }[]
+    expect(first?.p_expense_id).toMatch(UUID_RE)
+    expect(second?.p_expense_id).toBe(first?.p_expense_id)
+  })
+
+  it('expense_already_saved explica que a despesa já foi salva', async () => {
+    const user = userEvent.setup()
+    renderScreen([
+      ...financeRoutes('owner'),
+      {
+        method: 'POST',
+        path: '/rest/v1/rpc/create_expense',
+        respond: { status: 400, body: { message: 'expense_already_saved', code: 'P0001' } },
+      },
+    ])
+    await fillBasics(user)
+    await user.click(screen.getByRole('button', { name: 'Registrar despesa' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/já foi salva numa tentativa anterior/)
   })
 
   it('leitor vê a explicação de permissão, sem formulário', async () => {
