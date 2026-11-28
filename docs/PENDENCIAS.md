@@ -11,7 +11,7 @@
   - 2.2, 2.4 e 2.5 decididos (item 4.5).
   - 3.6 validado no app (item 4.7).
 - **Abertos:**
-  - Pendências confirmadas: 1.2 a 1.4, 1.6 e 1.7 (1.5 concluído em 28/11/2026, item 4.9).
+  - Pendências confirmadas: 1.3, 1.4, 1.6 e 1.7 (1.5 concluído em 28/11/2026, item 4.9; 1.2 implementado em 28/11/2026, item 4.10, falta aplicar a migration).
   - Decisões do produto: 2.1, 2.3 e 2.6 a 2.8.
   - Verificações: 3.1 a 3.5 e 3.8.
 - **Fechados nesta data:**
@@ -48,21 +48,7 @@ Concluído em 27/11/2026 (commit `6a75040`; migration `20261203000001` aplicada)
 
 ### 1.2 Criação de viagem não é idempotente
 
-- **Descrição:** o INSERT em `trips` não envia `id`. Um timeout seguido de reenvio pode criar a viagem duas vezes.
-- **Módulo:** Viagens (frontend; banco só se a API não aceitar `id` no INSERT).
-- **Prioridade:** média.
-- **Dependências:**
-  - Conferir se o grant de INSERT em `trips` aceita a coluna `id`.
-  - Se não aceitar, fazer uma nova migration antes do frontend.
-- **Origem:**
-  - `docs/banco.md`, "Duplicação ao criar viagem".
-  - `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3.
-  - Conferido em `src/features/trips/trips-api.ts:156-172`: o objeto `insert` não tem `id`.
-- **Concluído quando:**
-  - O cliente gera o `id`.
-  - O reenvio com o mesmo `id` não cria uma segunda viagem: o 23505 na pkey conta como "já criada", como no Diário.
-  - Há teste cobrindo o reenvio.
-  - `docs/banco.md` foi atualizado.
+Implementado em 28/11/2026 (migration `20261205000001`, **ainda não aplicada**). Ver o item 4.10. Falta aplicar a migration no projeto ligado e, depois, publicar o frontend.
 
 ### 1.3 Testes de concorrência com duas conexões
 
@@ -404,7 +390,7 @@ Itens com evidência registrada. A coluna "Validação" diz o que foi verificado
   - O frontend ainda não foi publicado. O frontend antigo continua funcionando com o banco novo, porque o parâmetro é opcional.
 - **Origem:**
   - Item 1.1.
-  - `docs/banco.md`, "Duplicação ao criar viagem".
+  - `docs/banco.md`, "Criação de viagem idempotente" (antes "Duplicação ao criar viagem").
   - `docs/financeiro.md`, "Criação idempotente".
 - **Validação local (27/11/2026):**
   - `supabase/tests/idempotent-expense.test.ts`: 12 testes passaram. Cobrem reenvio igual, reenvio diferente (inclusive modo, cotas, conta conjunta e parte repetida), conflito, viewer e não membro, chamada antiga, privilégios e a fonte do caminho de corrida.
@@ -427,3 +413,21 @@ Itens com evidência registrada. A coluna "Validação" diz o que foi verificado
   - O resultado bate com o arquivo escrito à mão: o tipo só muda no `get_trip_invite`, onde o ajuste foi reaplicado. As outras diferenças são de formatação ou de ordem dos campos.
 - **Validação (28/11/2026):** `npm run typecheck` sem erros; `npm test` com 1754 testes passando (1754).
 - **Ao regenerar:** reaplicar o ajuste e os comentários do topo do arquivo (ver `docs/banco.md`, "Tipos gerados").
+
+### 4.10 Viagem idempotente (antigo 1.2)
+
+- **Descrição:** a tela Nova viagem gera o `id` da viagem uma vez (`crypto.randomUUID()`) e o reenvia em toda tentativa. O reenvio dá `23505 trips_pkey`, que o cliente trata como "já criada": regrava os campos com os valores atuais e segue para a capa. Detalhes em `docs/banco.md`, "Criação de viagem idempotente".
+- **Módulo:** Viagens (banco e frontend).
+- **Implementação (28/11/2026):**
+  - O grant de INSERT em `trips` não aceitava `id` (`20261120000001`, linha 316). A migration nova `20261205000001_idempotent_create_trip.sql` concede `insert (id)` e faz `trips_enforce_creator_limit` deixar id já existente para a pkey (sem isso, quem estava em 200 viagens recebia `too_many_trips` no reenvio).
+  - Frontend: `createTrip(client, tripId, values, cover)` em `src/features/trips/trips-api.ts`; id guardado em `src/pages/new-trip-page.tsx`.
+  - Commit no branch `claude/trip-idempotente-bb9900`, sem push.
+- **Validação local (28/11/2026):**
+  - `supabase/tests/idempotent-trip.test.ts` (PGlite): 7 testes passaram. Cobrem id do cliente, reenvio (23505 sem segunda viagem), id de viagem alheia, reenvio no limite de 200, RLS de `created_by`, anon e `id` sem UPDATE.
+  - `src/features/trips/trips-api.test.ts`: reenvio depois de falha de rede com o mesmo id, regravação dos campos, capa no reenvio, linha invisível e 23505 em outra constraint.
+  - `src/pages/new-trip-page.test.tsx`: dois envios na mesma tela mandam o mesmo id.
+  - `npm test`: 1766 testes passaram, em 108 arquivos. `npm run typecheck`, `npm run lint` e `npm run format:check`: sem erros.
+- **Não verificado:**
+  - A migration não foi aplicada no projeto ligado (`db push` exige autorização do usuário). **Aplicar antes de publicar o frontend**: sem ela, o INSERT com `id` dá `42501 permission denied`.
+  - Corrida real entre dois envios simultâneos do mesmo id (o PGlite tem uma conexão só). Ver o item 1.3.
+  - Não conferido no navegador.
