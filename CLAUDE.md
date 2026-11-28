@@ -28,7 +28,7 @@ src/
   lib/               # supabase.ts, money.ts, dates.ts e utilitários
   pages/             # páginas/rotas
   test/              # setup do Vitest e fakes
-  types/database.ts  # tipos do banco (hoje escritos à mão; regenerar com `npm run db:types`)
+  types/database.ts  # tipos do banco (gerados pelo `supabase gen types` + ajuste de `get_trip_invite`; ver docs/banco.md)
 supabase/
   migrations/        # migrations SQL versionadas (todas aplicadas no projeto ligado)
   tests/             # harness PGlite + testes de RLS, Storage e Realtime
