@@ -1,0 +1,11 @@
+# Deploy no Netlify. As variáveis VITE_* ficam no painel (Site configuration → Environment variables).
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# SPA: qualquer rota (/viagens, /redefinir-senha…) abre o index.html e o React Router decide.
+# Arquivos que existem em dist/ (assets, favicon) são servidos antes desta regra.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

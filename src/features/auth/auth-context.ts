@@ -13,6 +13,14 @@ export type AuthState =
 
 export type SignInResult = { ok: true } | { ok: false; message: string }
 
+/** Resultado das ações de senha: sucesso ou mensagem já traduzida. */
+export type AuthActionResult = { ok: true } | { ok: false; message: string }
+
+export interface ChangePasswordInput {
+  currentPassword: string
+  newPassword: string
+}
+
 export type SignUpResult =
   { ok: true; needsEmailConfirmation: boolean } | { ok: false; message: string }
 
@@ -30,6 +38,17 @@ export type AuthContextValue = AuthState & {
   signUp: (input: SignUpInput) => Promise<SignUpResult>
   /** Encerra a sessão. Retorna `false` se o servidor recusou. */
   signOut: () => Promise<boolean>
+  /** Envia o e-mail de "esqueci a senha" com link para `/redefinir-senha`. */
+  requestPasswordReset: (email: string) => Promise<AuthActionResult>
+  /** Conta: confere a senha atual e troca pela nova. */
+  changePassword: (input: ChangePasswordInput) => Promise<AuthActionResult>
+  /** Link de recuperação: define a senha nova sem pedir a atual (só com `recovering`). */
+  setNewPassword: (newPassword: string) => Promise<AuthActionResult>
+  /**
+   * `true` depois que a pessoa abriu o link de "esqueci a senha" neste navegador (evento
+   * `PASSWORD_RECOVERY`); volta a `false` ao definir a senha ou sair.
+   */
+  recovering: boolean
 }
 
 /**

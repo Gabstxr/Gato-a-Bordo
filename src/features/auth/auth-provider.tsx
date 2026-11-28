@@ -8,7 +8,9 @@ import { supabase, type TripbookClient } from '@/lib/supabase'
 import {
   AuthContext,
   type AuthContextValue,
+  type AuthActionResult,
   type AuthState,
+  type ChangePasswordInput,
   type SignInInput,
   type SignInResult,
   type SignUpInput,
@@ -36,6 +38,8 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
       : { status: 'unconfigured', client: null, session: null, user: null },
   )
 
+  const [recovering, setRecovering] = useState(false)
+
   useEffect(() => {
     if (!client) return
     // INITIAL_SESSION chega logo após a inscrição com a sessão salva (ou null).
@@ -44,7 +48,12 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
       // do setState, então o efeito da página de convite (que regrava o token do hash ao ficar
       // deslogada) acontece depois e continua valendo. INITIAL_SESSION sem sessão não limpa:
       // é o retorno do login/confirmação de e-mail com o convite pendente.
-      if (event === 'SIGNED_OUT') clearPendingInvite()
+      if (event === 'SIGNED_OUT') {
+        clearPendingInvite()
+        setRecovering(false)
+      }
+      // Link de "esqueci a senha" aberto neste navegador (PKCE): libera definir a senha nova.
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
       setState(stateFor(client, session))
     })
     return () => {
@@ -104,9 +113,94 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
     }
   }, [client])
 
+  const requestPasswordReset = useCallback(
+    async (email: string): Promise<AuthActionResult> => {
+      if (!client) return { ok: false, message: GENERIC_AUTH_ERROR }
+      try {
+        // O Supabase responde igual com ou sem conta para o e-mail: não revela quem tem conta.
+        const { error } = await client.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/redefinir-senha`,
+        })
+        return error ? { ok: false, message: translateAuthError(error) } : { ok: true }
+      } catch (error) {
+        reportError(error, 'auth:reset-request')
+        return { ok: false, message: GENERIC_AUTH_ERROR }
+      }
+    },
+    [client],
+  )
+
+  const updatePassword = useCallback(
+    async (newPassword: string, context: string): Promise<AuthActionResult> => {
+      if (!client) return { ok: false, message: GENERIC_AUTH_ERROR }
+      try {
+        const { error } = await client.auth.updateUser({ password: newPassword })
+        return error ? { ok: false, message: translateAuthError(error) } : { ok: true }
+      } catch (error) {
+        reportError(error, context)
+        return { ok: false, message: GENERIC_AUTH_ERROR }
+      }
+    },
+    [client],
+  )
+
+  const email = state.status === 'signed-in' ? (state.user.email ?? null) : null
+  const changePassword = useCallback(
+    async ({ currentPassword, newPassword }: ChangePasswordInput): Promise<AuthActionResult> => {
+      if (!client || email === null) return { ok: false, message: GENERIC_AUTH_ERROR }
+      try {
+        // Confere a senha atual: quem pega o aparelho com a sessão aberta não troca a senha.
+        const { error } = await client.auth.signInWithPassword({ email, password: currentPassword })
+        if (error) {
+          const wrong =
+            error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message)
+          return {
+            ok: false,
+            message: wrong ? 'Senha atual incorreta.' : translateAuthError(error),
+          }
+        }
+      } catch (error) {
+        reportError(error, 'auth:change-password')
+        return { ok: false, message: GENERIC_AUTH_ERROR }
+      }
+      return updatePassword(newPassword, 'auth:change-password')
+    },
+    [client, email, updatePassword],
+  )
+
+  const setNewPassword = useCallback(
+    async (newPassword: string): Promise<AuthActionResult> => {
+      if (!recovering) {
+        return { ok: false, message: 'Este link não vale mais. Peça outro em "Esqueci a senha".' }
+      }
+      const result = await updatePassword(newPassword, 'auth:recovery')
+      if (result.ok) setRecovering(false)
+      return result
+    },
+    [recovering, updatePassword],
+  )
+
   const value = useMemo<AuthContextValue>(
-    () => ({ ...state, signIn, signUp, signOut }),
-    [state, signIn, signUp, signOut],
+    () => ({
+      ...state,
+      signIn,
+      signUp,
+      signOut,
+      requestPasswordReset,
+      changePassword,
+      setNewPassword,
+      recovering,
+    }),
+    [
+      state,
+      signIn,
+      signUp,
+      signOut,
+      requestPasswordReset,
+      changePassword,
+      setNewPassword,
+      recovering,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

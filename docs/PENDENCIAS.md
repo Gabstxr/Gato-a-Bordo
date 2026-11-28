@@ -10,10 +10,10 @@
   - 1.1 implementado e validado no banco real (itens 3.9 e 4.8).
   - 2.2, 2.4 e 2.5 decididos (item 4.5).
   - 3.6 validado no app (item 4.7).
-  - Pendências confirmadas: 1.2 (falta aplicar a migration `20261205000001`, item 4.10), 1.3, 1.4, 1.6, 1.8 e 1.9. Fechados em 28/11/2026: 1.5 (item 4.9) e 1.7 (item 4.11).
-  - Pendências confirmadas: 1.3, 1.4 e 1.6 (1.5 concluído em 28/11/2026, item 4.9; 1.2 implementado em 28/11/2026, item 4.10, falta aplicar a migration; 1.7 fechado em 28/11/2026, item 4.11).
-  - Decisões do produto: 2.1, 2.3 e 2.6 a 2.8.
-  - Verificações: 3.1 a 3.5 e 3.8.
+- **Abertos:**
+  - Pendências confirmadas: 1.2 (falta aplicar a migration `20261205000001`, item 4.10), 1.3, 1.4, 1.6, 1.8, 1.9, 1.10 (excluir conta) e 1.11 (editar viagem). Fechados em 28/11/2026: 1.5 (item 4.9) e 1.7 (item 4.11).
+  - Decisões do produto: nenhuma aberta. 2.1, 2.3 e 2.6 a 2.10 decididas em 28/11/2026 (item 4.12); 2.9 e 2.10 (senha) implementadas (item 4.13).
+  - Verificações: 3.2 a 3.4 e 3.8 (3.1 e 3.5 concluídos em 28/11/2026).
 - **Fechados nesta data:**
   - 1.1, implementado e validado.
   - 2.2, 2.4 e 2.5, decididos.
@@ -126,27 +126,31 @@ Concluído em 28/11/2026. Ver o item 4.11.
 - **Prioridade:** média.
 - **Concluído quando:** o produto percorre Financeiro, Roteiro, Lugares, Diário, Pessoas, convite e login e aprova os textos (ou pede ajustes).
 
+### 1.10 Excluir conta (decisão 2.1)
+
+- **Descrição:** botão "Excluir minha conta" na Conta, com confirmação digitando o e-mail.
+  - Viagens que a pessoa criou passam para o membro mais antigo (editor antes de viewer). Viagem sem mais ninguém é apagada com tudo dela (despesas, lugares, roteiro, diário, capa e fotos).
+  - Histórico financeiro fica: o perfil é anonimizado ("Pessoa que saiu", sem e-mail), e despesas, partes e acertos continuam apontando para o mesmo id, para os saldos dos outros não mudarem.
+  - O login é apagado por uma Edge Function com `service_role` (nunca no frontend), depois da RPC que transfere e anonimiza.
+- **Módulo:** Auth, Viagens, Financeiro (banco, Edge Function e frontend).
+- **Prioridade:** alta (LGPD).
+- **Dependências:** migration nova (trocar os `ON DELETE RESTRICT` que impedem, ou manter a linha de `auth.users`/`profiles` anonimizada), Edge Function e deploy dela pelo usuário.
+- **Concluído quando:** a pessoa exclui a conta nos casos "criou viagem com outros", "viagem só dela" e "tem histórico financeiro"; os saldos dos outros não mudam; há testes de RLS/RPC no PGlite e da tela.
+
+### 1.11 Tela de editar viagem (decisão 2.7)
+
+- **Descrição:** owner e editor editam nome, destino, datas, orçamento e capa. A moeda só muda enquanto não houver despesa (`currency_locked` já traduzido).
+- **Módulo:** Viagens (frontend; o banco já permite).
+- **Prioridade:** média.
+- **Concluído quando:** a tela tem estados de carregando, erro e sucesso, trata `currency_locked`, e há testes.
+
 ---
 
 ## 2. Precisa de decisão do produto
 
 ### 2.1 Excluir conta (LGPD)
 
-- **Descrição:** a exclusão é bloqueada para quem criou viagens (`trips.created_by ON DELETE RESTRICT`) e para quem tem movimentação financeira (`member_has_finance`; `confirmed_by` também é `ON DELETE RESTRICT`). Opções registradas: anonimizar o perfil, transferir a posse ou apagar as viagens.
-- **Módulo:** Auth, Viagens, Financeiro (banco).
-- **Prioridade:** alta. É um problema de LGPD.
-- **Dependências:**
-  - Decisão do produto.
-  - Depois: migration, tela e testes de RLS.
-  - Relaciona-se com o item 2.2.
-- **Origem:**
-  - `docs/banco.md`: "Excluir conta".
-  - `docs/financeiro.md`: `confirmed_by ON DELETE RESTRICT`.
-  - `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3.
-- **Concluído quando:**
-  - A decisão está registrada em `docs/banco.md`.
-  - Um usuário consegue excluir a conta nos casos com viagem criada e com histórico financeiro.
-  - Testes cobrem os dois casos.
+Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Falta implementar: item 1.10.
 
 ### 2.2 Saída de membro com histórico financeiro
 
@@ -154,15 +158,7 @@ Decidido em 27/11/2026: a saída continua bloqueada. Ver o item 4.5.
 
 ### 2.3 Convite pendente guardado no navegador
 
-- **Descrição:** sem login, o token do convite fica no `localStorage` (`tripbook:pending-invite`) por 1 hora, no navegador e não na conta. Outra pessoa no mesmo navegador poderia vê-lo. O logout e o `SIGNED_OUT` limpam o token.
-- **Módulo:** Convites (frontend).
-- **Prioridade:** baixa.
-- **Dependências:** decisão do produto (aceitar o risco ou mudar o fluxo).
-- **Origem:**
-  - `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3.
-  - `docs/frontend.md`: "Sessão e convites".
-  - Conferido em `src/features/members/pending-invite.ts:6-8`.
-- **Concluído quando:** o risco foi registrado como aceito em `docs/frontend.md`, ou o fluxo foi alterado e testado.
+Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Risco aceito, registrado em `docs/frontend.md`, "Sessão e convites".
 
 ### 2.4 Despesa paga por viewer
 
@@ -174,30 +170,23 @@ Decidido em 27/11/2026: os dois padrões foram confirmados. Ver o item 4.5.
 
 ### 2.6 Chave do Unsplash exposta no bundle
 
-- **Descrição:** `VITE_UNSPLASH_ACCESS_KEY` vai no bundle, então terceiros podem esgotar a cota. A evolução registrada é um proxy numa Edge Function. Hoje é risco aceito.
-- **Módulo:** Viagens (capa).
-- **Prioridade:** baixa.
-- **Dependências:** decisão do produto e Edge Function.
-- **Origem:** `docs/financeiro.md`, "Risco aceito".
-- **Concluído quando:** o risco segue aceito e registrado, ou o proxy existe e a chave saiu do bundle (conferido no `dist/`).
+Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Risco aceito por enquanto; o proxy em Edge Function entra se a cota do Unsplash for esgotada.
 
 ### 2.7 Tela de editar viagem
 
-- **Descrição:** não há tela para editar a viagem. O banco já permite UPDATE por owner/editor, e o erro `currency_locked` só tem mensagem traduzida.
-- **Módulo:** Viagens (frontend).
-- **Prioridade:** baixa.
-- **Dependências:** decisão do produto sobre o escopo.
-- **Origem:** `docs/frontend.md`, "Erros traduzidos".
-- **Concluído quando:** a decisão foi registrada. Se a tela for feita, ela tem estados de carregando, erro e sucesso, trata `currency_locked` e tem testes.
+Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). A tela será feita: item 1.11.
 
 ### 2.8 Escrita do avatar
 
-- **Descrição:** o app não grava `profiles.avatar_url`, e o UPDATE da coluna foi revogado. Se houver avatar, é preciso criar o caminho de escrita: bucket próprio ou CHECK restrito ao host do Storage.
-- **Módulo:** Perfil (banco).
-- **Prioridade:** baixa.
-- **Dependências:** decisão do produto (se haverá avatar).
-- **Origem:** `docs/banco.md`, "Endurecimento de segurança".
-- **Concluído quando:** a decisão foi registrada. Se houver avatar, há migration com RLS e testes.
+Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Não haverá avatar por enquanto; o UPDATE de `avatar_url` continua revogado.
+
+### 2.9 Esqueci a senha
+
+Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Implementado em 28/11/2026: item 4.13.
+
+### 2.10 Alterar senha
+
+Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Implementado em 28/11/2026: item 4.13.
 
 ---
 
@@ -205,12 +194,7 @@ Decidido em 27/11/2026: os dois padrões foram confirmados. Ver o item 4.5.
 
 ### 3.1 Acesso público do Realtime desligado no painel
 
-- **Descrição:** é o passo 1 da conferência depois do push: em Realtime → Settings, desligar "Allow public access" para exigir canais privados. É passo do usuário no painel e não há registro de que foi feito.
-- **Módulo:** Tempo real (segurança).
-- **Prioridade:** alta.
-- **Dependências:** acesso do usuário ao painel do Supabase.
-- **Origem:** `docs/tempo-real.md`, "Conferência depois do push", passo 1.
-- **Concluído quando:** o usuário confirmou no painel e a data está registrada em `docs/tempo-real.md`.
+Concluído em 28/11/2026: o usuário mostrou Realtime → Settings com "Allow public access to channels" desligado. Registrado em `docs/tempo-real.md`.
 
 ### 3.2 Políticas e publicação do Realtime no projeto ligado
 
@@ -250,12 +234,7 @@ Decidido em 27/11/2026: os dois padrões foram confirmados. Ver o item 4.5.
 
 ### 3.5 Restrição da chave do Google Maps
 
-- **Descrição:** `VITE_GOOGLE_MAPS_API_KEY` vai no bundle e precisa de restrição por referrer e por API. Não há registro de que a restrição foi feita.
-- **Módulo:** Lugares.
-- **Prioridade:** alta.
-- **Dependências:** acesso do usuário ao console do Google Cloud.
-- **Origem:** `docs/financeiro.md`, "Risco aceito".
-- **Concluído quando:** o usuário confirmou as restrições de referrer e de API, e a data está registrada.
+Concluído em 28/11/2026: o usuário mostrou o Google Cloud (projeto tripbook, Credenciais) com as duas chaves restritas por referenciadores HTTP e a 2 APIs. O app usa a Maps JavaScript API e a Places API (biblioteca `places` em `src/lib/google-places.ts`). Resta ao usuário conferir que os referenciadores são só `http://localhost:5173/*` e o domínio do site, e apagar a chave que o app não usa.
 
 ### 3.6 Confirmação de pagamento no ambiente real
 
@@ -441,3 +420,22 @@ Itens com evidência registrada. A coluna "Validação" diz o que foi verificado
   - `code-reviewer`: nada Crítico nem Alto. Corrigidos os dois Médios e um Baixo: falha de chunk agora recarrega uma vez sozinha e, se repetir, mostra "O app foi atualizado. Recarregue para continuar." e registra com `reportError`; testes novos para chunk com erro e `aria-busy` (`src/app/route-loading.test.tsx`); esqueleto com aviso em `role="status"`. Ficaram como Baixo aceito: `waitForRouter` sem limite de tempo próprio e a repetição dos blocos `lazy` no router.
   - Depois do merge no `master`: `npm test` com 1772 testes (109 arquivos), `typecheck`, `lint`, `format:check` e `build` (principal 295,97 kB, sem o aviso) sem erros.
   - Conferido no navegador com o build de produção (`vite preview`): troca de página baixa o chunk sob demanda; carga direta em rota lazy funciona; `/viagens` sem sessão vai para `/entrar?para=%2Fviagens`; com o chunk de `/criar-conta` apagado do `dist`, a primeira falha recarrega a página e a segunda mostra a tela de erro com o aviso de app atualizado; "Tentar de novo" recupera depois que o arquivo volta. Não testado com leitor de tela nem com rede lenta.
+
+### 4.12 Decisões de produto (28/11/2026)
+
+O usuário delegou as decisões ao coordenador ("você faz a parte do código e decisões"). Revise e diga se alguma deve mudar.
+
+- **2.1 Excluir conta:** excluir de verdade o login e anonimizar o que outros usam. Viagens passam para o membro mais antigo; viagem só da pessoa é apagada; o histórico financeiro fica com o perfil anonimizado. Motivo: a LGPD pede a exclusão, e apagar despesas mudaria os saldos dos outros. Implementação: item 1.10.
+- **2.3 Convite no navegador:** risco aceito. O token fica só 1 hora, sai no logout e no `SIGNED_OUT`, e é preciso estar no mesmo navegador. Trocar por `sessionStorage` quebraria a volta pela confirmação de e-mail, que abre outra aba.
+- **2.6 Chave do Unsplash:** risco aceito por enquanto. A chave de acesso do Unsplash é pública por natureza (só lê fotos) e o pior caso é esgotar a cota; o proxy entra se isso acontecer.
+- **2.7 Editar viagem:** fazer a tela (item 1.11).
+- **2.8 Avatar:** sem avatar por enquanto; o app usa nomes e iniciais, e os gatos são a identidade visual.
+- **2.9 Esqueci a senha:** link por e-mail do Supabase Auth (PKCE), aberto no mesmo navegador do pedido; a resposta nunca diz se o e-mail tem conta; a página do link só libera o formulário com o evento `PASSWORD_RECOVERY`.
+- **2.10 Alterar senha:** na Conta, pedindo a senha atual antes de trocar, para quem pega o aparelho com a sessão aberta não conseguir.
+
+### 4.13 Esqueci a senha e alterar senha (antigos 2.9 e 2.10)
+
+- **Telas:** `/esqueci-senha` (link "Esqueci a senha" em Entrar), `/redefinir-senha` (destino do e-mail, fora do `RequireAuth`) e a seção "Senha" na Conta. Ações no `AuthProvider`: `requestPasswordReset`, `changePassword` e `setNewPassword`, com `recovering` no contexto.
+- **Validação local (28/11/2026):** `src/features/auth/password-flows.test.tsx` cobre pedido do link com `redirectTo`, senha atual errada, "mesma senha", recusa sem `PASSWORD_RECOVERY`, liberação e fechamento da recuperação, formulário e as duas páginas.
+- **Depende do usuário no painel do Supabase:** `/redefinir-senha` (local e produção) nas Redirect URLs, Site URL, modelo de e-mail "Reset Password" em português e SMTP próprio. Sem isso, o e-mail não sai ou o link volta para a Site URL.
+- **Não verificado:** envio real do e-mail e o link no projeto ligado.

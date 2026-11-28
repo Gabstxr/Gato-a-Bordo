@@ -20,6 +20,13 @@ Regras do app que valem para várias telas. Visual e componentes: [design-system
 
 - `signOut` e o evento `SIGNED_OUT` (sessão expirada, logout em outra aba) limpam o convite pendente (`clearPendingInvite`); `INITIAL_SESSION` sem sessão não limpa.
 
+## Senha
+
+- **Esqueci a senha:** `/esqueci-senha` chama `resetPasswordForEmail` com `redirectTo` para `/redefinir-senha`. A resposta é sempre "Se existir uma conta…", sem revelar quem tem conta. Com PKCE, o link só funciona no navegador em que o pedido foi feito.
+- **Link do e-mail:** `/redefinir-senha` fica fora do `RequireAuth`. O cliente troca o `code` por sessão e emite `PASSWORD_RECOVERY`; o `AuthProvider` guarda `recovering` e só então o formulário aparece (`setNewPassword`). Aberta com `?code=`, a página espera até 4 s pelo evento antes de dizer que o link não vale. Sessão comum sem o link não libera o formulário.
+- **Alterar senha (Conta):** `changePassword` confere a senha atual com `signInWithPassword` e depois chama `updateUser`. Erros novos traduzidos: `same_password`, `reauthentication_needed`, `session_not_found`.
+- **Convite pendente no navegador:** risco aceito em 28/11/2026 (PENDENCIAS 2.3 e 4.12).
+
 ## Roteiro (ordem dos itens)
 
 - Roteiro: ao criar ou mudar dia/horário, só o item salvo é encaixado na ordem cronológica (`planDayOrder`); "Ordenar por horário" ordena o dia inteiro.

@@ -1,7 +1,12 @@
 import { createClient, type Session } from '@supabase/supabase-js'
 import { vi } from 'vitest'
 
-import type { AuthContextValue, SignInResult, SignUpResult } from '@/features/auth/auth-context'
+import type {
+  AuthActionResult,
+  AuthContextValue,
+  SignInResult,
+  SignUpResult,
+} from '@/features/auth/auth-context'
 import type { TripbookClient } from '@/lib/supabase'
 import type { Database } from '@/types/database'
 
@@ -41,6 +46,10 @@ function actions() {
     signIn: vi.fn(async (): Promise<SignInResult> => ({ ok: true })),
     signUp: vi.fn(async (): Promise<SignUpResult> => ({ ok: true, needsEmailConfirmation: true })),
     signOut: vi.fn(async () => true),
+    requestPasswordReset: vi.fn(async (): Promise<AuthActionResult> => ({ ok: true })),
+    changePassword: vi.fn(async (): Promise<AuthActionResult> => ({ ok: true })),
+    setNewPassword: vi.fn(async (): Promise<AuthActionResult> => ({ ok: true })),
+    recovering: false,
   }
 }
 

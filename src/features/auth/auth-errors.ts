@@ -15,6 +15,9 @@ const BY_CODE: Record<string, string> = {
   over_request_rate_limit: 'Muitas tentativas seguidas. Aguarde um pouco e tente de novo.',
   over_email_send_rate_limit: 'Muitas tentativas seguidas. Aguarde um pouco e tente de novo.',
   signup_disabled: 'O cadastro de novas contas está desativado no momento.',
+  same_password: 'A senha nova precisa ser diferente da atual.',
+  reauthentication_needed: 'Por segurança, saia e entre de novo antes de trocar a senha.',
+  session_not_found: 'Sua sessão terminou. Entre de novo para continuar.',
 }
 
 /** Mensagens antigas do Auth que chegam sem `code`. */

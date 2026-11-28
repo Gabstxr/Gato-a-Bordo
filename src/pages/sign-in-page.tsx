@@ -59,7 +59,17 @@ export function SignInPage() {
           <Skeleton className="mt-5 h-12 w-full" />
         </div>
       ) : (
-        <SignInForm onSubmit={auth.signIn} />
+        <>
+          <SignInForm onSubmit={auth.signIn} />
+          <p className="mt-3 text-sm">
+            <Link
+              to="/esqueci-senha"
+              className="inline-flex min-h-11 items-center font-medium text-primary-ink underline-offset-4 hover:underline"
+            >
+              Esqueci a senha
+            </Link>
+          </p>
+        </>
       )}
     </AuthPageLayout>
   )

@@ -34,6 +34,19 @@ export const routes: RouteObject[] = [
         path: 'criar-conta',
         lazy: async () => ({ Component: (await import('@/pages/sign-up-page')).SignUpPage }),
       },
+      {
+        path: 'esqueci-senha',
+        lazy: async () => ({
+          Component: (await import('@/pages/forgot-password-page')).ForgotPasswordPage,
+        }),
+      },
+      // Destino do link do e-mail: a sessão chega pela URL, então fica fora do RequireAuth.
+      {
+        path: 'redefinir-senha',
+        lazy: async () => ({
+          Component: (await import('@/pages/reset-password-page')).ResetPasswordPage,
+        }),
+      },
       // Trata a sessão por conta própria: o token do convite nunca vai para a URL de /entrar.
       {
         path: 'convite',

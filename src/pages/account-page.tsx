@@ -1,4 +1,4 @@
-import { LogOut } from 'lucide-react'
+import { KeyRound, LogOut } from 'lucide-react'
 import { useState } from 'react'
 
 import { ErrorState } from '@/components/error-state'
@@ -12,6 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { isThemePreference, type ThemePreference } from '@/features/theme/theme'
 import { useTheme } from '@/features/theme/use-theme'
 import type { TripbookClient } from '@/lib/supabase'
+import type { ChangePasswordInput, AuthActionResult } from '@/features/auth/auth-context'
+import { PasswordChangeForm } from '@/features/auth/password-change-form'
 import { useAuth } from '@/features/auth/use-auth'
 import { useProfile } from '@/features/auth/use-profile'
 import { useDocumentTitle } from '@/hooks/use-document-title'
@@ -47,6 +49,70 @@ function AppearanceSetting() {
   )
 }
 
+/** Alterar senha: fechado por padrão; pede a senha atual antes de trocar. */
+function PasswordSetting({
+  onChangePassword,
+}: {
+  onChangePassword: (input: ChangePasswordInput) => Promise<AuthActionResult>
+}) {
+  const [open, setOpen] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  return (
+    <section aria-labelledby="account-password-title" className="mt-10 max-w-md">
+      <h2 id="account-password-title" className="eyebrow font-sans">
+        Senha
+      </h2>
+      {saved ? (
+        <p role="status" className="mt-3 text-[0.9375rem]">
+          Senha alterada.
+        </p>
+      ) : null}
+      {open ? (
+        <div className="mt-4">
+          <PasswordChangeForm
+            requireCurrent
+            submitLabel="Salvar senha nova"
+            onSubmit={(values) =>
+              onChangePassword({
+                currentPassword: values.currentPassword,
+                newPassword: values.password,
+              })
+            }
+            onDone={() => {
+              setOpen(false)
+              setSaved(true)
+            }}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            className="mt-2"
+            onClick={() => {
+              setOpen(false)
+            }}
+          >
+            Cancelar
+          </Button>
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-3"
+          onClick={() => {
+            setSaved(false)
+            setOpen(true)
+          }}
+        >
+          <KeyRound aria-hidden="true" />
+          Alterar senha
+        </Button>
+      )}
+    </section>
+  )
+}
+
 /** Rota protegida: só renderiza com sessão (ver `RequireAuth`). */
 export function AccountPage() {
   useDocumentTitle('Conta')
@@ -61,6 +127,7 @@ export function AccountPage() {
           userId={auth.user.id}
           email={auth.user.email ?? ''}
           onSignOut={auth.signOut}
+          onChangePassword={auth.changePassword}
         />
       ) : null}
     </PageContainer>
@@ -72,9 +139,16 @@ type AccountDetailsProps = {
   userId: string
   email: string
   onSignOut: () => Promise<boolean>
+  onChangePassword: (input: ChangePasswordInput) => Promise<AuthActionResult>
 }
 
-function AccountDetails({ client, userId, email, onSignOut }: AccountDetailsProps) {
+function AccountDetails({
+  client,
+  userId,
+  email,
+  onSignOut,
+  onChangePassword,
+}: AccountDetailsProps) {
   const { status, profile, retry } = useProfile(client, userId)
   const [signingOut, setSigningOut] = useState(false)
   const [signOutFailed, setSignOutFailed] = useState(false)
@@ -125,6 +199,8 @@ function AccountDetails({ client, userId, email, onSignOut }: AccountDetailsProp
       )}
 
       <AppearanceSetting />
+
+      <PasswordSetting onChangePassword={onChangePassword} />
 
       {signOutFailed ? (
         <FormAlert className="mt-6">Não conseguimos sair agora. Tente de novo.</FormAlert>

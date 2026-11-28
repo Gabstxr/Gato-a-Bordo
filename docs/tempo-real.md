@@ -19,7 +19,7 @@ Broadcast com Authorization (canais privados), não `postgres_changes`. O banco 
 - **Guardas da migration:** sem `realtime.messages` (Postgres fora do Supabase), só `NOTICE` e nenhuma política. A migration falha com `realtime_topic_missing` se `realtime.messages` existir sem `realtime.topic()`, com `realtime_policy_already_exists` se a política do Tripbook já existir, e com `realtime_permissive_select_policy_exists` se houver outra política **permissiva** de SELECT ou ALL para `anon`/`authenticated`/`public` em `realtime.messages`. Permissivas somam por OR e abririam todos os tópicos privados. Políticas restritivas, de INSERT ou de outros papéis não bloqueiam.
 - **Aplicar** (exige autorização do usuário): `npx supabase db push --remote`. Já aplicada no projeto ligado em 26/11/2026; vale para um projeto novo.
 - **Conferência depois do push** (projeto ligado: as checagens da migration passaram; o passo 1 é do usuário no painel):
-  1. No painel, em Realtime → Settings, desligar "Allow public access" para exigir canais privados.
+  1. No painel, em Realtime → Settings, desligar "Allow public access" para exigir canais privados. **Feito:** o usuário mostrou o painel em 28/11/2026 com "Allow public access to channels" desligado e o Realtime ligado.
   2. Conferir as políticas e as tabelas da publicação:
      ```sql
      select policyname, permissive, cmd, roles, qual
