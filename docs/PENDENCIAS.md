@@ -10,7 +10,7 @@
   - 1.1 implementado e validado no banco real (itens 3.9 e 4.8).
   - 2.2, 2.4 e 2.5 decididos (item 4.5).
   - 3.6 validado no app (item 4.7).
-- **Abertos:**
+  - Pendências confirmadas: 1.2 (falta aplicar a migration `20261205000001`, item 4.10), 1.3, 1.4, 1.6, 1.8 e 1.9. Fechados em 28/11/2026: 1.5 (item 4.9) e 1.7 (item 4.11).
   - Pendências confirmadas: 1.3, 1.4 e 1.6 (1.5 concluído em 28/11/2026, item 4.9; 1.2 implementado em 28/11/2026, item 4.10, falta aplicar a migration; 1.7 fechado em 28/11/2026, item 4.11).
   - Decisões do produto: 2.1, 2.3 e 2.6 a 2.8.
   - Verificações: 3.1 a 3.5 e 3.8.
@@ -437,4 +437,7 @@ Itens com evidência registrada. A coluna "Validação" diz o que foi verificado
   - `npm run build`: concluído sem o aviso de 500 kB. Maiores chunks: `index` 294,96 kB, `supabase` 217,55 kB, `new-trip-page` 170,23 kB, `schemas` (zod) 133,12 kB.
   - `npm test`: 1755 testes passaram, em 106 arquivos. Os testes do router e da barra de cadernos esperam o carregamento das rotas (`src/test/render-route.tsx`), e um teste novo cobre o esqueleto da primeira carga.
   - `npm run typecheck`, `npm run lint` e `npm run format:check`: sem erros.
-  - Não conferido no navegador.
+- **Revisão e ajustes (28/11/2026):**
+  - `code-reviewer`: nada Crítico nem Alto. Corrigidos os dois Médios e um Baixo: falha de chunk agora recarrega uma vez sozinha e, se repetir, mostra "O app foi atualizado. Recarregue para continuar." e registra com `reportError`; testes novos para chunk com erro e `aria-busy` (`src/app/route-loading.test.tsx`); esqueleto com aviso em `role="status"`. Ficaram como Baixo aceito: `waitForRouter` sem limite de tempo próprio e a repetição dos blocos `lazy` no router.
+  - Depois do merge no `master`: `npm test` com 1772 testes (109 arquivos), `typecheck`, `lint`, `format:check` e `build` (principal 295,97 kB, sem o aviso) sem erros.
+  - Conferido no navegador com o build de produção (`vite preview`): troca de página baixa o chunk sob demanda; carga direta em rota lazy funciona; `/viagens` sem sessão vai para `/entrar?para=%2Fviagens`; com o chunk de `/criar-conta` apagado do `dist`, a primeira falha recarrega a página e a segunda mostra a tela de erro com o aviso de app atualizado; "Tentar de novo" recupera depois que o arquivo volta. Não testado com leitor de tela nem com rede lenta.
