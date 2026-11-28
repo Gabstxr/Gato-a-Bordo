@@ -43,6 +43,6 @@ src/
   lib/                       # supabase.ts, money.ts, dates.ts, safe-redirect.ts, sanitize-image.ts, incomplete-data.ts
   pages/                     # páginas/rotas
   test/                      # setup do Vitest e fakes (fake-auth, fake-realtime, fake-image…)
-  types/database.ts          # tipos do banco (hoje escritos à mão; regenerar com `npm run db:types`)
+  types/database.ts          # tipos do banco (gerados pelo `supabase gen types`; ver docs/banco.md)
 supabase/tests/              # harness PGlite + testes de RLS, Storage e Realtime
 ```

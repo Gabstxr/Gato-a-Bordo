@@ -21,7 +21,7 @@ Modelo de dados, migrations por área, limites e erros estáveis, e como conecta
 - **Excluir conta:** `trips.created_by ON DELETE RESTRICT` impede apagar quem criou viagens. Falta decidir entre transferir a posse e apagar as viagens.
 - **Capas órfãs:** ao apagar uma viagem, a capa continua no Storage. A limpeza precisa de Edge Function ou job com `service_role`.
 - **Concorrência real no aceite:** o PGlite tem uma conexão só; o `FOR UPDATE` do `accept_trip_invite` precisa de um teste com duas conexões no Postgres local do Supabase CLI.
-- **Tipos escritos à mão:** em `get_trip_invite`, os campos da viagem são `string | null` (vêm nulos para convite inválido de não membro). O `gen types` marca como não nulos; reaplicar o ajuste depois de `npm run db:types`.
+- **Tipos gerados:** `src/types/database.ts` vem do `supabase gen types` (gerado do projeto ligado em 28/11/2026). Único ajuste manual: em `get_trip_invite`, os campos da viagem são `string | null` (vêm nulos para convite inválido de não membro), mas o `gen types` marca como não nulos. Ao regenerar, reaplique o ajuste e os comentários do topo do arquivo, e rode `npx prettier --write src/types/database.ts`. Sem Docker, gere do remoto (comando remoto: pedir autorização): `npx supabase gen types --lang typescript --remote --schema public > src/types/database.ts`.
 - **Duplicação ao criar viagem:** a criação de viagem não é idempotente; um timeout seguido de reenvio pode duplicar. Uma solução é gerar o `id` no cliente. A de despesa já é idempotente (ver `docs/financeiro.md`, migration `20261203000001`).
 
 ## Lugares (`supabase/migrations/20261127000001_trip_places.sql`, aplicada)
@@ -77,4 +77,4 @@ Limites e erros novos (todos `P0001`, `message` estável; triggers `SECURITY DEF
 2. Copiar `.env.example` para `.env.local` e preencher a URL e a anon key. Nunca usar a `service_role`.
 3. Aplicar as migrations, o que exige autorização explícita: `npx supabase link --project-ref <ref>` e depois `npx supabase db push --remote` (no Supabase CLI 3 o `db push` sem `--remote` mira o banco local; confira antes com `--dry-run`).
 4. Em Auth → URL Configuration, incluir `<origem>/entrar` nos redirects permitidos.
-5. Regenerar os tipos com `npm run db:types`, ou com `--project-id` no projeto remoto.
+5. Regenerar os tipos com `npm run db:types` (banco local), ou com `--remote` no projeto ligado; depois, reaplicar o ajuste de `get_trip_invite` (ver "Tipos gerados").

@@ -11,7 +11,7 @@
   - 2.2, 2.4 e 2.5 decididos (item 4.5).
   - 3.6 validado no app (item 4.7).
 - **Abertos:**
-  - Pendências confirmadas: 1.2 a 1.7.
+  - Pendências confirmadas: 1.2 a 1.4, 1.6 e 1.7 (1.5 concluído em 28/11/2026, item 4.9).
   - Decisões do produto: 2.1, 2.3 e 2.6 a 2.8.
   - Verificações: 3.1 a 3.5 e 3.8.
 - **Fechados nesta data:**
@@ -98,19 +98,7 @@ Concluído em 27/11/2026 (commit `6a75040`; migration `20261203000001` aplicada)
 
 ### 1.5 Tipos do banco escritos à mão
 
-- **Descrição:** `src/types/database.ts` não é gerado. Depois de `npm run db:types`, é preciso reaplicar o ajuste de `get_trip_invite`: campos da viagem `string | null`, porque vêm nulos para convite inválido de não membro.
-- **Módulo:** Banco e frontend (tipos).
-- **Prioridade:** média.
-- **Dependências:**
-  - `db:types` usa `--local`, que exige Supabase CLI e banco local (Docker).
-  - Alternativa: gerar com `--project-id` no projeto remoto.
-- **Origem:**
-  - `docs/banco.md`: "Tipos escritos à mão" e "Conectar a um projeto Supabase", passo 5.
-  - `docs/financeiro.md`: "Ordem de deploy obrigatória".
-  - `CLAUDE.md`: "Estrutura" e "Comandos".
-- **Concluído quando:**
-  - `src/types/database.ts` foi gerado pelo CLI, com o ajuste de nulos reaplicado e documentado no arquivo.
-  - `npm run typecheck` e `npm test` passam.
+Concluído em 28/11/2026. Ver o item 4.9.
 
 ### 1.6 Arquivos órfãos no Storage
 
@@ -429,3 +417,13 @@ Itens com evidência registrada. A coluna "Validação" diz o que foi verificado
   - A resposta trouxe o mesmo id (`b54847fd-5d2c-4de3-9769-11c647f913a1`). Depois de recarregar o Financeiro, a despesa aparece uma vez só.
   - Observação: o "Copy as fetch" do Chrome gera `credentials: "include"`, que o CORS do Supabase recusa ("Failed to fetch"). Para reenviar, troque por `"omit"`. O "Replay XHR" não existe para chamadas `fetch`.
 - **Não verificado:** a corrida entre duas chamadas simultâneas com o mesmo id, que passa pelo `unique_violation` de `expenses_pkey`. Ver o item 1.3.
+
+### 4.9 Tipos do banco gerados pelo CLI (antigo 1.5)
+
+- **Descrição:** `src/types/database.ts` agora vem do `supabase gen types`, com um único ajuste manual documentado no próprio arquivo: em `get_trip_invite`, os campos da viagem são `string | null` (vêm nulos para convite inválido de não membro).
+- **Módulo:** Banco e frontend (tipos).
+- **Como foi gerado (28/11/2026):**
+  - Sem Docker, o `npm run db:types` (`--local`) não roda. Com autorização do usuário, os tipos foram gerados do projeto ligado: `npx supabase gen types --lang typescript --remote=<ref> --schema public` (só leitura do schema), depois `npx prettier --write`.
+  - O resultado bate com o arquivo escrito à mão: o tipo só muda no `get_trip_invite`, onde o ajuste foi reaplicado. As outras diferenças são de formatação ou de ordem dos campos.
+- **Validação (28/11/2026):** `npm run typecheck` sem erros; `npm test` com 1754 testes passando (1754).
+- **Ao regenerar:** reaplicar o ajuste e os comentários do topo do arquivo (ver `docs/banco.md`, "Tipos gerados").

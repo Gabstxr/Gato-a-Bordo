@@ -1,9 +1,7 @@
-// Escrito à mão até o Supabase CLI estar disponível; regenerar com `npm run db:types`.
-// Corresponde a supabase/migrations/20261120000001_profiles_trips_members.sql,
-// 20261120000002_storage_trip_covers.sql, 20261124000001_trip_invites.sql e
-// 20261125000001_finance.sql, 20261126000001_joint_account_unsplash_cover.sql,
-// 20261127000001_trip_places.sql, 20261128000001_itinerary.sql e 20261129000001_journal.sql.
-// Formato de `supabase gen types typescript`.
+// Gerado por `supabase gen types typescript` (schema public); não edite à mão. Gerado em
+// 28/11/2026 do projeto ligado (`npx supabase gen types --lang typescript --remote --schema public`,
+// sem Docker para `npm run db:types`). Ao regenerar, reaplique os ajustes marcados com
+// "Ajuste manual" (hoje só get_trip_invite.Returns) e recoloque estes comentários.
 //
 // trip_invites.token_hash aparece no Row porque o gen types lista todas as colunas, mas a
 // leitura é NEGADA por GRANT de coluna: nunca selecione token_hash nem use `.select()` /
@@ -22,6 +20,8 @@
 // create_expense aceita p_expense_id (opcional, migration 20261203000001): id gerado no cliente
 // e reenviado em toda tentativa; o reenvio igual devolve o mesmo id sem duplicar, o diferente
 // dá expense_already_saved, e id de outra viagem ou autor dá expense_id_conflict.
+// settlements.confirmed_at/confirmed_by: confirmação de recebimento (sempre juntos); null =
+// pendente. O banco confirma sozinho quando quem registra é o recebedor; o cliente nunca envia.
 // Capa: cover_path (upload) e cover_url (Unsplash) são exclusivos; ao trocar de fonte, zere a
 // outra no mesmo update. cover_url exige cover_credit_name e cover_credit_url.
 // Lugares (trip_places): insert/update/delete direto por owner/editor; membros leem. O Insert e
@@ -48,7 +48,8 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
-  // Versão do PostgREST do projeto (vem do gen types); a biblioteca usa para tipar as consultas.
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: '14.18'
   }
@@ -345,8 +346,6 @@ export type Database = {
       settlements: {
         Row: {
           amount_cents: number
-          // Confirmação de recebimento (sempre juntos); null = pendente. O banco confirma sozinho
-          // quando quem registra é o recebedor; o cliente nunca envia estas colunas.
           confirmed_at: string | null
           confirmed_by: string | null
           created_at: string
@@ -708,10 +707,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      accept_trip_invite: {
-        Args: { p_token: string }
-        Returns: string
-      }
+      accept_trip_invite: { Args: { p_token: string }; Returns: string }
       confirm_settlement: {
         Args: { p_settlement_id: string }
         Returns: undefined
@@ -724,9 +720,9 @@ export type Database = {
           p_expense_id?: string
           p_paid_by: string
           p_paid_by_household_id?: string
+          p_spent_on: string
           p_split_mode: Database['public']['Enums']['expense_split_mode']
           p_splits: Json
-          p_spent_on: string
           p_trip_id: string
         }
         Returns: string
@@ -746,7 +742,7 @@ export type Database = {
         Args: { p_token: string }
         // Ajuste manual: o gen types marca colunas de RETURNS TABLE como não nulas, mas os
         // dados da viagem vêm null quando status ≠ 'valid' e o usuário não é membro.
-        // Reaplicar após `npm run db:types`.
+        // Reaplicar após regenerar.
         Returns: {
           already_member: boolean
           end_date: string | null
@@ -771,9 +767,9 @@ export type Database = {
           p_expense_id: string
           p_paid_by: string
           p_paid_by_household_id?: string
+          p_spent_on: string
           p_split_mode: Database['public']['Enums']['expense_split_mode']
           p_splits: Json
-          p_spent_on: string
         }
         Returns: string
       }
