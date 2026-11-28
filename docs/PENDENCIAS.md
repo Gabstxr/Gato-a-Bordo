@@ -11,7 +11,7 @@
   - 2.2, 2.4 e 2.5 decididos (item 4.5).
   - 3.6 validado no app (item 4.7).
 - **Abertos:**
-  - Pendências confirmadas: 1.3, 1.4, 1.6 e 1.7 (1.5 concluído em 28/11/2026, item 4.9; 1.2 implementado em 28/11/2026, item 4.10, falta aplicar a migration).
+  - Pendências confirmadas: 1.3, 1.4 e 1.6 (1.5 concluído em 28/11/2026, item 4.9; 1.2 implementado em 28/11/2026, item 4.10, falta aplicar a migration; 1.7 fechado em 28/11/2026, item 4.11).
   - Decisões do produto: 2.1, 2.3 e 2.6 a 2.8.
   - Verificações: 3.1 a 3.5 e 3.8.
 - **Fechados nesta data:**
@@ -103,16 +103,7 @@ Concluído em 28/11/2026. Ver o item 4.9.
 
 ### 1.7 Bundle principal acima de 500 kB
 
-- **Descrição:** o JS principal tem 1.180,15 kB (349,39 kB gzip). Falta code-splitting por rota.
-- **Módulo:** Frontend (build).
-- **Prioridade:** baixa.
-- **Dependências:** nenhuma.
-- **Origem:**
-  - `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3.
-  - Conferido com `npm run build` em 27/11/2026.
-- **Concluído quando:**
-  - `npm run build` termina sem o aviso de chunk acima de 500 kB, sem aumentar o limite do aviso.
-  - Testes e navegação continuam funcionando.
+Concluído em 28/11/2026. Ver o item 4.11.
 
 ### 1.8 Nome opcional do casal/família: migration aplicada, falta validar no app real
 
@@ -430,4 +421,20 @@ Itens com evidência registrada. A coluna "Validação" diz o que foi verificado
 - **Não verificado:**
   - A migration não foi aplicada no projeto ligado (`db push` exige autorização do usuário). **Aplicar antes de publicar o frontend**: sem ela, o INSERT com `id` dá `42501 permission denied`.
   - Corrida real entre dois envios simultâneos do mesmo id (o PGlite tem uma conexão só). Ver o item 1.3.
+  - Não conferido no navegador.
+
+### 4.11 Code-splitting por rota (antigo 1.7)
+
+- **Descrição:** o JS principal passou de 1.182,28 kB (348,78 kB gzip) para 294,96 kB (91,90 kB gzip), e o `build` não avisa mais de chunk acima de 500 kB. O limite do aviso não foi alterado.
+  - As páginas usam `lazy` no router (`src/app/router.tsx`) e viram chunks próprios. Ficam no JS principal só o Início, o 404, a página de erro, as guardas e o layout da viagem.
+  - Primeira carga direto numa rota lazy: esqueleto `PageLoading` (`HydrateFallback` da raiz). Na troca de página, a anterior fica na tela com `aria-busy` no `<main>` até o chunk chegar. Falha ao baixar o chunk cai no `errorElement` da raiz (`RouteErrorPage`, com "Tentar de novo" que recarrega).
+  - O zod saiu do caminho inicial: as regras do arquivo de capa foram para `src/features/trips/cover-file.ts` e os links de atribuição do Unsplash para `src/lib/unsplash-attribution.ts`.
+  - O Supabase ficou num chunk próprio (`supabase-*.js`, 217,55 kB, 56,25 kB gzip), via `codeSplitting.groups` em `vite.config.ts`. Ele é usado já na primeira tela e muda pouco entre deploys, então fica em cache.
+  - Primeira carga hoje: principal, `supabase`, `lib`, `dist` e `use-auth`, somando cerca de 658 kB (197 kB gzip), contra 1.182 kB (349 kB gzip) antes.
+- **Módulo:** Frontend (build).
+- **Cuidado:** use a forma função (`lazy: async () => ({ Component })`). A forma objeto (`lazy: { Component }`) faz o React Router apagar a função no objeto compartilhado de `routes`, e um segundo router (os testes) fica sem a página.
+- **Validação (28/11/2026):**
+  - `npm run build`: concluído sem o aviso de 500 kB. Maiores chunks: `index` 294,96 kB, `supabase` 217,55 kB, `new-trip-page` 170,23 kB, `schemas` (zod) 133,12 kB.
+  - `npm test`: 1755 testes passaram, em 106 arquivos. Os testes do router e da barra de cadernos esperam o carregamento das rotas (`src/test/render-route.tsx`), e um teste novo cobre o esqueleto da primeira carga.
+  - `npm run typecheck`, `npm run lint` e `npm run format:check`: sem erros.
   - Não conferido no navegador.

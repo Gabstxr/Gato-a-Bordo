@@ -7,7 +7,7 @@ import type { Database } from '@/types/database'
 
 import { mapTripRow, mapTripRows, type TripRow } from './trip-mapper'
 import type { TripFormValues } from './trip-form-schema'
-import { COVER_MAX_BYTES, coverExtension } from './trip-form-schema'
+import { COVER_MAX_BYTES, coverExtension } from './cover-file'
 import type { CoverChoice, Trip } from './types'
 
 export const TRIP_COVERS_BUCKET = 'trip-covers'

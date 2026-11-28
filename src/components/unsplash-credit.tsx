@@ -1,4 +1,4 @@
-import { UNSPLASH_HOME_URL } from '@/lib/unsplash'
+import { UNSPLASH_HOME_URL } from '@/lib/unsplash-attribution'
 import { cn } from '@/lib/utils'
 
 type UnsplashCreditProps = {

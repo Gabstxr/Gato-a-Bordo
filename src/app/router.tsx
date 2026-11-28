@@ -1,53 +1,60 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
 
+import { PageLoading } from '@/components/layout/page-loading'
 import { RequireAuth } from '@/features/auth/require-auth'
 import { IMPLEMENTED_NOTEBOOKS, TRIP_NOTEBOOKS } from '@/features/trips/trip-modules'
 import { TripRouteGuard } from '@/features/trips/trip-route-guard'
-import { AccountPage } from '@/pages/account-page'
 import { HomePage } from '@/pages/home-page'
-import { InvitePage } from '@/pages/invite-page'
-import { NewTripPage } from '@/pages/new-trip-page'
 import { NotFoundPage } from '@/pages/not-found-page'
 import { RouteErrorPage } from '@/pages/route-error-page'
-import { SignInPage } from '@/pages/sign-in-page'
-import { SignUpPage } from '@/pages/sign-up-page'
-import { TripEditExpensePage } from '@/pages/trip-edit-expense-page'
-import { TripEditItineraryItemPage } from '@/pages/trip-edit-itinerary-item-page'
-import { TripEditJournalEntryPage } from '@/pages/trip-edit-journal-entry-page'
-import { TripEditPlacePage } from '@/pages/trip-edit-place-page'
-import { TripJournalPage } from '@/pages/trip-journal-page'
-import { TripNewJournalEntryPage } from '@/pages/trip-new-journal-entry-page'
-import { TripItineraryPage } from '@/pages/trip-itinerary-page'
-import { TripNewItineraryItemPage } from '@/pages/trip-new-itinerary-item-page'
-import { TripFinancePage } from '@/pages/trip-finance-page'
 import { TripLayout } from '@/pages/trip-layout'
-import { TripNewExpensePage } from '@/pages/trip-new-expense-page'
-import { TripNewPlacePage } from '@/pages/trip-new-place-page'
 import { TripModulePlaceholder } from '@/pages/trip-module-placeholder'
-import { TripOverviewPage } from '@/pages/trip-overview-page'
-import { TripPeoplePage } from '@/pages/trip-people-page'
-import { TripPlacesPage } from '@/pages/trip-places-page'
-import { TripsPage } from '@/pages/trips-page'
 
 import { AppShell } from './app-shell'
 
+/**
+ * Início, 404, guardas e layout da viagem vão no JS principal; as demais páginas usam `lazy` e
+ * viram chunks próprios, baixados ao abrir a rota. Na troca de página, a anterior fica na tela
+ * até o chunk chegar (o AppShell marca o conteúdo como ocupado). Se o download falhar, o erro
+ * cai no `errorElement` da raiz.
+ */
 export const routes: RouteObject[] = [
   {
     element: <AppShell />,
     errorElement: <RouteErrorPage />,
+    // Primeira carga direto numa rota lazy: aparece antes de o AppShell existir.
+    HydrateFallback: PageLoading,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'entrar', element: <SignInPage /> },
-      { path: 'criar-conta', element: <SignUpPage /> },
+      {
+        path: 'entrar',
+        lazy: async () => ({ Component: (await import('@/pages/sign-in-page')).SignInPage }),
+      },
+      {
+        path: 'criar-conta',
+        lazy: async () => ({ Component: (await import('@/pages/sign-up-page')).SignUpPage }),
+      },
       // Trata a sessão por conta própria: o token do convite nunca vai para a URL de /entrar.
-      { path: 'convite', element: <InvitePage /> },
+      {
+        path: 'convite',
+        lazy: async () => ({ Component: (await import('@/pages/invite-page')).InvitePage }),
+      },
       {
         // Exigem sessão; sem ela, /entrar?para=<caminho>.
         element: <RequireAuth />,
         children: [
-          { path: 'viagens', element: <TripsPage /> },
-          { path: 'viagens/nova', element: <NewTripPage /> },
-          { path: 'conta', element: <AccountPage /> },
+          {
+            path: 'viagens',
+            lazy: async () => ({ Component: (await import('@/pages/trips-page')).TripsPage }),
+          },
+          {
+            path: 'viagens/nova',
+            lazy: async () => ({ Component: (await import('@/pages/new-trip-page')).NewTripPage }),
+          },
+          {
+            path: 'conta',
+            lazy: async () => ({ Component: (await import('@/pages/account-page')).AccountPage }),
+          },
         ],
       },
       {
@@ -58,19 +65,88 @@ export const routes: RouteObject[] = [
           {
             element: <TripLayout />,
             children: [
-              { index: true, element: <TripOverviewPage /> },
-              { path: 'financeiro', element: <TripFinancePage /> },
-              { path: 'financeiro/nova', element: <TripNewExpensePage /> },
-              { path: 'financeiro/despesas/:expenseId', element: <TripEditExpensePage /> },
-              { path: 'roteiro', element: <TripItineraryPage /> },
-              { path: 'roteiro/novo', element: <TripNewItineraryItemPage /> },
-              { path: 'roteiro/:itemId', element: <TripEditItineraryItemPage /> },
-              { path: 'lugares', element: <TripPlacesPage /> },
-              { path: 'lugares/novo', element: <TripNewPlacePage /> },
-              { path: 'lugares/:placeId', element: <TripEditPlacePage /> },
-              { path: 'diario', element: <TripJournalPage /> },
-              { path: 'diario/nova', element: <TripNewJournalEntryPage /> },
-              { path: 'diario/:entryId', element: <TripEditJournalEntryPage /> },
+              {
+                index: true,
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-overview-page')).TripOverviewPage,
+                }),
+              },
+              {
+                path: 'financeiro',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-finance-page')).TripFinancePage,
+                }),
+              },
+              {
+                path: 'financeiro/nova',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-new-expense-page')).TripNewExpensePage,
+                }),
+              },
+              {
+                path: 'financeiro/despesas/:expenseId',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-edit-expense-page')).TripEditExpensePage,
+                }),
+              },
+              {
+                path: 'roteiro',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-itinerary-page')).TripItineraryPage,
+                }),
+              },
+              {
+                path: 'roteiro/novo',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-new-itinerary-item-page'))
+                    .TripNewItineraryItemPage,
+                }),
+              },
+              {
+                path: 'roteiro/:itemId',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-edit-itinerary-item-page'))
+                    .TripEditItineraryItemPage,
+                }),
+              },
+              {
+                path: 'lugares',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-places-page')).TripPlacesPage,
+                }),
+              },
+              {
+                path: 'lugares/novo',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-new-place-page')).TripNewPlacePage,
+                }),
+              },
+              {
+                path: 'lugares/:placeId',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-edit-place-page')).TripEditPlacePage,
+                }),
+              },
+              {
+                path: 'diario',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-journal-page')).TripJournalPage,
+                }),
+              },
+              {
+                path: 'diario/nova',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-new-journal-entry-page'))
+                    .TripNewJournalEntryPage,
+                }),
+              },
+              {
+                path: 'diario/:entryId',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-edit-journal-entry-page'))
+                    .TripEditJournalEntryPage,
+                }),
+              },
               // Cadernos ainda não implementados.
               ...TRIP_NOTEBOOKS.filter((module) => !IMPLEMENTED_NOTEBOOKS.has(module.slug)).map(
                 (module) => ({
@@ -78,7 +154,12 @@ export const routes: RouteObject[] = [
                   element: <TripModulePlaceholder slug={module.slug} />,
                 }),
               ),
-              { path: 'pessoas', element: <TripPeoplePage /> },
+              {
+                path: 'pessoas',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-people-page')).TripPeoplePage,
+                }),
+              },
             ],
           },
         ],

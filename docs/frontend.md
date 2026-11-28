@@ -24,6 +24,10 @@ Regras do app que valem para várias telas. Visual e componentes: [design-system
 
 - Roteiro: ao criar ou mudar dia/horário, só o item salvo é encaixado na ordem cronológica (`planDayOrder`); "Ordenar por horário" ordena o dia inteiro.
 
+## Carregamento por rota
+
+- As páginas do router usam `lazy` na forma função (`lazy: async () => ({ Component: (await import('@/pages/x')).X })`); a forma objeto é mutada pelo React Router e quebra um segundo router criado com as mesmas `routes` (testes). Início, 404, erro, guardas e layout da viagem ficam no JS principal. Primeira carga: `PageLoading` (`HydrateFallback`); troca de página: a anterior fica com `aria-busy` no `<main>`; falha no chunk: `RouteErrorPage`. Módulos importados pelo JS principal não devem puxar o zod (ver `cover-file.ts` e `unsplash-attribution.ts`). O Supabase tem chunk próprio (`vite.config.ts`). Testes que montam o app usam `renderRoute`/`waitForRouter` (`src/test/render-route.tsx`).
+
 ## Estrutura detalhada de `src/`
 
 Complementa a árvore resumida do `CLAUDE.md`.

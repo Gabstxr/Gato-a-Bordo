@@ -1,23 +1,10 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { routes } from '@/app/router'
-import { AuthContext } from '@/features/auth/auth-context'
-import { fakeAuth } from '@/test/fake-auth'
+import { renderRoute, waitForRouter } from '@/test/render-route'
 
 import { TRIP_MODULES } from './trip-modules'
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(
-    <AuthContext.Provider value={fakeAuth('unconfigured')}>
-      <RouterProvider router={router} />
-    </AuthContext.Provider>,
-  )
-  return router
-}
 
 /** Simula uma propriedade de layout (o jsdom não calcula layout); devolve a função que desfaz. */
 function stubProperty(name: string, get: (el: HTMLElement) => unknown): () => void {
@@ -42,8 +29,8 @@ beforeEach(() => {
 })
 
 describe('NotebookNav', () => {
-  it('mostra todos os cadernos sem precisar abrir nada, com o atual marcado', () => {
-    renderAt('/viagens/exemplo/roteiro')
+  it('mostra todos os cadernos sem precisar abrir nada, com o atual marcado', async () => {
+    await renderRoute('/viagens/exemplo/roteiro')
     const links = within(nav()).getAllByRole('link')
     expect(links.map((item) => item.textContent)).toEqual(
       TRIP_MODULES.map((module) => module.label),
@@ -54,15 +41,15 @@ describe('NotebookNav', () => {
     expect(within(nav()).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('a troca de tema fica na barra fixa, fora do landmark dos cadernos', () => {
-    renderAt('/viagens/exemplo')
+  it('a troca de tema fica na barra fixa, fora do landmark dos cadernos', async () => {
+    await renderRoute('/viagens/exemplo')
     const bar = nav().closest('.sticky')
     if (!(bar instanceof HTMLElement)) throw new Error('barra fixa não encontrada')
     expect(within(bar).getByRole('button', { name: /^Ativar modo/ })).toBeVisible()
   })
 
-  it('a barra vem antes do título da viagem e é sticky', () => {
-    renderAt('/viagens/exemplo')
+  it('a barra vem antes do título da viagem e é sticky', async () => {
+    await renderRoute('/viagens/exemplo')
     const heading = screen.getByRole('heading', { level: 1 })
     expect(nav().compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(nav().closest('.sticky')).not.toBeNull()
@@ -71,8 +58,9 @@ describe('NotebookNav', () => {
 
   it('navega para o caderno escolhido e move a marcação', async () => {
     const user = userEvent.setup()
-    const router = renderAt('/viagens/exemplo/roteiro')
+    const router = await renderRoute('/viagens/exemplo/roteiro')
     await user.click(link('Pessoas'))
+    await waitForRouter(router)
     expect(router.state.location.pathname).toBe('/viagens/exemplo/pessoas')
     expect(link('Pessoas')).toHaveAttribute('aria-current', 'page')
     expect(link('Roteiro')).not.toHaveAttribute('aria-current')
@@ -80,13 +68,14 @@ describe('NotebookNav', () => {
 
   it('navega também para a Visão geral', async () => {
     const user = userEvent.setup()
-    const router = renderAt('/viagens/exemplo/diario')
+    const router = await renderRoute('/viagens/exemplo/diario')
     await user.click(link('Visão geral'))
+    await waitForRouter(router)
     expect(router.state.location.pathname).toBe('/viagens/exemplo')
     expect(link('Visão geral')).toHaveAttribute('aria-current', 'page')
   })
 
-  it('traz o caderno atual para a área visível quando a fileira rola', () => {
+  it('traz o caderno atual para a área visível quando a fileira rola', async () => {
     const scrollTo = vi.fn()
     const restore = [
       stubProperty('offsetLeft', (el) => (el.getAttribute('aria-current') === 'page' ? 400 : 0)),
@@ -95,14 +84,14 @@ describe('NotebookNav', () => {
       stubProperty('scrollTo', () => scrollTo),
     ]
     try {
-      renderAt('/viagens/exemplo/pessoas')
+      await renderRoute('/viagens/exemplo/pessoas')
       expect(scrollTo).toHaveBeenCalledWith({ left: 384 })
     } finally {
       for (const undo of restore) undo()
     }
   })
 
-  it('não rola a fileira quando o caderno atual já está visível', () => {
+  it('não rola a fileira quando o caderno atual já está visível', async () => {
     const scrollTo = vi.fn()
     const restore = [
       stubProperty('offsetLeft', () => 0),
@@ -111,15 +100,15 @@ describe('NotebookNav', () => {
       stubProperty('scrollTo', () => scrollTo),
     ]
     try {
-      renderAt('/viagens/exemplo')
+      await renderRoute('/viagens/exemplo')
       expect(scrollTo).not.toHaveBeenCalled()
     } finally {
       for (const undo of restore) undo()
     }
   })
 
-  it('subrotas mantêm o caderno atual', () => {
-    renderAt('/viagens/exemplo/financeiro/nova')
+  it('subrotas mantêm o caderno atual', async () => {
+    await renderRoute('/viagens/exemplo/financeiro/nova')
     expect(link('Financeiro')).toHaveAttribute('aria-current', 'page')
   })
 })

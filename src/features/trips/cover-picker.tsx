@@ -8,7 +8,7 @@ import { imagesFromClipboard } from '@/lib/clipboard-images'
 import { getUnsplashService, type UnsplashPhoto, type UnsplashService } from '@/lib/unsplash'
 import { cn } from '@/lib/utils'
 
-import { validateCoverFile } from './trip-form-schema'
+import { validateCoverFile } from './cover-file'
 import type { CoverChoice } from './types'
 import { UnsplashSearchPanel } from './unsplash-search-panel'
 

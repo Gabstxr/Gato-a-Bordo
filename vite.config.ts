@@ -12,6 +12,17 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // O Supabase (auth, banco, storage, realtime) é usado já na primeira tela e muda pouco:
+        // chunk próprio, que o navegador mantém em cache entre deploys do app.
+        codeSplitting: {
+          groups: [{ name: 'supabase', test: /[\\/]node_modules[\\/]@supabase[\\/]/ }],
+        },
+      },
+    },
+  },
   test: {
     // Interface: jsdom. Testes de banco (supabase/tests) declaram `// @vitest-environment node`.
     environment: 'jsdom',

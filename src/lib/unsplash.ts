@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { reportError } from '@/lib/report-error'
+import { withUnsplashUtm } from '@/lib/unsplash-attribution'
 
 /** Foto do Unsplash pronta para uso como capa (hotlink; nada é copiado para o Storage). */
 export interface UnsplashPhoto {
@@ -32,19 +33,7 @@ export interface UnsplashService {
 }
 
 const API_ORIGIN = 'https://api.unsplash.com'
-const UTM = 'utm_source=tripbook&utm_medium=referral'
 const PER_PAGE = 12
-
-/** Página inicial do Unsplash com UTM, para o crédito "no Unsplash". */
-export const UNSPLASH_HOME_URL = `https://unsplash.com/?${UTM}`
-
-/** Acrescenta os parâmetros UTM de atribuição a uma URL do Unsplash. */
-export function withUnsplashUtm(url: string): string {
-  const parsed = new URL(url)
-  parsed.searchParams.set('utm_source', 'tripbook')
-  parsed.searchParams.set('utm_medium', 'referral')
-  return parsed.toString()
-}
 
 function hostUrl(host: string) {
   return z.url({ protocol: /^https$/, hostname: new RegExp(`^${host.replaceAll('.', '\\.')}$`) })
