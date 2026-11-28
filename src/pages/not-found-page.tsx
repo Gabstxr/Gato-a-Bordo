@@ -22,7 +22,7 @@ export function NotFoundPage() {
         Esta página saiu do mapa.
       </h1>
       <p className="mt-5 max-w-md font-serif text-lg leading-snug text-muted-foreground italic">
-        O endereço pode ter mudado ou nunca ter existido. Que tal voltar ao começo do caderno?
+        Este endereço não existe. Volte para o começo.
       </p>
       <Illustration name="gato-placas" className="mt-8 w-40 sm:w-48" />
       <Button asChild className="mt-8 w-fit">

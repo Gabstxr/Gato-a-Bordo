@@ -329,7 +329,7 @@ describe('InvitePage', () => {
     ])
     renderAt(`/convite#${TOKEN}`, fakeAuth('signed-in', testClient(fetch)))
 
-    expect(await screen.findByText('Não foi possível abrir o convite')).toBeInTheDocument()
+    expect(await screen.findByText('Não conseguimos abrir o convite')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
   })
 })

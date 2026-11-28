@@ -158,7 +158,7 @@ describe('TripPlacesPage: estados', () => {
       { method: 'GET', path: PATH.places, respond: { status: 500, body: {} } },
     ])
     renderPage(fetch)
-    expect(await screen.findByText('Não foi possível carregar os lugares')).toBeInTheDocument()
+    expect(await screen.findByText('Não conseguimos carregar os lugares')).toBeInTheDocument()
     const before = calledRoutes(fetch).length
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     await waitFor(() => {
@@ -412,7 +412,7 @@ describe('TripPlacesPage: ações', () => {
     await user.click(screen.getByRole('button', { name: 'Apagar Miradouro da Graça' }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Sim, apagar' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/não existe mais/)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/sumiu/)
   })
 
   it('editar leva para a tela do lugar', async () => {
@@ -439,7 +439,7 @@ describe('TripPlacesPage: leitor (viewer)', () => {
 
   it('lista vazia explica o papel de leitor, sem CTA', async () => {
     renderPage(fakeFetch(routes({ role: 'viewer', places: [] })))
-    expect(await screen.findByText(/Seu papel é de leitor/)).toBeInTheDocument()
+    expect(await screen.findByText(/quando o dono ou um editor salvar/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Adicionar lugar' })).not.toBeInTheDocument()
   })
 })

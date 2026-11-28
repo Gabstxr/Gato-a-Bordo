@@ -61,7 +61,6 @@ export function ExpensesSection({
       <section aria-label="Despesas">
         <EmptyState
           icon={Receipt}
-          illustration="gato-dormindo-mala"
           eyebrow="Despesas"
           headingLevel="h3"
           title="Nenhuma despesa ainda"
@@ -69,10 +68,7 @@ export function ExpensesSection({
             canEdit ? (
               <p>Registre a primeira despesa para ver quem deve a quem.</p>
             ) : (
-              <p>
-                Quando o dono ou um editor registrar despesas, elas aparecem aqui. Seu papel é de
-                leitor: você acompanha os valores, mas não registra despesas.
-              </p>
+              <p>As despesas aparecem aqui quando o dono ou um editor registrar.</p>
             )
           }
           action={

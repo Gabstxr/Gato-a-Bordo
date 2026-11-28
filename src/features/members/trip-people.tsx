@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
+import { TripHouseholds } from '@/features/finance/ui/households/trip-households'
 import { useAuth } from '@/features/auth/use-auth'
 import { TRIP_TABLES } from '@/features/trips/realtime/trip-change-bus'
 import { useTripTableRefresh } from '@/features/trips/realtime/use-trip-table-refresh'
@@ -21,7 +22,7 @@ type TripPeopleProps = {
   tripId: string
 }
 
-/** Pessoas de uma viagem real: lista, convites (dono) e saída (editor/leitor). */
+/** Pessoas de uma viagem real: lista, casais e famílias, convites (dono) e saída (editor/leitor). */
 export function TripPeople({ tripId }: TripPeopleProps) {
   const auth = useAuth()
   if (auth.status !== 'signed-in') return <BackendNotConfigured headingLevel="h3" />
@@ -50,7 +51,7 @@ function TripPeopleContent({ client, userId, tripId }: ContentProps) {
   if (members.status === 'error') {
     return (
       <ErrorState
-        title="Não foi possível carregar as pessoas"
+        title="Não conseguimos carregar as pessoas"
         error={members.error}
         onRetry={members.retry}
       />
@@ -62,9 +63,7 @@ function TripPeopleContent({ client, userId, tripId }: ContentProps) {
         icon={Users}
         headingLevel="h3"
         title="Nenhuma pessoa encontrada"
-        description={
-          <p>Não encontramos participantes para esta viagem. Tente atualizar a página.</p>
-        }
+        description={<p>Não achamos ninguém nesta viagem. Atualize a página.</p>}
       />
     )
   }
@@ -92,6 +91,7 @@ function TripPeopleContent({ client, userId, tripId }: ContentProps) {
         onChangeRole={changeRole}
         onRemove={remove}
       />
+      <TripHouseholds className="mt-12" client={client} userId={userId} tripId={tripId} />
       {role === 'owner' ? <InviteSection client={client} userId={userId} tripId={tripId} /> : null}
       {role === 'editor' || role === 'viewer' ? (
         <LeaveTripSection client={client} tripId={tripId} userId={userId} />

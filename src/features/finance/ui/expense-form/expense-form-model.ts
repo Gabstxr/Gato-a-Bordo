@@ -170,7 +170,7 @@ export function buildEngineExpense(
   if (amountCents === null) {
     issues.push({
       path: ['amount'],
-      message: raw.amount.trim() === '' ? 'Informe o valor da despesa.' : MONEY_FORMAT_MESSAGE,
+      message: raw.amount.trim() === '' ? 'Digite o valor da despesa.' : MONEY_FORMAT_MESSAGE,
     })
   }
   const expense = engineExpense(raw, ctx, expenseId, amountCents ?? 0, issues)
@@ -290,7 +290,7 @@ export function amountDifference(raw: ExpenseFormRaw, ctx: TripContext): number 
 /** Prévia ao vivo: usa a mesma função do motor (`splitExpense`) que gera o que será gravado. */
 export function previewSplit(raw: ExpenseFormRaw, rules: ExpenseRules): SplitPreview {
   if (parseMoneyToCents(raw.amount) === null) {
-    return { kind: 'incomplete', hint: 'Informe o valor para ver quanto cabe a cada um.' }
+    return { kind: 'incomplete', hint: 'Digite o valor para ver quanto cabe a cada um.' }
   }
   if (includedIds(raw, rules.ctx).length === 0) {
     return { kind: 'incomplete', hint: 'Escolha ao menos uma pessoa para dividir.' }
@@ -324,7 +324,7 @@ export interface ParsedExpense {
 
 function validateDate(raw: ExpenseFormRaw, rules: ExpenseRules): FormIssue | null {
   if (raw.spentOn === '' || parseDateOnly(raw.spentOn) === null) {
-    return { path: ['spentOn'], message: 'Informe uma data válida.' }
+    return { path: ['spentOn'], message: 'Escolha uma data válida.' }
   }
   const bounds = tripDateWindow(rules.tripStart, rules.tripEnd)
   if (bounds && (raw.spentOn < bounds.min || raw.spentOn > bounds.max)) {

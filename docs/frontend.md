@@ -34,7 +34,7 @@ src/
   components/ui/             # componentes shadcn/ui (base do design system)
   components/                # componentes compostos do app (inclui layout/ e illustrations/, gerados)
   features/auth/             # AuthProvider, useAuth, formulários, RequireAuth, traduções de erro
-  features/trips/            # API, hooks (useTrips/useTrip), mapper, schema do formulário, capa, NotebookSwitcher
+  features/trips/            # API, hooks (useTrips/useTrip), mapper, schema do formulário, capa, NotebookNav
   features/trips/realtime/   # tempo real: canal por viagem, barramento de mudanças, hooks
   features/home/             # painel (logado) e apresentação (deslogado) do Início
   features/finance/          # motor puro (saldos, divisão, gráficos), data/ e ui/

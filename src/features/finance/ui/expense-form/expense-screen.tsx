@@ -56,10 +56,7 @@ export function ExpenseScreen({ trip, isExample, expenseId }: ExpenseScreenProps
         headingLevel="h3"
         title="Aqui você registra as despesas"
         description={
-          <p>
-            Numa viagem sua, este formulário registra quanto foi gasto, quem pagou e como o valor é
-            dividido entre as pessoas. A pré-visualização não grava nada.
-          </p>
+          <p>Aqui você registra o gasto, quem pagou e como dividir. No exemplo, nada é salvo.</p>
         }
       />
     )
@@ -105,7 +102,7 @@ function ExpenseScreenContent({ client, userId, trip, expenseId }: ContentProps)
   if (finance.status === 'error') {
     return (
       <ErrorState
-        title="Não foi possível carregar a viagem"
+        title="Não conseguimos carregar a viagem"
         error={finance.error}
         onRetry={finance.retry}
       />
@@ -114,7 +111,7 @@ function ExpenseScreenContent({ client, userId, trip, expenseId }: ContentProps)
   if (finance.engineError || !finance.derived) {
     return (
       <ErrorState
-        title="Não foi possível calcular os dados financeiros"
+        title="Não conseguimos calcular os dados financeiros"
         description="Os dados desta viagem estão inconsistentes. Tente atualizar; se continuar, avise o dono da viagem."
         onRetry={finance.retry}
       />
@@ -130,12 +127,7 @@ function ExpenseScreenContent({ client, userId, trip, expenseId }: ContentProps)
         icon={Receipt}
         headingLevel="h3"
         title="Só dono e editores registram despesas"
-        description={
-          <p>
-            Seu papel nesta viagem é de leitor. Você pode acompanhar as despesas e os saldos, mas
-            quem cria ou altera lançamentos é o dono ou um editor.
-          </p>
-        }
+        description={<p>Você é leitor: vê despesas e saldos. Só o dono e os editores registram.</p>}
         action={<BackLink to={backTo} label="Voltar ao financeiro" />}
       />
     )

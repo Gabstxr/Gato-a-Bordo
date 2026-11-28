@@ -22,7 +22,7 @@ describe('itineraryFormSchema', () => {
   })
 
   it('título: obrigatório (após aparar) e até 120 caracteres', () => {
-    expect(messages(values({ title: '   ' }))).toContain('Informe o título.')
+    expect(messages(values({ title: '   ' }))).toContain('Digite o título.')
     expect(itineraryFormSchema.safeParse(values({ title: 'a'.repeat(120) })).success).toBe(true)
     expect(messages(values({ title: 'a'.repeat(121) }))).toContain(
       'O título pode ter até 120 caracteres.',
@@ -55,7 +55,7 @@ describe('itineraryFormSchema', () => {
     expect(result.success).toBe(false)
     if (!result.success) {
       expect(result.error.issues[0]?.path).toEqual(['endsAt'])
-      expect(result.error.issues[0]?.message).toBe('Informe o início para definir o fim.')
+      expect(result.error.issues[0]?.message).toBe('Escolha o início antes do fim.')
     }
   })
 
@@ -72,7 +72,7 @@ describe('itineraryFormSchema', () => {
     expect(
       itineraryFormSchema.safeParse(values({ startsAt: '22:00', endsAt: '06:00' })).success,
     ).toBe(true)
-    expect(messages(values({ startsAt: '25:00' }))).toContain('Informe um horário válido.')
+    expect(messages(values({ startsAt: '25:00' }))).toContain('Escolha um horário válido.')
   })
 })
 

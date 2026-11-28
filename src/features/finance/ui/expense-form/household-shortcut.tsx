@@ -50,7 +50,9 @@ export function HouseholdShortcut({
       />
       <span>
         <span className="font-medium">
-          {HOUSEHOLD_KIND_LABELS[household.kind]} {household.name}
+          {HOUSEHOLD_KIND_LABELS[household.kind]}
+          {/* Sem nome, o rótulo já são as pessoas (listadas logo depois). */}
+          {household.customName === null ? null : ` ${household.name}`}
         </span>
         <span className="text-muted-foreground">
           {' '}

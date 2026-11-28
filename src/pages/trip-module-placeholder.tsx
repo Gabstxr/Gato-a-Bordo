@@ -61,7 +61,7 @@ export function TripModulePlaceholder({ slug }: TripModulePlaceholderProps) {
         </ul>
 
         <Button asChild variant="link" size="inline" className="mt-8 min-h-11">
-          <Link to=".." preventScrollReset>
+          <Link to="..">
             <ArrowLeft aria-hidden="true" />
             Voltar à visão geral
           </Link>

@@ -35,18 +35,17 @@ export function parsePlaceError(
 
 const CODE_MESSAGES: Record<Exclude<PlaceErrorKey, 'unknown'>, string> = {
   place_already_saved: 'Esse lugar já está na lista.',
-  too_many_places: `Esta viagem já tem ${String(MAX_PLACES_PER_TRIP)} lugares, que é o limite. Apague algum para adicionar outro.`,
-  invalid_data: 'Algum campo passou do tamanho permitido. Confira os dados e tente de novo.',
-  not_allowed:
-    'Você não tem permissão para fazer esta alteração. Atualize a página; seu papel pode ter mudado.',
+  too_many_places: `Esta viagem já tem ${String(MAX_PLACES_PER_TRIP)} lugares, o limite. Apague um para pôr outro.`,
+  invalid_data: 'Algum campo está grande demais. Confira.',
+  not_allowed: 'Você não tem permissão para isso. Atualize a página: seu papel pode ter mudado.',
   not_allowed_or_missing:
-    'Não foi possível concluir: o lugar não existe mais ou você não tem permissão. Atualize a página e tente de novo.',
+    'Não deu certo: o lugar sumiu ou você não tem permissão. Atualize a página.',
 }
 
 /** Mensagem em pt-BR para uma escrita que falhou; a chave reconhecida vence, senão rede x recusa. */
 export function placeErrorMessage(reason: FailureReason, key: PlaceErrorKey): string {
   if (key !== 'unknown') return CODE_MESSAGES[key]
   return reason === 'network'
-    ? 'Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.'
+    ? 'Sem conexão com o servidor. Confira sua internet e tente de novo.'
     : 'O servidor recusou a alteração. Atualize a página e tente de novo.'
 }

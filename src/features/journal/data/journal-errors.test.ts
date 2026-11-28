@@ -59,7 +59,7 @@ describe('parseJournalError', () => {
 
 describe('journalErrorMessage', () => {
   it('too_many_entries cita o limite', () => {
-    expect(journalErrorMessage('server', 'too_many_entries')).toMatch(/1000 entradas/)
+    expect(journalErrorMessage('server', 'too_many_entries')).toMatch(/1000 memórias/)
   })
 
   const KEYS: readonly Exclude<JournalErrorKey, 'unknown'>[] = [

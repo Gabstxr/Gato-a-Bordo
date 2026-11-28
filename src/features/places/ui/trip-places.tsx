@@ -122,7 +122,7 @@ function TripPlacesContent({ client, userId, tripId }: ContentProps) {
   if (places.status === 'error') {
     return (
       <ErrorState
-        title="Não foi possível carregar os lugares"
+        title="Não conseguimos carregar os lugares"
         error={places.error}
         onRetry={places.retry}
       />
@@ -151,19 +151,13 @@ function TripPlacesContent({ client, userId, tripId }: ContentProps) {
         <div ref={emptyRef} tabIndex={-1} className="outline-none">
           <EmptyState
             icon={MapPin}
-            illustration="gato-globo"
             headingLevel="h3"
             title="Nenhum lugar na lista ainda"
             description={
               canEdit ? (
-                <p>
-                  Salve restaurantes, museus, mirantes e outros endereços que o grupo quer conhecer.
-                </p>
+                <p>Guarde os lugares que vocês querem conhecer.</p>
               ) : (
-                <p>
-                  Quando o dono ou um editor salvar lugares, eles aparecem aqui. Seu papel é de
-                  leitor: você acompanha a lista, mas não adiciona lugares.
-                </p>
+                <p>Os lugares aparecem aqui quando o dono ou um editor salvar.</p>
               )
             }
             action={

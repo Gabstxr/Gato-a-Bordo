@@ -58,10 +58,7 @@ export function JournalScreen({
         headingLevel="h3"
         title="Aqui você escreve o diário"
         description={
-          <p>
-            Numa viagem sua, este formulário guarda uma memória com texto e fotos, que todo o grupo
-            lê. A pré-visualização não grava nada.
-          </p>
+          <p>Aqui você guarda uma memória com texto e fotos. No exemplo, nada é salvo.</p>
         }
       />
     )
@@ -126,7 +123,7 @@ function JournalScreenContent({
   if (journal.status === 'error' || (editing && entryResource.status === 'error')) {
     return (
       <ErrorState
-        title="Não foi possível carregar o diário"
+        title="Não conseguimos carregar o diário"
         error={journal.status === 'error' ? journal.error : undefined}
         onRetry={() => {
           journal.retry()
@@ -143,9 +140,7 @@ function JournalScreenContent({
         icon={NotebookPen}
         headingLevel="h3"
         title="Só quem está na viagem escreve"
-        description={
-          <p>Você não aparece como pessoa desta viagem, então não pode escrever nela.</p>
-        }
+        description={<p>Você não está nesta viagem, então não pode escrever.</p>}
         action={<BackLink to={backTo} label="Voltar ao diário" />}
       />
     )
@@ -169,12 +164,7 @@ function JournalScreenContent({
         icon={NotebookPen}
         headingLevel="h3"
         title="Só quem escreveu edita a entrada"
-        description={
-          <p>
-            Cada memória pertence a quem a escreveu, e só essa pessoa pode alterá-la. Você pode
-            lê-la no diário.
-          </p>
-        }
+        description={<p>Só quem escreveu muda esta memória. Você pode ler no Diário.</p>}
         action={<BackLink to={backTo} label="Voltar ao diário" />}
       />
     )

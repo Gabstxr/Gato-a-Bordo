@@ -65,7 +65,7 @@ describe('tripFormSchema', () => {
 
   it('rejeita data impossível', () => {
     const errors = errorsFor(input({ startDate: '2027-02-30' }))
-    expect(errors.startDate).toEqual(['Informe uma data válida.'])
+    expect(errors.startDate).toEqual(['Escolha uma data válida.'])
   })
 
   it('rejeita datas vazias', () => {
@@ -77,7 +77,7 @@ describe('tripFormSchema', () => {
   it('rejeita textos em branco', () => {
     const errors = errorsFor(input({ title: '   ', destination: '' }))
     expect(errors.title).toEqual(['Dê um título à viagem.'])
-    expect(errors.destination).toEqual(['Informe o destino.'])
+    expect(errors.destination).toEqual(['Digite o destino.'])
   })
 
   it('rejeita textos com mais de 120 caracteres', () => {
@@ -97,7 +97,7 @@ describe('tripFormSchema', () => {
 
   it('rejeita 29/02 em ano não bissexto e aceita em ano bissexto', () => {
     expect(errorsFor(input({ startDate: '2027-02-29', endDate: '2027-03-01' })).startDate).toEqual([
-      'Informe uma data válida.',
+      'Escolha uma data válida.',
     ])
     expect(
       tripFormSchema.safeParse(input({ startDate: '2028-02-29', endDate: '2028-03-01' })).success,
@@ -125,7 +125,7 @@ describe('tripFormSchema', () => {
     it('recusa centavos, com mensagem clara no campo de orçamento', () => {
       const errors = errorsFor(input({ currency: 'CLP', budget: '1.500,50' }))
       expect(errors.budget).toEqual([
-        'Esta moeda não usa centavos. Informe um valor inteiro (ex.: 150.000).',
+        'Esta moeda não usa centavos. Digite um valor inteiro (ex.: 150.000).',
       ])
     })
 

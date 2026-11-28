@@ -43,12 +43,7 @@ export function PlaceScreen({ tripId, isExample, destination, placeId, points }:
         icon={MapPin}
         headingLevel="h3"
         title="Aqui você salva os lugares"
-        description={
-          <p>
-            Numa viagem sua, este formulário guarda restaurantes, museus, mirantes e outros
-            endereços que o grupo quer conhecer. A pré-visualização não grava nada.
-          </p>
-        }
+        description={<p>Aqui você guarda lugares que quer conhecer. No exemplo, nada é salvo.</p>}
       />
     )
   }
@@ -103,7 +98,7 @@ function PlaceScreenContent({
   if (places.status === 'error') {
     return (
       <ErrorState
-        title="Não foi possível carregar os lugares"
+        title="Não conseguimos carregar os lugares"
         error={places.error}
         onRetry={places.retry}
       />
@@ -116,12 +111,7 @@ function PlaceScreenContent({
         icon={MapPin}
         headingLevel="h3"
         title="Só dono e editores salvam lugares"
-        description={
-          <p>
-            Seu papel nesta viagem é de leitor. Você pode ver a lista de lugares, mas quem adiciona
-            ou altera é o dono ou um editor.
-          </p>
-        }
+        description={<p>Você é leitor: vê os lugares. Só o dono e os editores mudam.</p>}
         action={<BackLink to={backTo} label="Voltar aos lugares" />}
       />
     )

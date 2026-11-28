@@ -48,10 +48,10 @@ export function PlaceSearch({ id, service, destination, onPick }: PlaceSearchPro
     // Sem `locationBias`: a viagem ainda não tem coordenadas. Quando tiver, passe o centro aqui.
     search: (query) =>
       destination ? service.suggest(query, { destination }) : service.suggest(query),
-    emptyMessage: 'Nenhuma sugestão. Você pode preencher os campos manualmente.',
+    emptyMessage: 'Nenhuma sugestão. Preencha à mão.',
     onUnavailable: (error) => {
       reportPointsOfInterestError(error)
-      setWarning('A busca no Google não está disponível agora. Preencha os campos manualmente.')
+      setWarning('A busca não está funcionando agora. Preencha à mão.')
     },
     onChoose: choose,
   })
@@ -74,7 +74,7 @@ export function PlaceSearch({ id, service, destination, onPick }: PlaceSearchPro
         if (request !== detailsRequestId.current) return
         setLoadingDetails(false)
         reportPointsOfInterestError(error)
-        setWarning('Não foi possível buscar os dados desse lugar. Preencha os campos manualmente.')
+        setWarning('Não achamos os dados desse lugar. Preencha à mão.')
       })
   }
 
@@ -132,7 +132,7 @@ export function PlaceSearch({ id, service, destination, onPick }: PlaceSearchPro
         ) : null}
       </div>
       <p id={hintId} className="text-xs leading-relaxed text-muted-foreground">
-        Escolha uma sugestão para preencher nome, endereço e categoria. Você pode ajustar depois.
+        Escolha uma sugestão e o resto se preenche. Dá para ajustar depois.
       </p>
       {loadingDetails ? (
         <p className="text-sm text-muted-foreground">Buscando os dados do lugar…</p>

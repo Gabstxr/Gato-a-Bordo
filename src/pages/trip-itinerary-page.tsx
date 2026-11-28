@@ -2,6 +2,7 @@ import { Route } from 'lucide-react'
 
 import { EmptyState } from '@/components/empty-state'
 import { TripItinerary } from '@/features/itinerary/ui/trip-itinerary'
+import { TripTabHeader } from '@/features/trips/trip-tab-header'
 import { useTripOutlet } from '@/features/trips/trip-outlet-context'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 
@@ -11,14 +12,14 @@ export function TripItineraryPage() {
   useDocumentTitle(`Roteiro · ${trip.title}`)
 
   return (
-    <section aria-labelledby="itinerary-title" className="max-w-3xl">
-      <p className="eyebrow">Roteiro</p>
-      <h2 id="itinerary-title" className="mt-3 text-[2.5rem] leading-tight sm:text-5xl">
-        Dia a dia
-      </h2>
-      <p className="mt-3 max-w-md font-serif text-lg leading-snug text-muted-foreground italic">
-        Horários, trajetos e reservas, na ordem em que acontecem.
-      </p>
+    <section aria-labelledby="itinerary-title">
+      <TripTabHeader
+        id="itinerary-title"
+        eyebrow="Roteiro"
+        title="Dia a dia"
+        subtitle="Horários, trajetos e reservas, na ordem em que acontecem."
+        illustration="gato-mochila-mapa"
+      />
 
       <div className="mt-10">
         {isExample ? (
@@ -28,14 +29,8 @@ export function TripItineraryPage() {
             title="Aqui fica o roteiro da viagem"
             description={
               <>
-                <p>
-                  Numa viagem sua, esta página reúne um bloco por dia, com atividades, refeições,
-                  transportes e hospedagem, na ordem em que acontecem.
-                </p>
-                <p className="mt-3">
-                  Dono e editores montam e reordenam o roteiro. A pré-visualização não tem itens de
-                  verdade.
-                </p>
+                <p>Mostra o que fazer em cada dia, na ordem.</p>
+                <p className="mt-3">No exemplo, os itens não são de verdade.</p>
               </>
             }
           />

@@ -272,7 +272,7 @@ describe('Diário: estados', () => {
   it('erro: mostra a mensagem e "Tentar de novo" recarrega', async () => {
     const user = userEvent.setup()
     renderPage(backend({ onList: { status: 500, body: { message: 'x' } } }).fetch)
-    expect(await screen.findByText('Não foi possível carregar o diário')).toBeInTheDocument()
+    expect(await screen.findByText('Não conseguimos carregar o diário')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(await card('Entrada Chegada')).toBeInTheDocument()
   })
@@ -420,7 +420,7 @@ describe('Diário: apagar', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    expect(screen.queryByText(/não foi possível/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/não conseguimos/i)).not.toBeInTheDocument()
   })
 })
 

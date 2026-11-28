@@ -22,7 +22,7 @@ interface Signed {
 }
 
 export interface JournalPhotoUrls {
-  /** Só o que já foi resolvido: ausente = carregando; `null` = não foi possível assinar. */
+  /** Só o que já foi resolvido: ausente = carregando; `null` = não conseguimos assinar. */
   urls: ReadonlyMap<string, string | null>
   /**
    * Pede uma URL nova para o caminho (use no `onError` do `<img>`: a URL pode ter expirado).

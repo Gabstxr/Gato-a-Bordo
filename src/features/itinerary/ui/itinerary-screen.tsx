@@ -62,12 +62,7 @@ export function ItineraryScreen({
         icon={Route}
         headingLevel="h3"
         title="Aqui você monta o roteiro"
-        description={
-          <p>
-            Numa viagem sua, este formulário guarda atividades, refeições, transportes e reservas de
-            cada dia. A pré-visualização não grava nada.
-          </p>
-        }
+        description={<p>Aqui você guarda o que vai fazer em cada dia. No exemplo, nada é salvo.</p>}
       />
     )
   }
@@ -119,7 +114,7 @@ function ItineraryScreenContent({
   if (itinerary.status === 'error') {
     return (
       <ErrorState
-        title="Não foi possível carregar o roteiro"
+        title="Não conseguimos carregar o roteiro"
         error={itinerary.error}
         onRetry={itinerary.retry}
       />
@@ -132,12 +127,7 @@ function ItineraryScreenContent({
         icon={Route}
         headingLevel="h3"
         title="Só dono e editores montam o roteiro"
-        description={
-          <p>
-            Seu papel nesta viagem é de leitor. Você pode ver o roteiro, mas quem adiciona ou altera
-            os itens é o dono ou um editor.
-          </p>
-        }
+        description={<p>Você é leitor: vê o roteiro. Só o dono e os editores mudam.</p>}
         action={<BackLink to={backTo} label="Voltar ao roteiro" />}
       />
     )

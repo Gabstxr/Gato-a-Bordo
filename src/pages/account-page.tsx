@@ -101,7 +101,7 @@ function AccountDetails({ client, userId, email, onSignOut }: AccountDetailsProp
       </h2>
 
       {status === 'error' ? (
-        <ErrorState className="mt-4" title="Não foi possível carregar seu perfil" onRetry={retry} />
+        <ErrorState className="mt-4" title="Não conseguimos carregar seu perfil" onRetry={retry} />
       ) : (
         <dl className="mt-4 border-t border-foreground/15">
           <div className="border-b border-border py-4">
@@ -127,7 +127,7 @@ function AccountDetails({ client, userId, email, onSignOut }: AccountDetailsProp
       <AppearanceSetting />
 
       {signOutFailed ? (
-        <FormAlert className="mt-6">Não foi possível sair agora. Tente de novo.</FormAlert>
+        <FormAlert className="mt-6">Não conseguimos sair agora. Tente de novo.</FormAlert>
       ) : null}
 
       <Button variant="outline" className="mt-8" onClick={handleSignOut} disabled={signingOut}>

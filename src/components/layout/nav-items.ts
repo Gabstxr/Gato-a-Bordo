@@ -8,6 +8,8 @@ export interface NavItem {
   icon: LucideIcon
   /** Ativo só na rota exata (para `/`). */
   end: boolean
+  /** Na sidebar, fica separado no fim do menu (ex.: Conta). */
+  atEnd?: boolean
   /** Variação exibida quando não há sessão (backend configurado, usuário deslogado). */
   signedOut?: { to: string; label: string; icon: LucideIcon }
 }
@@ -21,6 +23,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Conta',
     icon: UserRound,
     end: false,
+    atEnd: true,
     signedOut: { to: '/entrar', label: 'Entrar', icon: LogIn },
   },
 ]
@@ -28,7 +31,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 /** Item como deve aparecer para o estado de login atual. */
 export function resolveNavItem(item: NavItem, status: AuthStatus): Omit<NavItem, 'signedOut'> {
   if (status === 'signed-out' && item.signedOut) {
-    return { ...item.signedOut, end: item.end }
+    return { ...item.signedOut, end: item.end, atEnd: item.atEnd }
   }
-  return { to: item.to, label: item.label, icon: item.icon, end: item.end }
+  return { to: item.to, label: item.label, icon: item.icon, end: item.end, atEnd: item.atEnd }
 }

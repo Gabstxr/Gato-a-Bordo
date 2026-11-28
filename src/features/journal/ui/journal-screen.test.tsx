@@ -248,7 +248,7 @@ describe('JournalScreen: reenvio e falhas', () => {
     renderScreen(api.fetch)
     await fillBody(user)
     await user.click(screen.getByRole('button', { name: 'Guardar no diário' }))
-    expect(await screen.findByText(/Verifique sua conexão/)).toBeInTheDocument()
+    expect(await screen.findByText(/Confira sua internet/)).toBeInTheDocument()
     expect(screen.getByLabelText('Memória')).toHaveValue('Foi um dia lindo.')
 
     await user.click(screen.getByRole('button', { name: 'Guardar no diário' }))
@@ -301,7 +301,7 @@ describe('JournalScreen: reenvio e falhas', () => {
     renderScreen(api.fetch)
     await fillBody(user)
     await user.click(screen.getByRole('button', { name: 'Guardar no diário' }))
-    expect(await screen.findByText(/até um ano antes do início/)).toBeInTheDocument()
+    expect(await screen.findByText(/até 1 ano antes/)).toBeInTheDocument()
   })
 })
 
@@ -454,7 +454,7 @@ describe('JournalScreen: editar', () => {
     renderScreen(backend({ patch: { status: 200, body: [] } }).fetch, { entryId: 'e1' })
     await screen.findByLabelText('Memória')
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
-    expect(await screen.findByText(/não existe mais ou você não tem permissão/)).toBeInTheDocument()
+    expect(await screen.findByText(/sumiu ou você não tem permissão/)).toBeInTheDocument()
   })
 })
 
@@ -466,7 +466,7 @@ describe('JournalScreen: estados de página', () => {
     )
     renderScreen(failing.fetch)
     expect(screen.getByText('Carregando…')).toBeInTheDocument()
-    expect(await screen.findByText('Não foi possível carregar o diário')).toBeInTheDocument()
+    expect(await screen.findByText('Não conseguimos carregar o diário')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
     void user
   })

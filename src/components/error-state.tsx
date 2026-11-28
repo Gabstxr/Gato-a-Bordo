@@ -13,11 +13,10 @@ type ErrorStateProps = {
   error?: unknown
 }
 
-const DEFAULT_DESCRIPTION =
-  'Algo deu errado ao buscar as informações. Verifique sua conexão e tente de novo.'
+const DEFAULT_DESCRIPTION = 'Algo deu errado. Confira sua internet e tente de novo.'
 
 export function ErrorState({
-  title = 'Não foi possível carregar',
+  title = 'Não conseguimos carregar',
   description,
   onRetry,
   className,

@@ -43,8 +43,34 @@ export interface MemberView {
 
 export interface HouseholdView {
   id: string
+  /** Nome para exibir: o escolhido ou, sem nome, as pessoas do grupo ("Ana e Beto"). */
   name: string
+  /** Nome gravado; `null` quando o grupo não tem nome (a tela usa as pessoas). */
+  customName: string | null
   kind: HouseholdKind
+}
+
+const KIND_EMPTY_LABEL: Record<HouseholdKind, string> = {
+  couple: 'Casal sem pessoas',
+  family: 'Família sem pessoas',
+}
+
+/** "Ana", "Ana e Beto", "Ana, Beto e Caio". */
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} e ${names.at(-1) ?? ''}`
+}
+
+/** Nome de exibição de um grupo sem nome: as pessoas dele, na ordem da lista de membros. */
+export function householdLabel(
+  household: { customName: string | null; kind: HouseholdKind; id: string },
+  members: readonly Pick<MemberView, 'householdId' | 'displayName'>[],
+): string {
+  if (household.customName !== null) return household.customName
+  const names = members
+    .filter((member) => member.householdId === household.id)
+    .map((member) => member.displayName)
+  return names.length > 0 ? joinNames(names) : KIND_EMPTY_LABEL[household.kind]
 }
 
 /** Despesa no formato do motor (`StoredExpense`) mais os metadados de exibição. */
@@ -78,9 +104,13 @@ export interface SettlementView extends Settlement {
   createdAt: string
 }
 
-export interface FinanceSnapshot {
+/** Membros com núcleo e os núcleos da viagem (aba Pessoas e parte do snapshot financeiro). */
+export interface HouseholdsSnapshot {
   members: MemberView[]
   households: HouseholdView[]
+}
+
+export interface FinanceSnapshot extends HouseholdsSnapshot {
   /** Da mais recente (`spent_on`, depois `created_at`) para a mais antiga. */
   expenses: ExpenseView[]
   /** Do mais recente (`paid_at`) para o mais antigo. */
@@ -96,15 +126,13 @@ export const SETTLEMENT_SELECT =
   'id,from_user_id,to_user_id,amount_cents,paid_at,note,created_by,created_at,confirmed_at'
 
 /**
- * Lê membros, núcleos, despesas (com partes, num único select com embed) e acertos.
- * São quatro requisições em paralelo, não uma transação: use `retry`/Realtime para reconciliar.
- * Lança em qualquer falha (o `useAsyncResource` mostra o estado de erro).
+ * Lê membros (com núcleo) e núcleos em duas requisições paralelas. Lança em qualquer falha.
  */
-export async function fetchFinanceSnapshot(
+export async function fetchHouseholdsSnapshot(
   client: TripbookClient,
   tripId: string,
-): Promise<FinanceSnapshot> {
-  const [members, households, expenses, settlements] = await Promise.all([
+): Promise<HouseholdsSnapshot> {
+  const [members, households] = await Promise.all([
     client
       .from('trip_members')
       .select('user_id, role, joined_at, household_id, profiles(display_name)', COUNT_EXACT)
@@ -115,6 +143,50 @@ export async function fetchFinanceSnapshot(
       .eq('trip_id', tripId)
       .order('created_at', { ascending: true })
       .order('id', { ascending: true }),
+  ])
+  if (members.error) throw new Error('Falha ao buscar as pessoas', { cause: members.error })
+  if (households.error) throw new Error('Falha ao buscar os grupos', { cause: households.error })
+  // Saldo calculado com lista cortada (limite de 1000 linhas do PostgREST) estaria errado.
+  assertComplete(members, 'as pessoas')
+  assertComplete(households, 'os grupos')
+
+  // Núcleo que não veio na leitura (apagado entre as requisições paralelas, por exemplo) conta
+  // como "sem núcleo": nunca exibimos o nome de outro grupo nem deixamos o select sem opção.
+  const knownHouseholds = new Set(households.data.map((row) => row.id))
+
+  const memberViews = members.data
+    .map((row): MemberView => ({
+      userId: row.user_id,
+      role: row.role,
+      displayName: resolveDisplayName(row.profiles),
+      householdId:
+        row.household_id !== null && knownHouseholds.has(row.household_id)
+          ? row.household_id
+          : null,
+      joinedAt: row.joined_at,
+    }))
+    .sort(byRoleThenJoined)
+
+  return {
+    members: memberViews,
+    households: households.data.map((row): HouseholdView => {
+      const base = { id: row.id, customName: row.name, kind: row.kind }
+      return { ...base, name: householdLabel(base, memberViews) }
+    }),
+  }
+}
+
+/**
+ * Lê membros, núcleos, despesas (com partes, num único select com embed) e acertos.
+ * São quatro requisições em paralelo, não uma transação: use `retry`/Realtime para reconciliar.
+ * Lança em qualquer falha (o `useAsyncResource` mostra o estado de erro).
+ */
+export async function fetchFinanceSnapshot(
+  client: TripbookClient,
+  tripId: string,
+): Promise<FinanceSnapshot> {
+  const [people, expenses, settlements] = await Promise.all([
+    fetchHouseholdsSnapshot(client, tripId),
     client
       .from('expenses')
       .select(EXPENSE_SELECT, COUNT_EXACT)
@@ -128,38 +200,14 @@ export async function fetchFinanceSnapshot(
       .order('paid_at', { ascending: false })
       .order('created_at', { ascending: false }),
   ])
-  if (members.error) throw new Error('Falha ao buscar as pessoas', { cause: members.error })
-  if (households.error) throw new Error('Falha ao buscar os grupos', { cause: households.error })
   if (expenses.error) throw new Error('Falha ao buscar as despesas', { cause: expenses.error })
   if (settlements.error) throw new Error('Falha ao buscar os acertos', { cause: settlements.error })
   // Saldo calculado com lista cortada (limite de 1000 linhas do PostgREST) estaria errado.
-  assertComplete(members, 'as pessoas')
-  assertComplete(households, 'os grupos')
   assertComplete(expenses, 'as despesas')
   assertComplete(settlements, 'os acertos')
 
-  // Núcleo que não veio na leitura (apagado entre as requisições paralelas, por exemplo) conta
-  // como "sem núcleo": nunca exibimos o nome de outro grupo nem deixamos o select sem opção.
-  const knownHouseholds = new Set(households.data.map((row) => row.id))
-
   return {
-    members: members.data
-      .map((row): MemberView => ({
-        userId: row.user_id,
-        role: row.role,
-        displayName: resolveDisplayName(row.profiles),
-        householdId:
-          row.household_id !== null && knownHouseholds.has(row.household_id)
-            ? row.household_id
-            : null,
-        joinedAt: row.joined_at,
-      }))
-      .sort(byRoleThenJoined),
-    households: households.data.map((row): HouseholdView => ({
-      id: row.id,
-      name: row.name,
-      kind: row.kind,
-    })),
+    ...people,
     expenses: expenses.data.map((row): ExpenseView => ({
       id: row.id,
       paidBy: row.paid_by,
@@ -239,8 +287,15 @@ export interface SettlementInput {
 }
 
 export interface HouseholdInput {
+  /** Vazio ou só espaços: o grupo fica sem nome (`null`). */
   name: string
   kind: HouseholdKind
+}
+
+/** Nome digitado como o banco guarda: aparado, ou `null` se vazio. */
+function storedHouseholdName(name: string): string | null {
+  const trimmed = name.trim()
+  return trimmed === '' ? null : trimmed
 }
 
 /**
@@ -407,7 +462,7 @@ export function createHousehold(
     () =>
       client
         .from('trip_households')
-        .insert({ trip_id: tripId, name: input.name.trim(), kind: input.kind })
+        .insert({ trip_id: tripId, name: storedHouseholdName(input.name), kind: input.kind })
         .select('id'),
     (data): { ok: true; id: string } | null => {
       const first = data[0]
@@ -425,7 +480,7 @@ export function renameHousehold(
   return runRows('finance:rename-household', () =>
     client
       .from('trip_households')
-      .update({ name: name.trim() })
+      .update({ name: storedHouseholdName(name) })
       .eq('trip_id', tripId)
       .eq('id', householdId)
       .select('id'),

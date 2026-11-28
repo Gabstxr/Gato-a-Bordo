@@ -1,6 +1,6 @@
 # Gato a Bordo (antigo Tripbook) — CLAUDE.md
 
-> **Status:** app web em uso com o Supabase real (12 migrations aplicadas, até `20261203000001`, conferidas com `supabase migration list --remote` em 27/11/2026; RLS e migrations testadas em PGlite). Prontos: autenticação por e-mail e senha, viagens (listar, criar com capa, detalhes), convites por link e Pessoas, Financeiro (com confirmação de pagamento e gráficos), Lugares, Roteiro, Diário e tempo real. Sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado".
+> **Status:** app web em uso com o Supabase real (13 migrations aplicadas, até `20261204000001`, conferidas com `supabase migration list --remote` em 27/11/2026; RLS e migrations testadas em PGlite). Prontos: autenticação por e-mail e senha, viagens (listar, criar com capa, detalhes), convites por link e Pessoas, Financeiro (com confirmação de pagamento e gráficos), Lugares, Roteiro, Diário e tempo real. Sem `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` o app mostra "Backend ainda não configurado".
 
 ## Objetivo
 

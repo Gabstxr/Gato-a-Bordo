@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Illustration } from '@/components/illustration'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { FormAlert } from '@/components/form-alert'
@@ -125,7 +124,7 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
   if (journal.status === 'error') {
     return (
       <ErrorState
-        title="Não foi possível carregar o diário"
+        title="Não conseguimos carregar o diário"
         error={journal.error}
         onRetry={journal.retry}
       />
@@ -165,15 +164,11 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
         <div ref={emptyRef} tabIndex={-1} className="outline-none">
           <EmptyState
             icon={NotebookPen}
-            illustration="gato-camera"
             headingLevel="h3"
             title="O caderno está em branco"
             description={
               isMember ? (
-                <p>
-                  Escreva a primeira memória da viagem: um parágrafo, algumas fotos, o que vocês não
-                  querem esquecer. Todo o grupo lê.
-                </p>
+                <p>Escreva a primeira memória: um texto, umas fotos. Todos leem.</p>
               ) : (
                 <p>Quando alguém do grupo escrever uma memória, ela aparece aqui.</p>
               )
@@ -205,7 +200,6 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
           aria-label="Ideia para escrever"
           className="flex flex-col gap-3 rounded-2xl bg-primary-soft p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5"
         >
-          <Illustration name="gato-camera" className="w-14 sm:w-16" />
           <div className="min-w-0 flex-1">
             <p className="font-serif text-xl leading-tight text-foreground italic">
               O que fez você sorrir hoje?

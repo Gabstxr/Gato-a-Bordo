@@ -44,11 +44,7 @@ export function TripsPage() {
         ) : status === 'unavailable' ? (
           <BackendNotConfigured headingLevel="h3" />
         ) : status === 'error' ? (
-          <ErrorState
-            title="Não foi possível carregar suas viagens"
-            error={error}
-            onRetry={retry}
-          />
+          <ErrorState title="Não conseguimos carregar suas viagens" error={error} onRetry={retry} />
         ) : trips.length > 0 ? (
           <ul className="grid gap-x-8 gap-y-12 sm:grid-cols-2">
             {trips.map((trip, index) => (
@@ -64,12 +60,7 @@ export function TripsPage() {
             eyebrow="Nenhuma viagem ainda"
             headingLevel="h3"
             title="Seu arquivo de viagens está em branco"
-            description={
-              <p>
-                Aqui ficarão todas as suas viagens, com fotografia de capa, destino e datas, em
-                ordem de partida. Comece pela primeira.
-              </p>
-            }
+            description={<p>Suas viagens ficam aqui. Comece pela primeira.</p>}
             action={<NewTripLink />}
           />
         )}

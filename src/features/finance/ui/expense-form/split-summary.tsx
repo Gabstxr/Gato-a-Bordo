@@ -25,7 +25,7 @@ function summaryOf(
   if (raw.splitMode === 'by_amount') {
     const diff = amountDifference(raw, ctx)
     if (diff === null) {
-      return { text: 'Informe o valor total e os valores de cada pessoa.', tone: 'ok' }
+      return { text: 'Digite o total e o valor de cada pessoa.', tone: 'ok' }
     }
     if (diff > 0) {
       return { text: `Falta ${formatCents(diff, currency)} para fechar o total.`, tone: 'warn' }

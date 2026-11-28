@@ -9,6 +9,10 @@ import { calledRoutes, fakeFetch, type FakeRoute } from '@/test/fake-fetch'
 
 import { TripPeople } from './trip-people'
 
+// Casais e famílias têm busca e testes próprios (trip-households.test.tsx); aqui ficam fora para
+// não somar requisições nem alertas às contas destes testes.
+vi.mock('@/features/finance/ui/households/trip-households', () => ({ TripHouseholds: () => null }))
+
 const TRIP_ID = '6f1c2b1e-1d2a-4c3b-8a4e-0123456789ab'
 const ME = fakeSession().user.id
 const TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90'
@@ -93,7 +97,7 @@ describe('TripPeople como dono', () => {
     expect(screen.getByRole('button', { name: 'Remover Beto da viagem' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Convidar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Gerar link de convite' })).toBeInTheDocument()
-    expect(await screen.findByText(/Nenhum convite pendente/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nenhum convite esperando/)).toBeInTheDocument()
     // O dono não vê "Sair da viagem" nem controles sobre si mesmo.
     expect(screen.queryByRole('button', { name: 'Sair da viagem' })).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Papel de Ana' })).not.toBeInTheDocument()
@@ -177,7 +181,7 @@ describe('TripPeople como dono', () => {
     await screen.findByText('Beto')
     await user.click(screen.getByRole('button', { name: 'Gerar link de convite' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Revogue alguns/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Cancele alguns/)
   })
 
   it('lista convites pendentes e revoga com confirmação', async () => {
@@ -322,7 +326,7 @@ describe('TripPeople: estados', () => {
       { method: 'GET', path: MEMBERS_PATH, respond: { status: 500, body: { message: 'x' } } },
     ])
 
-    expect(await screen.findByText('Não foi possível carregar as pessoas')).toBeInTheDocument()
+    expect(await screen.findByText('Não conseguimos carregar as pessoas')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
   })
 
@@ -353,7 +357,7 @@ describe('TripPeople: recusas e recarga', () => {
       const dialog = screen.getByRole('dialog')
       await user.click(within(dialog).getByRole('button', { name: 'Remover' }))
 
-      expect(await within(dialog).findByRole('alert')).toHaveTextContent(/servidor recusou/)
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Não deu certo/)
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     },
   )
@@ -376,7 +380,7 @@ describe('TripPeople: recusas e recarga', () => {
     const dialog = screen.getByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Mudar papel' }))
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/servidor recusou/)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Não deu certo/)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
@@ -516,7 +520,7 @@ describe('TripPeople: P0001 member_has_finance', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Remover' }))
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Esta pessoa tem despesas, partes ou acertos nesta viagem. Edite ou apague esses lançamentos antes de removê-la.',
+      'Esta pessoa tem despesas ou pagamentos. Edite ou apague antes de tirar ela.',
     )
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
@@ -533,7 +537,7 @@ describe('TripPeople: P0001 member_has_finance', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Sair da viagem' }))
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      /^Você tem despesas, partes ou acertos nesta viagem\./,
+      /^Você tem despesas ou pagamentos\./,
     )
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })

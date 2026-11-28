@@ -11,9 +11,8 @@ export function ExpenseChangedNotice({ updatedAt }: { updatedAt: string }) {
   if (openedAt === updatedAt) return null
   return (
     <FormAlert tone="warning" className="mb-6">
-      <strong className="font-medium">Esta despesa foi alterada por outra pessoa.</strong> O que
-      você está vendo no formulário é a versão de quando você abriu a tela; salvar substitui a
-      versão mais nova.
+      <strong className="font-medium">Esta despesa foi alterada por outra pessoa.</strong> Você vê a
+      versão de quando abriu. Salvar troca a versão mais nova pela sua.
     </FormAlert>
   )
 }

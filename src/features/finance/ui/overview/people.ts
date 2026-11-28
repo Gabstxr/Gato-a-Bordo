@@ -23,3 +23,67 @@ export function unitName(
   }
   return unit.memberIds.map((id) => personName(members, id, meId)).join(' e ')
 }
+
+/** Um lado de um pagamento, para montar a frase. */
+export type PaymentParty = {
+  name: string
+  /** Inclui o usuário atual: vira o sujeito da frase. */
+  me: boolean
+  /** Mais de uma pessoa sem nome próprio ("Ana e Beto"): verbo no plural. */
+  many: boolean
+}
+
+export function personParty(
+  members: readonly MemberView[],
+  userId: string,
+  meId: string,
+): PaymentParty {
+  return { name: personName(members, userId, meId), me: userId === meId, many: false }
+}
+
+export function unitParty(
+  unit: { householdId: string | null; memberIds: readonly string[] },
+  members: readonly MemberView[],
+  households: readonly HouseholdView[],
+  meId: string,
+): PaymentParty {
+  const household = households.find((item) => item.id === unit.householdId)
+  return {
+    name: unitName(unit, members, households, meId),
+    me: unit.memberIds.includes(meId),
+    many: unit.memberIds.length > 1 && !household?.customName,
+  }
+}
+
+const VERBS = {
+  now: { pay: ['paga', 'pagam'], receive: ['recebe', 'recebem'] },
+  done: { pay: ['pagou', 'pagaram'], receive: ['recebeu', 'receberam'] },
+} as const
+
+/**
+ * Frase de pagamento em ordem direta, com o usuário como sujeito quando ele participa:
+ * "Você paga R$ 50 para Ana", "Você recebe R$ 50 de Ana", "Ana paga R$ 50 para Beto".
+ * Devolve o começo e o fim; o valor vai no meio (a tela o destaca).
+ */
+export function paymentSentence(
+  from: PaymentParty,
+  to: PaymentParty,
+  tense: 'now' | 'done',
+): { lead: string; tail: string } {
+  const verbs = VERBS[tense]
+  if (to.me && !from.me) {
+    return { lead: `${to.name} ${verbs.receive[to.many ? 1 : 0]}`, tail: `de ${from.name}` }
+  }
+  return { lead: `${from.name} ${verbs.pay[from.many ? 1 : 0]}`, tail: `para ${to.name}` }
+}
+
+/** A frase inteira, para rótulos acessíveis. */
+export function paymentText(
+  from: PaymentParty,
+  to: PaymentParty,
+  amount: string,
+  tense: 'now' | 'done',
+): string {
+  const { lead, tail } = paymentSentence(from, to, tense)
+  return `${lead} ${amount} ${tail}`
+}

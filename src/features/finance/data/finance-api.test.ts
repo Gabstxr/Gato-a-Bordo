@@ -15,6 +15,7 @@ import {
   deleteSettlement,
   EXPENSE_CATEGORIES,
   fetchFinanceSnapshot,
+  householdLabel,
   renameHousehold,
   setMemberHousehold,
   updateExpense,
@@ -267,7 +268,9 @@ describe('fetchFinanceSnapshot', () => {
         joinedAt: '2026-11-03T00:00:00Z',
       },
     ])
-    expect(snapshot.households).toEqual([{ id: HOUSEHOLD_ID, name: 'Casal', kind: 'couple' }])
+    expect(snapshot.households).toEqual([
+      { id: HOUSEHOLD_ID, name: 'Casal', customName: 'Casal', kind: 'couple' },
+    ])
     expect(snapshot.expenses[0]).toEqual({
       id: EXPENSE_ID,
       paidBy: CAIO,
@@ -768,5 +771,48 @@ describe('núcleos', () => {
       reason: 'server',
       code: 'household_full',
     })
+  })
+})
+
+describe('grupo sem nome', () => {
+  const people = [
+    { householdId: 'h1', displayName: 'Ana' },
+    { householdId: 'h1', displayName: 'Beto' },
+    { householdId: 'h2', displayName: 'Caio' },
+    { householdId: 'h1', displayName: 'Dora' },
+  ]
+
+  it('householdLabel: nome escolhido vence; sem nome, as pessoas do grupo', () => {
+    expect(householdLabel({ id: 'h1', customName: 'Os Silva', kind: 'family' }, people)).toBe(
+      'Os Silva',
+    )
+    expect(householdLabel({ id: 'h1', customName: null, kind: 'family' }, people)).toBe(
+      'Ana, Beto e Dora',
+    )
+    expect(householdLabel({ id: 'h2', customName: null, kind: 'couple' }, people)).toBe('Caio')
+    expect(householdLabel({ id: 'h3', customName: null, kind: 'couple' }, people)).toBe(
+      'Casal sem pessoas',
+    )
+    expect(householdLabel({ id: 'h3', customName: null, kind: 'family' }, [])).toBe(
+      'Família sem pessoas',
+    )
+  })
+
+  it('createHousehold sem nome envia name null', async () => {
+    const fetch = fakeFetch([
+      { method: 'POST', path: PATHS.households, respond: { status: 201, body: [{ id: 'h9' }] } },
+    ])
+    expect(
+      await createHousehold(testClient(fetch), TRIP_ID, { name: '   ', kind: 'couple' }),
+    ).toEqual({ ok: true, id: 'h9' })
+    expect(requestBody(fetch)).toEqual({ trip_id: TRIP_ID, name: null, kind: 'couple' })
+  })
+
+  it('renameHousehold com nome vazio tira o nome', async () => {
+    const fetch = fakeFetch([
+      { method: 'PATCH', path: PATHS.households, respond: { status: 200, body: [{ id: 'h1' }] } },
+    ])
+    expect(await renameHousehold(testClient(fetch), TRIP_ID, 'h1', '')).toEqual({ ok: true })
+    expect(requestBody(fetch)).toEqual({ name: null })
   })
 })

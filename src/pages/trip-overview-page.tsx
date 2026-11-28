@@ -87,7 +87,6 @@ export function TripOverviewPage() {
                   <h3 className="text-xl leading-tight font-normal">
                     <Link
                       to={module.path}
-                      preventScrollReset
                       className="outline-none after:absolute after:inset-0 after:content-['']"
                     >
                       {module.label}

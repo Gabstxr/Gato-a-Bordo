@@ -34,7 +34,7 @@ export function createSettlementFormSchema({
         if (cents === null || cents <= 0) {
           ctx.addIssue({
             code: 'custom',
-            message: 'Informe um valor maior que zero, com vírgula para os centavos (ex.: 150,00).',
+            message: 'Digite um valor maior que zero, como 150,00.',
           })
           return z.NEVER
         }
@@ -49,13 +49,13 @@ export function createSettlementFormSchema({
       }),
       paidAt: z
         .string()
-        .min(1, 'Informe a data.')
-        .refine((value) => parseDateOnly(value) !== null, 'Informe uma data válida.')
+        .min(1, 'Escolha a data.')
+        .refine((value) => parseDateOnly(value) !== null, 'Escolha uma data válida.')
         .refine(
           (value) => dateWindow === null || (value >= dateWindow.min && value <= dateWindow.max),
           dateWindow
             ? `Use uma data entre ${dateLabel(dateWindow.min)} e ${dateLabel(dateWindow.max)}.`
-            : 'Informe uma data válida.',
+            : 'Escolha uma data válida.',
         ),
       note: z
         .string()

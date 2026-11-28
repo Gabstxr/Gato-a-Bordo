@@ -130,7 +130,7 @@ describe('schema do formulário', () => {
     expect(issuesOf(raw({ amount: 'abc' }))[0]).toMatchObject({ path: 'amount' })
     expect(issuesOf(raw({ amount: '' }))[0]).toEqual({
       path: 'amount',
-      message: 'Informe o valor da despesa.',
+      message: 'Digite o valor da despesa.',
     })
     expect(issuesOf(raw({ description: 'x'.repeat(201) }))[0]).toMatchObject({
       path: 'description',

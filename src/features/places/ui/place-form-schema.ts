@@ -15,7 +15,7 @@ export const placeFormSchema = z
     name: z
       .string()
       .trim()
-      .min(1, 'Informe o nome do lugar.')
+      .min(1, 'Digite o nome do lugar.')
       .max(PLACE_NAME_MAX, `O nome pode ter até ${String(PLACE_NAME_MAX)} caracteres.`),
     category: z.enum(PLACE_CATEGORIES, { error: 'Escolha uma categoria da lista.' }),
     address: z

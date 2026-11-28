@@ -92,7 +92,7 @@ export function InviteSection({ client, userId, tripId }: InviteSectionProps) {
         Convidar
       </h3>
       <p className="mt-2 max-w-lg text-[0.9375rem] leading-relaxed text-muted-foreground">
-        Gere um link e envie para quem vai junto. Cada link vale para uma pessoa só.
+        Crie um link e mande para quem vai junto. Cada link é de uma pessoa.
       </p>
 
       <form noValidate onSubmit={submit} className="mt-6 flex max-w-lg flex-col gap-5">
@@ -140,10 +140,10 @@ export function InviteSection({ client, userId, tripId }: InviteSectionProps) {
               <Skeleton className="h-16 w-full" />
             </>
           ) : pending.status === 'error' ? (
-            <ErrorState title="Não foi possível carregar os convites" onRetry={pending.retry} />
+            <ErrorState title="Não conseguimos carregar os convites" onRetry={pending.retry} />
           ) : pending.data.length === 0 ? (
             <p className="border-y border-border py-5 text-sm text-muted-foreground">
-              Nenhum convite pendente. Os links usados, revogados ou expirados não aparecem aqui.
+              Nenhum convite esperando.
             </p>
           ) : (
             <PendingInvites

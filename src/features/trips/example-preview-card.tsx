@@ -31,8 +31,7 @@ export function ExamplePreviewCard({ headingLevel = 'h3' }: ExamplePreviewCardPr
           Veja como uma viagem vai ficar
         </Heading>
         <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
-          Uma viagem de exemplo, com valores genéricos, para conhecer o layout da capa e dos
-          cadernos. Nada ali é seu nem fica salvo.
+          Uma viagem de exemplo para conhecer o app. Nada é salvo.
         </p>
         <Button asChild variant="outline" className="mt-6">
           <Link to={`/viagens/${EXAMPLE_TRIP_ID}`}>

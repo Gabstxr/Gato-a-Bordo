@@ -40,13 +40,13 @@ function fieldsAreValid(
 
 const dateOnly = z
   .string()
-  .min(1, 'Informe a data.')
-  .refine((value) => parseDateOnly(value) !== null, 'Informe uma data válida.')
+  .min(1, 'Escolha a data.')
+  .refine((value) => parseDateOnly(value) !== null, 'Escolha uma data válida.')
 
 export const tripFormSchema = z
   .object({
     title: requiredText('Dê um título à viagem.'),
-    destination: requiredText('Informe o destino.'),
+    destination: requiredText('Digite o destino.'),
     startDate: dateOnly,
     endDate: dateOnly,
     currency: z.enum(TRIP_CURRENCIES, { error: 'Escolha uma moeda da lista.' }),
@@ -77,7 +77,7 @@ export const tripFormSchema = z
       values.budget % 100 === 0,
     {
       path: ['budget'],
-      message: 'Esta moeda não usa centavos. Informe um valor inteiro (ex.: 150.000).',
+      message: 'Esta moeda não usa centavos. Digite um valor inteiro (ex.: 150.000).',
       when: (payload) => fieldsAreValid(payload.issues, ['budget', 'currency']),
     },
   )

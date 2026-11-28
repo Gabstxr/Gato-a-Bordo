@@ -4,8 +4,7 @@ export interface AuthErrorLike {
   message?: string | undefined
 }
 
-export const GENERIC_AUTH_ERROR =
-  'Não foi possível concluir agora. Verifique sua conexão e tente de novo em instantes.'
+export const GENERIC_AUTH_ERROR = 'Não deu certo agora. Confira sua internet e tente de novo.'
 
 const BY_CODE: Record<string, string> = {
   invalid_credentials: 'E-mail ou senha incorretos.',

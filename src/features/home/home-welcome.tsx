@@ -28,7 +28,7 @@ export function HomeWelcome({ backendConfigured }: HomeWelcomeProps) {
           Toda viagem começa numa página em branco.
         </h1>
         <p className="mt-5 max-w-xl font-serif text-xl leading-snug text-muted-foreground italic sm:text-2xl">
-          Planeje com quem vai junto, divida as contas e guarde as memórias num só caderno.
+          Planeje, divida as contas e guarde as memórias num só lugar.
         </p>
 
         {backendConfigured ? (

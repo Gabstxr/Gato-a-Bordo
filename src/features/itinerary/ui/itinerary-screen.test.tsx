@@ -209,7 +209,7 @@ describe('ItineraryScreen: novo item', () => {
     await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
 
     const field = await screen.findByLabelText(/Fim/)
-    expect(await screen.findByText('Informe o início para definir o fim.')).toBeInTheDocument()
+    expect(await screen.findByText('Escolha o início antes do fim.')).toBeInTheDocument()
     expect(field).toHaveAttribute('aria-invalid', 'true')
     expect(calledRoutes(fetch)).not.toContain(`POST ${PATH.items}`)
   })
@@ -340,7 +340,7 @@ describe('ItineraryScreen: novo item', () => {
     const user = userEvent.setup()
     const { fetch } = renderScreen(baseRoutes())
     await user.click(await screen.findByRole('button', { name: 'Adicionar ao roteiro' }))
-    expect(await screen.findByText('Informe o título.')).toBeInTheDocument()
+    expect(await screen.findByText('Digite o título.')).toBeInTheDocument()
     expect(calledRoutes(fetch)).not.toContain(`POST ${PATH.items}`)
   })
 

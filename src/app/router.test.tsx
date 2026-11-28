@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,11 +20,10 @@ function renderApp(path: string) {
   return router
 }
 
-/** O caderno atual aparece no botão do seletor e, com a lista aberta, como link com aria-current. */
+/** O caderno atual aparece na barra de cadernos como link com aria-current. */
 async function expectCurrentNotebook(label: string) {
-  const button = screen.getByRole('button', { name: `Caderno: ${label}` })
-  await userEvent.click(button)
-  expect(screen.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page')
+  const nav = await screen.findByRole('navigation', { name: 'Cadernos da viagem' })
+  expect(within(nav).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page')
 }
 
 beforeEach(() => {
@@ -178,6 +177,55 @@ describe('app sem backend configurado', () => {
   it('rota inexistente dentro do financeiro cai no 404', () => {
     renderApp('/viagens/exemplo/financeiro/nao-existe')
     expect(screen.getByText(/saiu do mapa/)).toBeInTheDocument()
+  })
+
+  it('trocar de caderno leva a página ao topo', async () => {
+    const user = userEvent.setup()
+    renderApp('/viagens/exemplo/roteiro')
+    const notebooks = await screen.findByRole('navigation', { name: 'Cadernos da viagem' })
+    vi.mocked(window.scrollTo).mockClear()
+    await user.click(within(notebooks).getByRole('link', { name: 'Pessoas' }))
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
+  })
+
+  it('os cartões da visão geral levam a página ao topo', async () => {
+    const user = userEvent.setup()
+    renderApp('/viagens/exemplo')
+    const main = screen.getByRole('main')
+    vi.mocked(window.scrollTo).mockClear()
+    await user.click(
+      within(within(main).getByRole('heading', { name: 'Diário' })).getByRole('link'),
+    )
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
+  })
+
+  it('o menu principal leva a página ao topo', async () => {
+    const user = userEvent.setup()
+    renderApp('/viagens/exemplo/financeiro')
+    const [sidebar] = screen.getAllByRole('navigation', { name: 'Principal' })
+    vi.mocked(window.scrollTo).mockClear()
+    await user.click(within(sidebar!).getByRole('link', { name: 'Início' }))
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
+  })
+
+  it('Visão geral: título grande e destino da viagem', async () => {
+    renderApp('/viagens/exemplo')
+    expect(screen.getAllByText('Destino de exemplo').length).toBeGreaterThan(0)
+    // Mesma trilha das outras abas, mas só "‹ Viagens" (o nome já está no título grande).
+    const main = screen.getByRole('main')
+    expect(within(main).getByRole('link', { name: 'Viagens' })).toHaveAttribute('href', '/viagens')
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.getByRole('heading', { level: 1, name: 'Viagem de exemplo' })).toBeInTheDocument()
+  })
+
+  it('aba que não é a Visão geral: só a trilha, com o nome da viagem como h1', async () => {
+    renderApp('/viagens/exemplo/pessoas')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Viagem de exemplo' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Destino de exemplo')).not.toBeInTheDocument()
+    const main = screen.getByRole('main')
+    expect(within(main).getByRole('link', { name: 'Viagens' })).toHaveAttribute('href', '/viagens')
   })
 
   it('/convite sem backend: aviso de backend não configurado', () => {

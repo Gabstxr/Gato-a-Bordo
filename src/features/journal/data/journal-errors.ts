@@ -39,23 +39,20 @@ export function parseJournalError(
 }
 
 const CODE_MESSAGES: Record<Exclude<JournalErrorKey, 'unknown'>, string> = {
-  day_out_of_window: 'Escolha um dia até um ano antes do início ou um ano depois do fim da viagem.',
-  too_many_entries: `Esta viagem já tem ${String(MAX_JOURNAL_ENTRIES_PER_TRIP)} entradas no diário, que é o limite. Apague alguma para escrever outra.`,
-  invalid_photo_path:
-    'Não foi possível anexar uma das fotos. Remova-a e envie de novo, ou salve sem ela.',
-  invalid_data:
-    'O título, o texto ou o número de fotos passou do limite. Confira os dados e tente de novo.',
+  day_out_of_window: 'Escolha um dia até 1 ano antes ou depois da viagem.',
+  too_many_entries: `Esta viagem já tem ${String(MAX_JOURNAL_ENTRIES_PER_TRIP)} memórias no diário, o limite. Apague uma para escrever outra.`,
+  invalid_photo_path: 'Uma foto não subiu. Tire e envie de novo, ou salve sem ela.',
+  invalid_data: 'O título, o texto ou as fotos passaram do limite. Confira.',
   already_created: 'Esta entrada já foi criada.',
-  not_allowed:
-    'Você não tem permissão para fazer esta alteração. Atualize a página; seu papel pode ter mudado.',
+  not_allowed: 'Você não tem permissão para isso. Atualize a página: seu papel pode ter mudado.',
   not_allowed_or_missing:
-    'Não foi possível concluir: a entrada não existe mais ou você não tem permissão. Atualize a página e tente de novo.',
+    'Não deu certo: a memória sumiu ou você não tem permissão. Atualize a página.',
 }
 
 /** Mensagem em pt-BR para uma escrita que falhou; a chave reconhecida vence, senão rede x recusa. */
 export function journalErrorMessage(reason: FailureReason, key: JournalErrorKey): string {
   if (key !== 'unknown') return CODE_MESSAGES[key]
   return reason === 'network'
-    ? 'Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.'
+    ? 'Sem conexão com o servidor. Confira sua internet e tente de novo.'
     : 'O servidor recusou a alteração. Atualize a página e tente de novo.'
 }

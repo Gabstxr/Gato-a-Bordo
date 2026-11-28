@@ -9,7 +9,7 @@ import type { PickedPhoto } from './use-journal-photo-selection'
 
 export interface ExistingPhoto {
   path: string
-  /** `null` = não foi possível assinar; ausente = ainda carregando (tratado como `null`). */
+  /** `null` = não conseguimos assinar; ausente = ainda carregando (tratado como `null`). */
   url: string | null
 }
 

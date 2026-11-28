@@ -33,7 +33,7 @@ export function LeaveTripSection({ client, tripId, userId }: LeaveTripSectionPro
         Sair da viagem
       </h3>
       <p className="mt-2 max-w-lg text-[0.9375rem] leading-relaxed text-muted-foreground">
-        Você deixa de ver esta viagem. Para voltar, precisará de um novo convite.
+        Você deixa de ver esta viagem. Para voltar, precisa de um novo convite.
       </p>
       <Button
         type="button"
@@ -50,12 +50,7 @@ export function LeaveTripSection({ client, tripId, userId }: LeaveTripSectionPro
       {action.target ? (
         <ConfirmDialog
           title="Sair desta viagem?"
-          description={
-            <p>
-              Você perde o acesso a esta viagem e ao que há nela. Só volta com um novo convite do
-              dono.
-            </p>
-          }
+          description={<p>Você deixa de ver esta viagem. Só volta com um novo convite do dono.</p>}
           confirmLabel="Sair da viagem"
           destructive
           pending={action.pending}

@@ -12,7 +12,7 @@ export const ITINERARY_BOOKING_REF_MAX = 120
 export const ITINERARY_NOTES_MAX = 2000
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
-const TIME_MESSAGE = 'Informe um horário válido.'
+const TIME_MESSAGE = 'Escolha um horário válido.'
 
 const optionalTime = z.string().refine((value) => value === '' || TIME_PATTERN.test(value), {
   message: TIME_MESSAGE,
@@ -23,7 +23,7 @@ export const itineraryFormSchema = z
     title: z
       .string()
       .trim()
-      .min(1, 'Informe o título.')
+      .min(1, 'Digite o título.')
       .max(ITINERARY_TITLE_MAX, `O título pode ter até ${String(ITINERARY_TITLE_MAX)} caracteres.`),
     kind: z.enum(ITINERARY_KINDS, { error: 'Escolha um tipo da lista.' }),
     day: z.string().refine((value) => parseDateOnly(value) !== null, {
@@ -56,7 +56,7 @@ export const itineraryFormSchema = z
       ),
   })
   .refine((values) => values.endsAt === '' || values.startsAt !== '', {
-    message: 'Informe o início para definir o fim.',
+    message: 'Escolha o início antes do fim.',
     path: ['endsAt'],
   })
   .refine((values) => values.endsAt === '' || values.endsAt !== values.startsAt, {

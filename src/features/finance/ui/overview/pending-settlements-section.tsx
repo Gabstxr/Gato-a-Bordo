@@ -12,7 +12,7 @@ import { financeErrorMessage } from '@/features/finance/data/finance-errors'
 import { formatLongDay, parseDateOnly } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 
-import { memberName, personName } from './people'
+import { memberName, paymentSentence, paymentText, personParty } from './people'
 import { useFinanceConfirm } from './use-finance-confirm'
 
 /** Id do elemento que recebe o foco quando a lista de pendentes encolhe (ver `TripFinance`). */
@@ -96,8 +96,7 @@ export function PendingSettlementsSection({
         Aguardando confirmação
       </h3>
       <p className="mt-1 text-sm text-muted-foreground">
-        Pagamentos já informados que ainda não entraram nos saldos. Passam a contar quando quem
-        recebeu confirma.
+        Só entram nos saldos quando quem recebeu confirma.
       </p>
 
       <ul
@@ -105,10 +104,11 @@ export function PendingSettlementsSection({
         className="mt-4 border-t border-foreground/15"
       >
         {pending.map((settlement) => {
-          const from = personName(members, settlement.fromUserId, meId)
-          const to = personName(members, settlement.toUserId, meId)
+          const from = personParty(members, settlement.fromUserId, meId)
+          const to = personParty(members, settlement.toUserId, meId)
           const amount = formatCents(settlement.amountCents, currency)
-          const context = `${amount}: ${from} a ${to}`
+          const sentence = paymentSentence(from, to, 'done')
+          const context = paymentText(from, to, amount, 'done')
           const resolver = canResolve(settlement)
           const recipientLeft = !members.some((member) => member.userId === settlement.toUserId)
           const canDelete = canEdit || settlement.createdBy === meId
@@ -120,7 +120,8 @@ export function PendingSettlementsSection({
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <div className="min-w-0">
                   <p className="font-serif text-lg leading-snug break-words">
-                    {from} pagou <strong className="font-medium">{amount}</strong> a {to}
+                    {sentence.lead} <strong className="font-medium">{amount}</strong>{' '}
+                    {sentence.tail}
                   </p>
                   <p className="font-mono text-xs text-muted-foreground">
                     <time dateTime={settlement.paidAt}>{dateLabel(settlement.paidAt)}</time>
@@ -134,7 +135,7 @@ export function PendingSettlementsSection({
                   <div className="flex flex-wrap gap-3">
                     <Button
                       type="button"
-                      aria-label={`Confirmar recebimento de ${context}`}
+                      aria-label={`Confirmar recebimento: ${context}`}
                       aria-disabled={busy}
                       className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
                       onClick={() => {
@@ -146,7 +147,7 @@ export function PendingSettlementsSection({
                     <Button
                       type="button"
                       variant="outline"
-                      aria-label={`Não recebi ${context}`}
+                      aria-label={`Não recebi: ${context}`}
                       aria-disabled={busy}
                       className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
                       onClick={() => {
@@ -167,7 +168,7 @@ export function PendingSettlementsSection({
                       <Button
                         type="button"
                         variant="outline"
-                        aria-label={`Apagar pagamento de ${context}`}
+                        aria-label={`Apagar pagamento: ${context}`}
                         onClick={() => {
                           action.open(settlement)
                         }}
@@ -192,17 +193,23 @@ export function PendingSettlementsSection({
           description={
             target.toUserId === meId ? (
               <p>
-                O registro de {formatCents(target.amountCents, currency)} de{' '}
-                {personName(members, target.fromUserId, meId)} a{' '}
-                {personName(members, target.toUserId, meId)} será apagado e não entra nos saldos. Se
-                o pagamento foi feito de verdade, quem pagou pode registrá-lo de novo.
+                {paymentText(
+                  personParty(members, target.fromUserId, meId),
+                  personParty(members, target.toUserId, meId),
+                  formatCents(target.amountCents, currency),
+                  'done',
+                )}
+                . O registro será apagado. Se o pagamento foi feito, quem pagou registra de novo.
               </p>
             ) : (
               <p>
-                O registro de {formatCents(target.amountCents, currency)} de{' '}
-                {personName(members, target.fromUserId, meId)} a{' '}
-                {personName(members, target.toUserId, meId)} será apagado. Os saldos não mudam,
-                porque ele ainda não contava.
+                {paymentText(
+                  personParty(members, target.fromUserId, meId),
+                  personParty(members, target.toUserId, meId),
+                  formatCents(target.amountCents, currency),
+                  'done',
+                )}
+                . O registro será apagado. Os saldos não mudam: ele ainda não contava.
               </p>
             )
           }

@@ -46,8 +46,7 @@ const MESSAGES: Record<InviteErrorKey, string> = {
   not_authenticated: 'Sua sessão expirou. Entre de novo para continuar.',
   not_trip_owner: 'Só o dono da viagem pode gerenciar convites.',
   invalid_invite_role: 'Escolha um papel válido para o convite: Editor ou Leitor.',
-  too_many_pending_invites:
-    'Esta viagem já tem muitos convites pendentes. Revogue alguns antes de criar outro.',
+  too_many_pending_invites: 'Há convites demais esperando. Cancele alguns antes de criar outro.',
   unknown: 'Algo deu errado com o convite. Tente de novo em instantes.',
 }
 

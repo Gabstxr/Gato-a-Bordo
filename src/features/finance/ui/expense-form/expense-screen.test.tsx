@@ -217,7 +217,7 @@ describe('ExpenseScreen: nova despesa', () => {
     await user.click(await screen.findByRole('button', { name: 'Registrar despesa' }))
 
     expect(await screen.findByText('Descreva a despesa.')).toBeInTheDocument()
-    expect(screen.getByText('Informe o valor da despesa.')).toBeInTheDocument()
+    expect(screen.getByText('Digite o valor da despesa.')).toBeInTheDocument()
     expect(screen.getByLabelText('Descrição')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Descrição')).toHaveFocus()
     expect(calledRoutes(fetch).some((route) => route.includes('create_expense'))).toBe(false)
@@ -236,7 +236,7 @@ describe('ExpenseScreen: nova despesa', () => {
     await fillBasics(user)
     await user.click(screen.getByRole('button', { name: 'Registrar despesa' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/fora do período permitido/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/até 1 ano antes ou depois/)
     expect(screen.getByLabelText('Descrição')).toHaveValue('Jantar')
     expect(screen.getByRole('button', { name: 'Registrar despesa' })).toBeEnabled()
   })
@@ -273,7 +273,7 @@ describe('ExpenseScreen: nova despesa', () => {
     await fillBasics(user)
     await user.click(screen.getByRole('button', { name: 'Registrar despesa' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/já foi salva numa tentativa anterior/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/já foi salva antes/)
   })
 
   it('leitor vê a explicação de permissão, sem formulário', async () => {
@@ -419,7 +419,9 @@ describe('ExpenseScreen: conta conjunta', () => {
     ])
     await fillBasics(user)
     await user.click(screen.getByRole('button', { name: 'Registrar despesa' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/pessoa do grupo da conta conjunta/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /precisa ser do casal\/família da conta conjunta/,
+    )
   })
 })
 
@@ -648,7 +650,7 @@ describe('ExpenseScreen: editar despesa', () => {
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Sim, apagar' }))
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/não existe mais/)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/sumiu/)
     expect(router.state.location.pathname).toBe(editPath)
   })
 })

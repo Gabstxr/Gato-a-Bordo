@@ -52,8 +52,8 @@ describe('createJournalFormSchema', () => {
   it('o dia precisa estar na janela, inclusive nas pontas', () => {
     expect(schema.safeParse({ day: WINDOW.min, title: '', body: 'x' }).success).toBe(true)
     expect(schema.safeParse({ day: WINDOW.max, title: '', body: 'x' }).success).toBe(true)
-    expect(messages({ day: '2025-11-15', title: '', body: 'x' })[0]).toMatch(/um ano/)
-    expect(messages({ day: '2027-11-19', title: '', body: 'x' })[0]).toMatch(/um ano/)
+    expect(messages({ day: '2025-11-15', title: '', body: 'x' })[0]).toMatch(/1 ano/)
+    expect(messages({ day: '2027-11-19', title: '', body: 'x' })[0]).toMatch(/1 ano/)
   })
 
   it('dia vazio ou impossível', () => {

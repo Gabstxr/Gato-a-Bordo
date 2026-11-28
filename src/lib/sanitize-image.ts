@@ -32,8 +32,8 @@ export const JPEG_QUALITY = 0.9
 
 const MESSAGES: Record<SanitizeFailureReason, string> = {
   unsupported_type: 'Escolha uma imagem JPEG, PNG ou WebP.',
-  type_mismatch: 'O conteúdo do arquivo não corresponde ao tipo da imagem. Escolha outra imagem.',
-  reencode_failed: 'Não foi possível preparar a imagem. Tente outra imagem.',
+  type_mismatch: 'Este arquivo não é a imagem que parece. Escolha outra.',
+  reencode_failed: 'Não conseguimos preparar a imagem. Tente outra imagem.',
   too_large: 'A imagem ficou grande demais depois de preparada. Escolha uma menor.',
 }
 

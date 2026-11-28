@@ -2,6 +2,7 @@
 export const TRIP_TABLES = {
   trips: ['trips', 'trip_members'],
   members: ['trip_members'],
+  households: ['trip_households', 'trip_members'],
   finance: ['expenses', 'expense_splits', 'settlements', 'trip_households', 'trip_members'],
   places: ['trip_places', 'trip_members'],
   itinerary: ['itinerary_items', 'trip_places', 'trip_members'],

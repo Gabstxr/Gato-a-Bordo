@@ -138,7 +138,7 @@ describe('PlaceScreen: manual (sem o serviço do Google)', () => {
     const { fetch } = renderScreen(baseRoutes())
     await screen.findByLabelText('Nome')
     await user.click(screen.getByRole('button', { name: 'Adicionar lugar' }))
-    expect(await screen.findByText('Informe o nome do lugar.')).toBeInTheDocument()
+    expect(await screen.findByText('Digite o nome do lugar.')).toBeInTheDocument()
     expect(screen.getByLabelText('Nome')).toHaveAttribute('aria-invalid', 'true')
 
     await user.type(screen.getByLabelText('Nome'), 'Museu')
@@ -305,9 +305,7 @@ describe('PlaceScreen: busca no Google', () => {
     renderScreen(baseRoutes(), { points })
     await user.type(await screen.findByRole('combobox', { name: 'Buscar no Google' }), 'mirante')
     await user.click(await screen.findByRole('option', { name: /Mirante da Sé/ }))
-    expect(
-      await screen.findByText(/Não foi possível buscar os dados desse lugar/),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/Não achamos os dados desse lugar/)).toBeInTheDocument()
     expect(screen.getByLabelText('Nome')).toHaveValue('')
     await user.type(screen.getByLabelText('Nome'), 'Manual')
     expect(screen.getByLabelText('Nome')).toHaveValue('Manual')
@@ -319,7 +317,7 @@ describe('PlaceScreen: busca no Google', () => {
     points.suggest.mockRejectedValueOnce(new Error('falhou'))
     renderScreen(baseRoutes(), { points })
     await user.type(await screen.findByRole('combobox', { name: 'Buscar no Google' }), 'mirante')
-    expect(await screen.findByText(/A busca no Google não está disponível/)).toBeInTheDocument()
+    expect(await screen.findByText(/A busca não está funcionando/)).toBeInTheDocument()
     expect(screen.getByLabelText('Nome')).toBeEnabled()
   })
 })

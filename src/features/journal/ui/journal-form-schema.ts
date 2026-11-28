@@ -29,7 +29,7 @@ export function createJournalFormSchema(window: JournalDayWindow | null, unchang
       .refine(
         (value) =>
           window === null || value === unchangedDay || (value >= window.min && value <= window.max),
-        'Escolha um dia até um ano antes do início ou um ano depois do fim da viagem.',
+        'Escolha um dia até 1 ano antes ou depois da viagem.',
       ),
     title: z
       .string()

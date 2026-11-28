@@ -110,11 +110,7 @@ function NextTripSection({ today }: { today: string }) {
         ) : status === 'unavailable' ? (
           <BackendNotConfigured headingLevel="h3" />
         ) : status === 'error' ? (
-          <ErrorState
-            title="Não foi possível carregar suas viagens"
-            error={error}
-            onRetry={retry}
-          />
+          <ErrorState title="Não conseguimos carregar suas viagens" error={error} onRetry={retry} />
         ) : nextTrip ? (
           <div className="grid gap-12">
             <div className="max-w-md">
@@ -129,11 +125,7 @@ function NextTripSection({ today }: { today: string }) {
               illustration={trips.length === 0 ? 'gato-chapeu-mala' : undefined}
               headingLevel="h3"
               title="Nenhuma viagem marcada por enquanto"
-              description={
-                <p>
-                  Quando houver uma viagem pela frente, ela aparece aqui com capa, datas e duração.
-                </p>
-              }
+              description={<p>Sua próxima viagem aparece aqui.</p>}
               action={<NewTripLink />}
             />
             {trips.length === 0 ? <ExamplePreviewCard /> : null}

@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { ErrorState } from '@/components/error-state'
+import { NoticeBanner } from '@/components/notice-banner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
@@ -9,24 +10,20 @@ import { useAuth } from '@/features/auth/use-auth'
 import { confirmedSettlements } from '@/features/finance'
 import {
   confirmSettlement,
-  createHousehold,
   createSettlements,
-  deleteHousehold,
   deleteSettlement,
-  renameHousehold,
-  setMemberHousehold,
   type FinanceFailure,
 } from '@/features/finance/data/finance-api'
 import { financeErrorMessage } from '@/features/finance/data/finance-errors'
 import { useTripFinance } from '@/features/finance/data/use-trip-finance'
 import type { Trip } from '@/features/trips/types'
 import { useFocusOnShrink } from '@/hooks/use-focus-on-shrink'
+import { useTransientNotice } from '@/hooks/use-transient-notice'
 import type { TripbookClient } from '@/lib/supabase'
 
 import { BalancesSection, type BalanceView } from './balances-section'
 import { ExpensesSection } from './expenses-section'
 import { FinanceSummary } from './finance-summary'
-import { HouseholdsSection } from './households-section'
 import { SpendingChartsSection } from '@/features/finance/ui/charts/spending-charts-section'
 import { SoloTripNotice } from '@/features/finance/ui/solo-trip-notice'
 import { memberName } from './people'
@@ -39,37 +36,19 @@ type TripFinanceProps = {
   trip: Trip
 }
 
-/** Aba Financeiro de uma viagem real: resumo, saldos, acertos, despesas e núcleos. */
+/** Aba Financeiro de uma viagem real: resumo, saldos, acertos e despesas (núcleos ficam em Pessoas). */
 export function TripFinance({ trip }: TripFinanceProps) {
   const auth = useAuth()
   if (auth.status !== 'signed-in') return <BackendNotConfigured headingLevel="h3" />
   return <TripFinanceContent client={auth.client} userId={auth.user.id} trip={trip} />
 }
 
-/** Quanto tempo o aviso de sucesso fica na tela. */
-export const NOTICE_DURATION_MS = 6000
-
 type ContentProps = { client: TripbookClient; userId: string; trip: Trip }
 
 function TripFinanceContent({ client, userId, trip }: ContentProps) {
   const finance = useTripFinance(client, userId, trip.id)
   const [view, setView] = useState<BalanceView>('person')
-  // `id` muda a cada ação: o texto é remontado e o leitor de tela anuncia de novo, mesmo repetido.
-  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null)
-
-  useEffect(() => {
-    if (notice === null) return
-    const timer = setTimeout(() => {
-      setNotice(null)
-    }, NOTICE_DURATION_MS)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [notice])
-
-  function announce(text: string) {
-    setNotice((current) => ({ id: (current?.id ?? 0) + 1, text }))
-  }
+  const { notice, announce, clear: clearNotice } = useTransientNotice()
 
   // Confirmar ou apagar um pendente tira a linha (e o botão focado) da tela: o foco vai para a
   // lista que sobrou ou, se não sobrou pendente, para os pagamentos registrados.
@@ -94,7 +73,7 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
   if (finance.status === 'error') {
     return (
       <ErrorState
-        title="Não foi possível carregar o financeiro"
+        title="Não conseguimos carregar o financeiro"
         error={finance.error}
         onRetry={finance.retry}
       />
@@ -103,7 +82,7 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
   if (finance.engineError !== null || finance.derived === null) {
     return (
       <ErrorState
-        title="Não foi possível calcular os saldos"
+        title="Não conseguimos calcular os saldos"
         description="Os dados mudaram enquanto eram carregados e ainda não fecham. Tente atualizar; se o problema continuar, recarregue a página em instantes."
         onRetry={finance.retry}
       />
@@ -120,7 +99,7 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
   const solo = members.length === 1
 
   async function register(values: SettlementFormValues): Promise<string | null> {
-    setNotice(null)
+    clearNotice()
     const result = await createSettlements(client, trip.id, {
       fromUserId: values.fromUserId,
       toUserId: values.toUserId,
@@ -143,7 +122,7 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
     promise: Promise<T>,
     message: string,
   ): Promise<T> {
-    setNotice(null)
+    clearNotice()
     const result = await promise
     if (result.ok) {
       announce(message)
@@ -154,17 +133,7 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
 
   return (
     <div className="space-y-12">
-      <p role="status" className="sr-only">
-        {notice ? <span key={notice.id}>{notice.text}</span> : null}
-      </p>
-      {notice ? (
-        <p
-          aria-hidden="true"
-          className="rounded-md bg-primary-soft px-4 py-3 text-sm text-primary-ink"
-        >
-          {notice.text}
-        </p>
-      ) : null}
+      <NoticeBanner notice={notice} />
 
       {canEdit ? (
         <div>
@@ -258,22 +227,14 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
       )}
 
       {solo ? null : (
-        <HouseholdsSection
-          households={households}
-          members={members}
-          canEdit={canEdit}
-          onCreate={(input) => afterWrite(createHousehold(client, trip.id, input), 'Grupo criado.')}
-          onRename={(id, name) =>
-            afterWrite(renameHousehold(client, trip.id, id, name), 'Nome atualizado.')
-          }
-          onDelete={(id) => afterWrite(deleteHousehold(client, trip.id, id), 'Grupo apagado.')}
-          onAssign={(memberId, householdId) =>
-            afterWrite(
-              setMemberHousehold(client, trip.id, memberId, householdId),
-              'Grupo da pessoa atualizado.',
-            )
-          }
-        />
+        <p>
+          <Link
+            to={`/viagens/${trip.id}/pessoas`}
+            className="inline-flex min-h-11 items-center font-medium text-primary-ink underline underline-offset-4"
+          >
+            {canEdit ? 'Gerenciar' : 'Ver'} casais e famílias em Pessoas
+          </Link>
+        </p>
       )}
     </div>
   )

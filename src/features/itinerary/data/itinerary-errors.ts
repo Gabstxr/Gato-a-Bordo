@@ -46,22 +46,20 @@ export function parseItineraryError(
 
 const CODE_MESSAGES: Record<Exclude<ItineraryErrorKey, 'unknown'>, string> = {
   day_out_of_trip: 'Escolha um dia dentro das datas da viagem.',
-  too_many_items: `Esta viagem já tem ${String(MAX_ITINERARY_ITEMS_PER_TRIP)} itens no roteiro, que é o limite. Apague algum para adicionar outro.`,
+  too_many_items: `Esta viagem já tem ${String(MAX_ITINERARY_ITEMS_PER_TRIP)} itens no roteiro, o limite. Apague um para pôr outro.`,
   reorder_mismatch: 'O dia mudou enquanto você reordenava; confira e tente de novo.',
   place_missing: 'O lugar escolhido não existe mais.',
-  invalid_data:
-    'Algum campo passou do tamanho permitido ou tem horário inválido. Confira os dados e tente de novo.',
+  invalid_data: 'Algum campo está grande demais ou com horário errado. Confira.',
   conflict: 'Outra pessoa alterou o roteiro ao mesmo tempo; tente de novo.',
-  not_allowed:
-    'Você não tem permissão para alterar o roteiro. Atualize a página; seu papel pode ter mudado.',
+  not_allowed: 'Você não pode mudar o roteiro. Atualize a página: seu papel pode ter mudado.',
   not_allowed_or_missing:
-    'Não foi possível concluir: o item não existe mais ou você não tem permissão. Atualize a página e tente de novo.',
+    'Não deu certo: o item sumiu ou você não tem permissão. Atualize a página.',
 }
 
 /** Mensagem em pt-BR para uma escrita que falhou; a chave reconhecida vence, senão rede x recusa. */
 export function itineraryErrorMessage(reason: FailureReason, key: ItineraryErrorKey): string {
   if (key !== 'unknown') return CODE_MESSAGES[key]
   return reason === 'network'
-    ? 'Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.'
+    ? 'Sem conexão com o servidor. Confira sua internet e tente de novo.'
     : 'O servidor recusou a alteração. Atualize a página e tente de novo.'
 }

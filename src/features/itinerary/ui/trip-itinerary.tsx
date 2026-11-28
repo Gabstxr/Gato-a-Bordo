@@ -124,7 +124,11 @@ function DaySection({ group, handlers, open, onToggle }: DaySectionProps) {
   const summaryId = `dia-resumo-${group.day}`
   const bodyId = `dia-corpo-${group.day}`
   return (
-    <section id={`dia-${group.day}`} aria-labelledby={headingId} className="scroll-mt-24">
+    <section
+      id={`dia-${group.day}`}
+      aria-labelledby={headingId}
+      className="scroll-mt-32 lg:scroll-mt-20"
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <h3 id={headingId} className="min-w-0 font-serif text-2xl leading-snug">
           <button
@@ -352,7 +356,7 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
       await navigator.clipboard.writeText(item.bookingRef)
       announceAgain(`Código da reserva de ${item.title} copiado.`)
     } catch {
-      setActionError('Não foi possível copiar o código. Selecione o texto e copie manualmente.')
+      setActionError('Não conseguimos copiar o código. Selecione o texto e copie manualmente.')
     }
   }
 
@@ -370,7 +374,7 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
   if (itinerary.status === 'error') {
     return (
       <ErrorState
-        title="Não foi possível carregar o roteiro"
+        title="Não conseguimos carregar o roteiro"
         error={itinerary.error}
         onRetry={itinerary.retry}
       />
@@ -395,20 +399,13 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
         <div ref={emptyRef} tabIndex={-1} className="outline-none">
           <EmptyState
             icon={Route}
-            illustration="gato-mochila-mapa"
             headingLevel="h3"
             title="O roteiro ainda está em branco"
             description={
               canEdit ? (
-                <p>
-                  Organize o dia a dia: atividades, refeições, transportes e reservas, com horário e
-                  lugar.
-                </p>
+                <p>Monte o que fazer em cada dia.</p>
               ) : (
-                <p>
-                  Quando o dono ou um editor montar o roteiro, ele aparece aqui. Seu papel é de
-                  leitor: você acompanha os planos, mas não adiciona itens.
-                </p>
+                <p>O roteiro aparece aqui quando o dono ou um editor montar.</p>
               )
             }
             action={
@@ -478,12 +475,15 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
               Fora das datas da viagem
             </h3>
             <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
-              As datas da viagem mudaram e estes itens ficaram de fora. Edite cada um para escolher
-              um dia válido, ou apague o que não vale mais.
+              As datas da viagem mudaram e estes itens ficaram de fora. Mude o dia ou apague.
             </p>
             <div className="mt-4 space-y-5">
               {outside.map((group) => (
-                <div key={group.day} id={`dia-${group.day}`} className="scroll-mt-24">
+                <div
+                  key={group.day}
+                  id={`dia-${group.day}`}
+                  className="scroll-mt-32 lg:scroll-mt-20"
+                >
                   <p className="eyebrow">{formatDayHeading(group.day, null)}</p>
                   <DayItems group={group} handlers={handlers} />
                 </div>

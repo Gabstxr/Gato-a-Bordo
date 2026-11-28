@@ -60,7 +60,7 @@ export function ParticipantsFieldset({
   const jointNote = payerHousehold
     ? jointHasNoDebt(raw, rules.ctx, preview)
       ? `Pago pela conta conjunta de ${payerHousehold.name} — sem dívida entre vocês nesta despesa.`
-      : `Pago pela conta conjunta de ${payerHousehold.name}: o valor pago conta igualmente para cada pessoa do grupo e as partes devidas diferem disso, então pode sobrar um acerto entre vocês.`
+      : `Pago pela conta conjunta de ${payerHousehold.name}: o valor conta igual para cada um, mas as partes são diferentes. Pode sobrar um acerto entre vocês.`
     : null
 
   const groups = households
@@ -80,7 +80,7 @@ export function ParticipantsFieldset({
       {groups.length > 0 ? (
         <div className="flex flex-col gap-2">
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Atalhos: marcam ou desmarcam todos de uma vez. A divisão continua por pessoa.
+            Marca ou desmarca todos de uma vez.
           </p>
           {groups.map((group) => (
             <HouseholdShortcut

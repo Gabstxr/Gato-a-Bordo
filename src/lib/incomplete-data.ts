@@ -6,7 +6,7 @@ export const POSTGREST_MAX_ROWS = 1000
  * tentar de novo não resolve sozinho; mostrar uma lista parcial daria totais errados.
  */
 export const INCOMPLETE_DATA_MESSAGE =
-  'Há mais registros do que conseguimos carregar de uma vez. Para não mostrar uma lista ou totais incompletos, não exibimos nada. Tentar de novo não resolve; fale com o suporte do Gato a Bordo.'
+  'Há dados demais para mostrar de uma vez. Para não mostrar contas pela metade, não mostramos nada. Fale com o suporte do Gato a Bordo.'
 
 /** A leitura voltou cortada: usar o resultado daria totais e listas errados. */
 export class IncompleteDataError extends Error {

@@ -16,9 +16,9 @@ describe('SignInForm', () => {
     const email = screen.getByLabelText('E-mail')
     const password = screen.getByLabelText('Senha')
     expect(email).toHaveAttribute('aria-invalid', 'true')
-    expect(email).toHaveAccessibleDescription('Informe seu e-mail.')
+    expect(email).toHaveAccessibleDescription('Digite seu e-mail.')
     expect(password).toHaveAttribute('aria-invalid', 'true')
-    expect(password).toHaveAccessibleDescription('Informe sua senha.')
+    expect(password).toHaveAccessibleDescription('Digite sua senha.')
     expect(onSubmit).not.toHaveBeenCalled()
   })
 

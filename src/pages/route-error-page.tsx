@@ -20,7 +20,7 @@ export function RouteErrorPage() {
         </p>
         <ErrorState
           className="mt-8"
-          title="Não foi possível exibir esta página"
+          title="Não conseguimos exibir esta página"
           description="Tente recarregar. Se o problema continuar, volte ao início."
           onRetry={() => window.location.reload()}
         />

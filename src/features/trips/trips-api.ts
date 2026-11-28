@@ -84,6 +84,24 @@ export async function fetchTrips(client: TripbookClient): Promise<Trip[]> {
   return mapTripRows(data, covers)
 }
 
+/** Viagem resumida para menus (sem capa: não assina URLs). */
+export interface TripLink {
+  id: string
+  title: string
+}
+
+/** Viagens do usuário só com id e título, na mesma ordem de `fetchTrips`. */
+export async function fetchTripLinks(client: TripbookClient): Promise<TripLink[]> {
+  const { data, error, count } = await client
+    .from('trips')
+    .select('id, title', { count: 'exact' })
+    .order('start_date', { ascending: true })
+    .order('created_at', { ascending: true })
+  if (error) throw new Error('Falha ao buscar viagens', { cause: error })
+  assertComplete({ data, count }, 'as viagens')
+  return data.map(({ id, title }) => ({ id, title }))
+}
+
 /** Uma viagem pelo id, ou `null` se não existir ou não for visível ao usuário. */
 export async function fetchTrip(client: TripbookClient, tripId: string): Promise<Trip | null> {
   const { data, error } = await client.from('trips').select('*').eq('id', tripId).maybeSingle()
@@ -106,27 +124,22 @@ export type CreateTripCode = 'too_many_trips'
 export type CoverFailureCode = 'invalid_image' | 'too_many_cover_uploads' | 'failed'
 
 export const CREATE_TRIP_MESSAGES: Record<CreateTripCode, string> = {
-  too_many_trips:
-    'Você chegou ao limite de 200 viagens. Apague uma viagem antiga para criar outra.',
+  too_many_trips: 'Você chegou a 200 viagens, o limite. Apague uma para criar outra.',
 }
 
 export const COVER_FAILURE_MESSAGES: Record<CoverFailureCode, string> = {
-  invalid_image:
-    'A imagem foi recusada: o conteúdo não é um JPEG, PNG ou WebP válido, ou não foi possível prepará-la.',
-  too_many_cover_uploads:
-    'Já foram enviadas capas demais para esta viagem. Use uma capa do Unsplash ou tente mais tarde.',
-  failed: 'O envio da imagem falhou; a viagem está salva e por enquanto usa a capa ilustrada.',
+  invalid_image: 'Esta imagem não serve. Use JPEG, PNG ou WebP.',
+  too_many_cover_uploads: 'Capas demais enviadas. Use uma do Unsplash ou tente mais tarde.',
+  failed: 'A foto não subiu. A viagem foi salva com a capa desenhada.',
 }
 
 /** Mensagem do campo da capa quando a imagem é recusada na preparação (antes de criar a viagem). */
 export const COVER_REJECTED_MESSAGES: Record<SanitizeFailureReason, string> = {
   unsupported_type: 'Escolha uma imagem JPEG, PNG ou WebP.',
-  type_mismatch:
-    'O conteúdo do arquivo não corresponde ao tipo da imagem. Escolha outra imagem. A viagem não foi criada.',
+  type_mismatch: 'Este arquivo não é a imagem que parece. Escolha outra. A viagem não foi criada.',
   reencode_failed:
-    'Não foi possível preparar a imagem. Tente outra imagem ou remova a capa. A viagem não foi criada.',
-  too_large:
-    'A imagem ficou maior que 5 MB depois de preparada; escolha uma menor. A viagem não foi criada.',
+    'Não deu para usar a imagem. Tente outra ou tire a capa. A viagem não foi criada.',
+  too_large: 'A imagem passou de 5 MB. Escolha uma menor. A viagem não foi criada.',
 }
 
 export type CreateTripResult =

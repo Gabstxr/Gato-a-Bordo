@@ -182,7 +182,7 @@ describe('CoverPicker: Unsplash', () => {
     } satisfies UnsplashService
     const user = await openAndSearch(service)
 
-    expect(await screen.findByText(/Não foi possível buscar fotos agora/)).toBeInTheDocument()
+    expect(await screen.findByText(/A busca de fotos falhou/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(await screen.findByRole('button', { name: /Praia ao amanhecer/ })).toBeInTheDocument()
   })

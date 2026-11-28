@@ -31,10 +31,10 @@ export function SpendingChartsSection({
         Para onde foi o dinheiro
       </h3>
       <p className="mt-1 text-sm text-muted-foreground">
-        As mesmas despesas da lista, por categoria{showPeople ? ' e por pessoa' : ''}. Cada gráfico
-        tem uma tabela.
+        Por categoria{showPeople ? ' e por pessoa' : ''}.
       </p>
-      <div className="mt-4 grid gap-6">
+      {/* Lado a lado a partir de xl; abaixo disso, um embaixo do outro. */}
+      <div className="mt-4 grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
         <CategoryChart expenses={expenses} meId={meId} currency={currency} />
         {showPeople ? (
           <PersonChart flows={flows} members={members} meId={meId} currency={currency} />

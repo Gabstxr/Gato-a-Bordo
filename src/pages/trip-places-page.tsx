@@ -2,6 +2,7 @@ import { MapPin } from 'lucide-react'
 
 import { EmptyState } from '@/components/empty-state'
 import { TripPlaces } from '@/features/places/ui/trip-places'
+import { TripTabHeader } from '@/features/trips/trip-tab-header'
 import { useTripOutlet } from '@/features/trips/trip-outlet-context'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 
@@ -11,14 +12,14 @@ export function TripPlacesPage() {
   useDocumentTitle(`Lugares · ${trip.title}`)
 
   return (
-    <section aria-labelledby="places-title" className="max-w-3xl">
-      <p className="eyebrow">Lugares</p>
-      <h2 id="places-title" className="mt-3 text-[2.5rem] leading-tight sm:text-5xl">
-        Onde queremos ir
-      </h2>
-      <p className="mt-3 max-w-md font-serif text-lg leading-snug text-muted-foreground italic">
-        Restaurantes, museus e mirantes do grupo, num só caderno.
-      </p>
+    <section aria-labelledby="places-title">
+      <TripTabHeader
+        id="places-title"
+        eyebrow="Lugares"
+        title="Onde queremos ir"
+        subtitle="Restaurantes, museus e mirantes do grupo, num só caderno."
+        illustration="gato-globo"
+      />
 
       <div className="mt-10">
         {isExample ? (
@@ -28,14 +29,8 @@ export function TripPlacesPage() {
             title="Aqui ficam os lugares da viagem"
             description={
               <>
-                <p>
-                  Numa viagem sua, esta página reúne os endereços que o grupo quer conhecer,
-                  agrupados por bairro ou cidade, com link para o Google Maps.
-                </p>
-                <p className="mt-3">
-                  Dono e editores salvam lugares e marcam o que já foi visitado. A pré-visualização
-                  não tem lugares de verdade.
-                </p>
+                <p>Mostra os lugares por bairro ou cidade, com link para o mapa.</p>
+                <p className="mt-3">No exemplo, os lugares não são de verdade.</p>
               </>
             }
           />

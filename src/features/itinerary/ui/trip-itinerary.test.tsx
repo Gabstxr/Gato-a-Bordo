@@ -263,7 +263,7 @@ describe('TripItineraryPage: estados', () => {
       { method: 'GET', path: PATH.items, respond: { status: 500, body: {} } },
     ])
     renderPage(fetch)
-    expect(await screen.findByText('Não foi possível carregar o roteiro')).toBeInTheDocument()
+    expect(await screen.findByText('Não conseguimos carregar o roteiro')).toBeInTheDocument()
     const before = calledRoutes(fetch).length
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     await waitFor(() => {
@@ -685,7 +685,7 @@ describe('TripItineraryPage: leitor (viewer)', () => {
 
   it('roteiro vazio explica o papel de leitor, sem CTA', async () => {
     renderPage(fakeFetch(routes({ role: 'viewer', items: [] })))
-    expect(await screen.findByText(/Seu papel é de leitor/)).toBeInTheDocument()
+    expect(await screen.findByText(/quando o dono ou um editor montar/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Adicionar/ })).not.toBeInTheDocument()
   })
 })

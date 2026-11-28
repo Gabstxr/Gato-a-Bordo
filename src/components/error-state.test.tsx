@@ -8,14 +8,14 @@ import { ErrorState } from './error-state'
 describe('ErrorState', () => {
   it('usa a mensagem padrão (conexão) para erros comuns', () => {
     render(<ErrorState error={new Error('rede')} />)
-    expect(screen.getByRole('alert')).toHaveTextContent(/Verifique sua conexão/)
+    expect(screen.getByRole('alert')).toHaveTextContent(/Confira sua internet/)
   })
 
   it('leitura cortada (IncompleteDataError) mostra a mensagem própria, sem pedir conexão', () => {
     render(<ErrorState error={new IncompleteDataError('as despesas')} />)
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent(INCOMPLETE_DATA_MESSAGE)
-    expect(alert).not.toHaveTextContent(/Verifique sua conexão/)
+    expect(alert).not.toHaveTextContent(/Confira sua internet/)
   })
 
   it('a descrição explícita tem prioridade', () => {

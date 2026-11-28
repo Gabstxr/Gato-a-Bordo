@@ -49,6 +49,15 @@ describe('parseFinanceError', () => {
     ).toBe('duplicate_household_name')
   })
 
+  it('23502 (banco sem a migration do nome opcional) pede um nome', () => {
+    expect(
+      parseFinanceError({
+        code: '23502',
+        message: 'null value in column "name" violates not-null constraint',
+      }),
+    ).toBe('household_name_required')
+  })
+
   it('42501 sem mensagem conhecida é recusa genérica; com mensagem conhecida, a mensagem vence', () => {
     expect(parseFinanceError({ code: '42501', message: 'permission denied for table' })).toBe(
       'not_allowed',

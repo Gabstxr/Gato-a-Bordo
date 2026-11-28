@@ -39,7 +39,7 @@ describe('NewTripForm', () => {
 
     const trigger = await screen.findByRole('button', { name: /Datas/ })
     expect(trigger).toHaveAttribute('aria-invalid', 'true')
-    expect(trigger).toHaveAccessibleDescription(/Informe a data/)
+    expect(trigger).toHaveAccessibleDescription(/Escolha a data/)
     expect(onSubmit).not.toHaveBeenCalled()
   })
 

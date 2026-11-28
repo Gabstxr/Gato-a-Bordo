@@ -10,7 +10,7 @@ import { TripFinancePage } from '@/pages/trip-finance-page'
 import { fakeAuth, fakeSession, testClient } from '@/test/fake-auth'
 import { calledRoutes, fakeFetch, type FakeRoute } from '@/test/fake-fetch'
 
-import { NOTICE_DURATION_MS } from './trip-finance'
+import { NOTICE_DURATION_MS } from '@/hooks/use-transient-notice'
 
 const TRIP_ID = '6f1c2b1e-1d2a-4c3b-8a4e-0123456789ab'
 const ANA = fakeSession().user.id
@@ -219,7 +219,7 @@ describe('TripFinancePage: registrar pagamento', () => {
     ])
     renderPage(fetch)
 
-    await user.click(await screen.findByRole('button', { name: /Você a Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Você paga .* para Caio/ }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByLabelText('Valor')).toHaveValue('100,00')
     expect(within(dialog).getByLabelText('Data do pagamento')).toHaveValue(toDateOnly(new Date()))
@@ -260,7 +260,7 @@ describe('TripFinancePage: registrar pagamento', () => {
     renderPage(fetch)
 
     await user.click(await screen.findByRole('button', { name: 'Por casal e família' }))
-    const open = await screen.findByRole('button', { name: /Casal AB a Caio/ })
+    const open = await screen.findByRole('button', { name: /Casal AB paga .* para Caio/ })
     await user.click(open)
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByLabelText('Valor')).toHaveValue('200,00')
@@ -286,14 +286,14 @@ describe('TripFinancePage: registrar pagamento', () => {
     const fetch = fakeFetch(routes())
     renderPage(fetch)
 
-    await user.click(await screen.findByRole('button', { name: /Você a Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Você paga .* para Caio/ }))
     const dialog = screen.getByRole('dialog')
     const amount = within(dialog).getByLabelText('Valor')
     await user.clear(amount)
     await user.type(amount, 'abc')
     await user.click(within(dialog).getByRole('button', { name: 'Registrar pagamento' }))
 
-    expect(await within(dialog).findByText(/Informe um valor maior que zero/)).toBeInTheDocument()
+    expect(await within(dialog).findByText(/Digite um valor maior que zero/)).toBeInTheDocument()
     expect(amount).toHaveAttribute('aria-invalid', 'true')
     expect(calledRoutes(fetch)).not.toContain('POST /rest/v1/settlements')
   })
@@ -310,13 +310,11 @@ describe('TripFinancePage: registrar pagamento', () => {
     ])
     renderPage(fetch)
 
-    await user.click(await screen.findByRole('button', { name: /Você a Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Você paga .* para Caio/ }))
     const dialog = screen.getByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Registrar pagamento' }))
 
-    expect(
-      await within(dialog).findByText(/data do acerto está fora do período/),
-    ).toBeInTheDocument()
+    expect(await within(dialog).findByText(/data até 1 ano antes ou depois/)).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
@@ -329,7 +327,9 @@ describe('TripFinancePage: registrar pagamento', () => {
     // Sugestões: Ana (eu) -> Caio e Beto -> Caio. Só a minha tem botão.
     const suggestions = screen.getByRole('list', { name: 'Pagamentos sugeridos' })
     expect(within(suggestions).getAllByRole('button')).toHaveLength(1)
-    expect(within(suggestions).getByRole('button', { name: /Você a Caio/ })).toBeInTheDocument()
+    expect(
+      within(suggestions).getByRole('button', { name: /Você paga .* para Caio/ }),
+    ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Registrar outro pagamento' }))
     const from = within(screen.getByRole('dialog')).getByLabelText('Quem pagou')
@@ -345,7 +345,7 @@ describe('TripFinancePage: registrar pagamento', () => {
     renderPage(fakeFetch(routes({ myRole: 'viewer' })))
 
     await user.click(await screen.findByRole('button', { name: 'Por casal e família' }))
-    await user.click(await screen.findByRole('button', { name: /Casal AB a Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Casal AB paga .* para Caio/ }))
     const from = within(screen.getByRole('dialog')).getByLabelText('Quem pagou')
     expect(
       within(from)
@@ -394,7 +394,7 @@ describe('TripFinancePage: despesas', () => {
     expect(
       await screen.findByRole('heading', { name: 'Nenhuma despesa ainda' }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Seu papel é de leitor/)).toBeInTheDocument()
+    expect(screen.getByText(/quando o dono ou um editor registrar/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Registrar/ })).not.toBeInTheDocument()
   })
 })
@@ -424,26 +424,6 @@ describe('TripFinancePage: conta conjunta e seu custo', () => {
     renderPage(fakeFetch(routes({ expenses: [JOINT_LUNCH] })))
     await screen.findByRole('heading', { name: 'Saldos' })
     expect(screen.getByText(/Tudo certo: ninguém precisa pagar ninguém/)).toBeInTheDocument()
-  })
-
-  it('explica que o grupo com despesa conjunta fica com a composição travada', async () => {
-    renderPage(fakeFetch(routes()))
-    expect(await screen.findByText(/a composição fica travada/)).toBeInTheDocument()
-  })
-
-  it('household_has_joint_expenses ao mudar o grupo mostra a explicação em pt-BR', async () => {
-    const user = userEvent.setup()
-    const fetch = fakeFetch([
-      ...routes({ expenses: [JOINT_LUNCH] }),
-      {
-        method: 'PATCH',
-        path: PATH.members,
-        respond: { status: 400, body: { code: 'P0001', message: 'household_has_joint_expenses' } },
-      },
-    ])
-    renderPage(fetch)
-    await user.selectOptions(await screen.findByLabelText('Grupo de Caio'), COUPLE)
-    expect(await screen.findByRole('alert')).toHaveTextContent(/composição está travada/)
   })
 })
 
@@ -552,7 +532,7 @@ describe('TripFinancePage: pagamentos registrados', () => {
 
     const list = await screen.findByRole('list', { name: 'Pagamentos registrados' })
     // Confirmado: nem quem recebeu (Caio -> Ana) apaga mais; só owner/editor.
-    expect(list).toHaveTextContent(/Caio pagou R\$\s*25,00 a Você/)
+    expect(list).toHaveTextContent(/Você recebeu R\$\s*25,00 de Caio/)
     expect(within(list).queryByRole('button')).not.toBeInTheDocument()
     expect(calledRoutes(fetch)).not.toContain('DELETE /rest/v1/settlements')
   })
@@ -560,7 +540,7 @@ describe('TripFinancePage: pagamentos registrados', () => {
   it('mostra de, para, valor, data e observação', async () => {
     renderPage(fakeFetch(routes({ settlements: [settlementRow()] })))
     const list = await screen.findByRole('list', { name: 'Pagamentos registrados' })
-    expect(list).toHaveTextContent(/Você pagou R\$\s*25,00 a Caio/)
+    expect(list).toHaveTextContent(/Você pagou R\$\s*25,00 para Caio/)
     expect(list).toHaveTextContent('Pix')
     expect(list).toHaveTextContent('quinta-feira, 12 de novembro')
   })
@@ -584,81 +564,6 @@ describe('TripFinancePage: pagamentos registrados', () => {
   })
 })
 
-describe('TripFinancePage: casais e famílias', () => {
-  it('cria um grupo', async () => {
-    const user = userEvent.setup()
-    const fetch = fakeFetch([
-      ...routes({ withHousehold: false }),
-      {
-        method: 'POST',
-        path: PATH.households,
-        respond: { status: 201, body: [{ id: 'h2' }] },
-      },
-    ])
-    renderPage(fetch)
-
-    await user.type(await screen.findByLabelText('Nome do novo grupo'), 'Família Souza')
-    await user.selectOptions(screen.getByLabelText('Tipo'), 'family')
-    await user.click(screen.getByRole('button', { name: 'Criar grupo' }))
-
-    await waitFor(() => {
-      expect(calledRoutes(fetch)).toContain('POST /rest/v1/trip_households')
-    })
-    expect(postedBody(fetch, 'POST /rest/v1/trip_households')).toEqual({
-      trip_id: TRIP_ID,
-      name: 'Família Souza',
-      kind: 'family',
-    })
-  })
-
-  it('atribui um membro a um grupo e mostra household_full', async () => {
-    const user = userEvent.setup()
-    const fetch = fakeFetch([
-      ...routes(),
-      {
-        method: 'PATCH',
-        path: PATH.members,
-        respond: { status: 400, body: { message: 'household_full', code: 'P0001' } },
-      },
-    ])
-    renderPage(fetch)
-
-    await user.selectOptions(await screen.findByLabelText('Grupo de Caio'), COUPLE)
-    expect(await screen.findByText(/Este casal já tem duas pessoas/)).toBeInTheDocument()
-    expect(postedBodyOf(fetch, 'PATCH')).toEqual({ household_id: COUPLE })
-  })
-
-  it('leitor só vê os grupos, sem controles de edição', async () => {
-    renderPage(fakeFetch(routes({ myRole: 'viewer' })))
-    const list = await screen.findByRole('list', { name: 'Casais e famílias' })
-    expect(list).toHaveTextContent('Casal AB')
-    expect(screen.queryByRole('button', { name: 'Criar grupo' })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Grupo de Caio')).not.toBeInTheDocument()
-  })
-
-  it('apaga um grupo depois de confirmar', async () => {
-    const user = userEvent.setup()
-    const fetch = fakeFetch([
-      ...routes(),
-      { method: 'DELETE', path: PATH.households, respond: { status: 200, body: [{ id: COUPLE }] } },
-    ])
-    renderPage(fetch)
-
-    await user.click(await screen.findByRole('button', { name: 'Apagar Casal AB' }))
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Apagar grupo' }),
-    )
-    await waitFor(() => {
-      expect(calledRoutes(fetch)).toContain('DELETE /rest/v1/trip_households')
-    })
-  })
-})
-
-function postedBodyOf(fetch: ReturnType<typeof fakeFetch>, method: string): unknown {
-  const call = fetch.mock.calls.find(([, init]) => init?.method === method)
-  return JSON.parse(String(call?.[1]?.body))
-}
-
 describe('TripFinancePage: estados', () => {
   it('mostra o carregamento', () => {
     renderPage(fakeFetch(routes()))
@@ -675,7 +580,7 @@ describe('TripFinancePage: estados', () => {
     const fetch = fakeFetch(failing)
     renderPage(fetch)
 
-    expect(await screen.findByText('Não foi possível carregar o financeiro')).toBeInTheDocument()
+    expect(await screen.findByText('Não conseguimos carregar o financeiro')).toBeInTheDocument()
     const before = calledRoutes(fetch).length
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     await waitFor(() => {
@@ -687,7 +592,7 @@ describe('TripFinancePage: estados', () => {
     const broken = { ...DINNER, paid_by: '00000000-0000-4000-8000-0000000000ff' }
     const fetch = fakeFetch(routes({ expenses: [broken] }))
     renderPage(fetch)
-    expect(await screen.findByText('Não foi possível calcular os saldos')).toBeInTheDocument()
+    expect(await screen.findByText('Não conseguimos calcular os saldos')).toBeInTheDocument()
     expect(screen.getByText(/Os dados mudaram enquanto eram carregados/)).toBeInTheDocument()
     expect(screen.queryByText(/dono da viagem/)).not.toBeInTheDocument()
     expect(calledRoutes(fetch).filter((r) => r === 'GET /rest/v1/expenses')).toHaveLength(2)
@@ -730,7 +635,7 @@ describe('TripFinancePage: snapshot transitório', () => {
     renderPage(fetch)
 
     expect(await screen.findByRole('list', { name: 'Saldos' })).toBeInTheDocument()
-    expect(screen.queryByText('Não foi possível calcular os saldos')).not.toBeInTheDocument()
+    expect(screen.queryByText('Não conseguimos calcular os saldos')).not.toBeInTheDocument()
     expect(calledRoutes(fetch).filter((r) => r === 'GET /rest/v1/expenses')).toHaveLength(2)
   })
 })
@@ -744,43 +649,48 @@ describe('TripFinancePage: orçamento (arredondamento)', () => {
 })
 
 describe('TripFinancePage: aviso de sucesso', () => {
-  async function createGroup(user: ReturnType<typeof userEvent.setup>, name: string) {
-    await user.type(await screen.findByLabelText('Nome do novo grupo'), name)
-    await user.click(screen.getByRole('button', { name: 'Criar grupo' }))
+  async function deletePayment(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: /Apagar pagamento/ }))
+    const dialog = screen.getByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Apagar pagamento' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
   }
 
-  const createRoutes = (): FakeRoute[] => [
-    ...routes({ withHousehold: false }),
-    { method: 'POST', path: PATH.households, respond: { status: 201, body: [{ id: 'h2' }] } },
+  // O registro continua na resposta falsa depois de apagar: dá para repetir a ação.
+  const deleteRoutes = (): FakeRoute[] => [
+    ...routes({ settlements: [settlementRow()] }),
+    { method: 'DELETE', path: PATH.settlements, respond: { status: 200, body: [{ id: 's1' }] } },
   ]
 
   it('é reanunciado a cada ação, mesmo com o mesmo texto', async () => {
     const user = userEvent.setup()
-    renderPage(fakeFetch(createRoutes()))
+    renderPage(fakeFetch(deleteRoutes()))
 
-    await createGroup(user, 'Um')
+    await deletePayment(user)
     const status = await screen.findByRole('status')
     await waitFor(() => {
-      expect(status).toHaveTextContent('Grupo criado.')
+      expect(status).toHaveTextContent('Pagamento apagado.')
     })
     const first = status.firstElementChild
 
-    await createGroup(user, 'Dois')
+    await deletePayment(user)
     await waitFor(() => {
       expect(status.firstElementChild).not.toBe(first)
     })
-    expect(status).toHaveTextContent('Grupo criado.')
+    expect(status).toHaveTextContent('Pagamento apagado.')
   })
 
   it('some depois de alguns segundos', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-      renderPage(fakeFetch(createRoutes()))
-      await createGroup(user, 'Um')
+      renderPage(fakeFetch(deleteRoutes()))
+      await deletePayment(user)
       const status = await screen.findByRole('status')
       await waitFor(() => {
-        expect(status).toHaveTextContent('Grupo criado.')
+        expect(status).toHaveTextContent('Pagamento apagado.')
       })
       await act(async () => {
         await vi.advanceTimersByTimeAsync(NOTICE_DURATION_MS + 100)
@@ -792,56 +702,20 @@ describe('TripFinancePage: aviso de sucesso', () => {
   })
 })
 
-describe('TripFinancePage: grupo de cada pessoa', () => {
-  it('mantém o valor escolhido enquanto os dados recarregam', async () => {
-    const user = userEvent.setup()
-    const inner = fakeFetch([
-      ...routes(),
-      { method: 'PATCH', path: PATH.members, respond: { status: 200, body: [{ user_id: CAIO }] } },
-    ])
-    let release: () => void = () => {}
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    let patched = false
-    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-      const url = String(input instanceof Request ? input.url : input)
-      if (init?.method === 'PATCH') patched = true
-      else if (patched && url.includes(PATH.expenses)) await gate
-      return inner(input, init)
-    })
-    renderPage(fetch)
-
-    await user.selectOptions(await screen.findByLabelText('Grupo de Caio'), COUPLE)
-    await waitFor(() => {
-      expect(inner.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true)
-    })
-    // A recarga está parada no portão: o select não pode voltar para "Sem grupo".
-    expect(screen.getByLabelText('Grupo de Caio')).toHaveValue(COUPLE)
-    release()
-  })
-
-  it('cada campo de renomear tem rótulo próprio', async () => {
+describe('TripFinancePage: casais e famílias ficam em Pessoas', () => {
+  it('não gerencia grupos aqui e aponta para Pessoas', async () => {
     renderPage(fakeFetch(routes()))
-    expect(await screen.findByLabelText('Nome de Casal AB (casal)')).toHaveValue('Casal AB')
+    const link = await screen.findByRole('link', { name: 'Gerenciar casais e famílias em Pessoas' })
+    expect(link).toHaveAttribute('href', `/viagens/${TRIP_ID}/pessoas`)
+    expect(screen.queryByRole('heading', { name: 'Casais e famílias' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Nome do novo casal\/família/)).not.toBeInTheDocument()
   })
 
-  it('depois de apagar o grupo, o foco não se perde no body', async () => {
+  it('os saldos por casal e família continuam', async () => {
     const user = userEvent.setup()
-    const fetch = fakeFetch([
-      ...routes(),
-      { method: 'DELETE', path: PATH.households, respond: { status: 200, body: [{ id: COUPLE }] } },
-    ])
-    renderPage(fetch)
-
-    await user.click(await screen.findByRole('button', { name: 'Apagar Casal AB' }))
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Apagar grupo' }),
-    )
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    })
-    expect(document.activeElement).not.toBe(document.body)
+    renderPage(fakeFetch(routes()))
+    await user.click(await screen.findByRole('button', { name: 'Por casal e família' }))
+    expect(screen.getAllByText('Casal AB').length).toBeGreaterThan(0)
   })
 })
 
@@ -851,7 +725,7 @@ describe('TripFinancePage: limites do pagamento', () => {
     const fetch = fakeFetch(routes())
     renderPage(fetch)
 
-    await user.click(await screen.findByRole('button', { name: /Você a Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Você paga .* para Caio/ }))
     const dialog = screen.getByRole('dialog')
     const amount = within(dialog).getByLabelText('Valor')
     await user.clear(amount)
@@ -865,7 +739,7 @@ describe('TripFinancePage: limites do pagamento', () => {
   it('a data do pagamento tem min e max (1 ano antes do início, 1 ano depois do fim)', async () => {
     const user = userEvent.setup()
     renderPage(fakeFetch(routes()))
-    await user.click(await screen.findByRole('button', { name: /Você a Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Você paga .* para Caio/ }))
     const date = within(screen.getByRole('dialog')).getByLabelText('Data do pagamento')
     expect(date).toHaveAttribute('min', '2025-11-01')
     expect(date).toHaveAttribute('max', '2027-11-20')
@@ -934,8 +808,8 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
 
     const pending = await screen.findByRole('list', { name: 'Pagamentos aguardando confirmação' })
     expect(within(pending).getAllByRole('listitem')).toHaveLength(2)
-    expect(pending).toHaveTextContent(/Caio pagou R\$\s*25,00 a Você/)
-    expect(pending).toHaveTextContent(/Você pagou R\$\s*40,00 a Caio/)
+    expect(pending).toHaveTextContent(/Você recebeu R\$\s*25,00 de Caio/)
+    expect(pending).toHaveTextContent(/Você pagou R\$\s*40,00 para Caio/)
     // Data em DM Mono (font-mono).
     expect(
       within(pending)
@@ -967,7 +841,7 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
     const [toMe, fromMe] = within(pending).getAllByRole('listitem')
 
     const confirm = within(toMe as HTMLElement).getByRole('button', {
-      name: /Confirmar recebimento de .*25,00: Caio a Você/,
+      name: /Confirmar recebimento: Você recebeu .*25,00 de Caio/,
     })
     expect(confirm).toHaveTextContent('Confirmar recebimento')
     expect(
@@ -984,9 +858,10 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
     renderPage(setup([TO_ME]))
     const suggestions = await screen.findByRole('list', { name: 'Pagamentos sugeridos' })
     const row = within(suggestions)
-      .getByText(/Caio paga/)
-      .closest('li')
-    expect(row).toHaveTextContent(/Caio paga\s*R\$\s*100,00 a Você/)
+      .getAllByText(/Você recebe\s/)
+      .find((element) => element.textContent?.includes('Caio'))
+      ?.closest('li')
+    expect(row).toHaveTextContent(/Você recebe\s*R\$\s*100,00 de Caio/)
     expect(row).toHaveTextContent('aguardando confirmação de você')
   })
 
@@ -1001,12 +876,13 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
     renderPage(setup([TO_ME]))
     const suggestions = await screen.findByRole('list', { name: 'Pagamentos sugeridos' })
     const row = within(suggestions)
-      .getByText(/Caio paga/)
-      .closest('li') as HTMLElement
+      .getAllByText(/Você recebe\s/)
+      .find((element) => element.textContent?.includes('Caio'))
+      ?.closest('li') as HTMLElement
     expect(row).toHaveTextContent(
       /R\$\s*25,00 aguardando confirmação de você\. Falta registrar R\$\s*75,00/,
     )
-    await user.click(within(row).getByRole('button', { name: /Registrar pagamento de .*75,00/ }))
+    await user.click(within(row).getByRole('button', { name: /Registrar pagamento: .*75,00/ }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByLabelText('Valor')).toHaveValue('75,00')
     expect(dialog).toHaveTextContent(/pagamento pendente de R\$\s*25,00/)
@@ -1018,8 +894,9 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
     renderPage(setup([covering]))
     const suggestions = await screen.findByRole('list', { name: 'Pagamentos sugeridos' })
     const row = within(suggestions)
-      .getByText(/Caio paga/)
-      .closest('li') as HTMLElement
+      .getAllByText(/Você recebe\s/)
+      .find((element) => element.textContent?.includes('Caio'))
+      ?.closest('li') as HTMLElement
     expect(row).toHaveTextContent(/Já cobre este valor/)
     const button = within(row).getByRole('button', { name: /Registrar pagamento/ })
     expect(button).toHaveAttribute('aria-disabled', 'true')
@@ -1061,7 +938,7 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
     })
     renderPage(fetch)
 
-    await user.click(await screen.findByRole('button', { name: /Confirmar recebimento de/ }))
+    await user.click(await screen.findByRole('button', { name: /Confirmar recebimento:/ }))
 
     await waitFor(() => {
       expect(
@@ -1076,7 +953,7 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
     const balances = screen.getByRole('list', { name: 'Saldos' })
     expect(within(balances).getByText('Caio').closest('li')).toHaveTextContent(/deve\s*R\$\s*75,00/)
     expect(screen.getByRole('list', { name: 'Pagamentos registrados' })).toHaveTextContent(
-      /Caio pagou R\$\s*25,00 a Você/,
+      /Você recebeu R\$\s*25,00 de Caio/,
     )
     // O botão que tinha o foco saiu da tela: o foco vai para os pagamentos registrados.
     expect(document.activeElement).toBe(document.getElementById('finance-settlements'))
@@ -1099,9 +976,9 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
         ],
       ),
     )
-    await user.click(await screen.findByRole('button', { name: /Confirmar recebimento de/ }))
+    await user.click(await screen.findByRole('button', { name: /Confirmar recebimento:/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/já foi confirmado/)
-    expect(screen.getByRole('button', { name: /Confirmar recebimento de/ })).not.toHaveAttribute(
+    expect(screen.getByRole('button', { name: /Confirmar recebimento:/ })).not.toHaveAttribute(
       'aria-disabled',
       'true',
     )
@@ -1123,7 +1000,7 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
 
     await user.click(await screen.findByRole('button', { name: /Não recebi/ }))
     const dialog = screen.getByRole('dialog')
-    expect(dialog).toHaveTextContent(/será apagado e não entra nos saldos/)
+    expect(dialog).toHaveTextContent(/O registro será apagado. Se o pagamento foi feito/)
     expect(calledRoutes(fetch)).not.toContain('DELETE /rest/v1/settlements')
 
     await user.click(within(dialog).getByRole('button', { name: 'Apagar registro' }))
@@ -1148,7 +1025,7 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
     )
     renderPage(fetch)
 
-    await user.click(await screen.findByRole('button', { name: /Apagar pagamento de/ }))
+    await user.click(await screen.findByRole('button', { name: /Apagar pagamento:/ }))
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveTextContent(/Os saldos não mudam/)
     await user.click(within(dialog).getByRole('button', { name: 'Apagar registro' }))
@@ -1169,9 +1046,9 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
     it('o owner confirma por ele', async () => {
       renderPage(setup([TO_GHOST]))
       const pending = await screen.findByRole('list', { name: 'Pagamentos aguardando confirmação' })
-      expect(pending).toHaveTextContent(/Caio pagou R\$\s*25,00 a Ex-participante/)
+      expect(pending).toHaveTextContent(/Caio pagou R\$\s*25,00 para Ex-participante/)
       expect(
-        within(pending).getByRole('button', { name: /Confirmar recebimento de/ }),
+        within(pending).getByRole('button', { name: /Confirmar recebimento:/ }),
       ).toBeInTheDocument()
     })
 
@@ -1186,7 +1063,7 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
   it('um leitor que é o recebedor também confirma', async () => {
     renderPage(setup([TO_ME], [], 'viewer'))
     expect(
-      await screen.findByRole('button', { name: /Confirmar recebimento de/ }),
+      await screen.findByRole('button', { name: /Confirmar recebimento:/ }),
     ).toBeInTheDocument()
   })
 })

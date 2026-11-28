@@ -20,8 +20,8 @@ import { useDocumentTitle } from '@/hooks/use-document-title'
 
 const CREATE_ERRORS: Record<CreateTripFailure, string> = {
   network:
-    'Não foi possível falar com o servidor. Verifique sua conexão e tente de novo. Se a viagem já aparecer na sua lista de Viagens, ela foi salva e não é preciso criá-la de novo.',
-  server: 'Não foi possível salvar a viagem. Tente de novo.',
+    'Sem conexão com o servidor. Confira sua internet. Se a viagem já está em Viagens, ela foi salva.',
+  server: 'Não conseguimos salvar a viagem. Tente de novo.',
 }
 
 /** Rota protegida: só renderiza com sessão (ver `RequireAuth`). */

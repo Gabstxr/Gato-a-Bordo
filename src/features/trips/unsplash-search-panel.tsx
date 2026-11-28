@@ -120,9 +120,7 @@ export function UnsplashSearchPanel({
 
         {state.status === 'error' ? (
           <div className="flex flex-col items-start gap-2 text-sm">
-            <p className="text-destructive">
-              Não foi possível buscar fotos agora. Você ainda pode enviar uma imagem sua.
-            </p>
+            <p className="text-destructive">A busca de fotos falhou. Você pode enviar uma sua.</p>
             <Button
               type="button"
               variant="outline"

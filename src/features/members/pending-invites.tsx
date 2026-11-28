@@ -51,12 +51,7 @@ export function PendingInvites({ invites, onRevoke, returnFocusTo }: PendingInvi
       {target ? (
         <ConfirmDialog
           title="Revogar este convite?"
-          description={
-            <p>
-              O link deixa de funcionar na hora, mesmo que ainda não tenha sido usado. Você pode
-              gerar outro quando quiser.
-            </p>
-          }
+          description={<p>O link para de funcionar na hora. Você pode criar outro depois.</p>}
           confirmLabel="Revogar convite"
           destructive
           {...(returnFocusTo ? { returnFocusTo } : {})}

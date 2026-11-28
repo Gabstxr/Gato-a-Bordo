@@ -441,7 +441,7 @@ export type Database = {
           created_at: string
           id: string
           kind: Database['public']['Enums']['household_kind']
-          name: string
+          name: string | null
           trip_id: string
           updated_at: string
         }
@@ -449,7 +449,7 @@ export type Database = {
           created_at?: string
           id?: string
           kind: Database['public']['Enums']['household_kind']
-          name: string
+          name?: string | null
           trip_id: string
           updated_at?: string
         }
@@ -457,7 +457,7 @@ export type Database = {
           created_at?: string
           id?: string
           kind?: Database['public']['Enums']['household_kind']
-          name?: string
+          name?: string | null
           trip_id?: string
           updated_at?: string
         }

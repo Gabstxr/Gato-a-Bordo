@@ -7,7 +7,14 @@ import type { FinanceDerived } from '@/features/finance/data/use-trip-finance'
 import { formatCents } from '@/lib/money'
 
 import type { BalanceView } from './balances-section'
-import { memberName, personName, unitName } from './people'
+import {
+  memberName,
+  paymentSentence,
+  paymentText,
+  personParty,
+  unitParty,
+  type PaymentParty,
+} from './people'
 import { SettlementDialog, type PersonOption, type SettlementDraft } from './settlement-dialog'
 import type { SettlementFormValues } from './settlement-schema'
 
@@ -27,8 +34,8 @@ type SuggestionsSectionProps = {
 
 type Row = {
   key: string
-  fromLabel: string
-  toLabel: string
+  from: PaymentParty
+  to: PaymentParty
   amountCents: number
   fromIds: readonly string[]
   toIds: readonly string[]
@@ -60,16 +67,16 @@ export function SuggestionsSection({
     activeView === 'person'
       ? derived.suggestions.map((transfer) => ({
           key: `${transfer.fromUserId}>${transfer.toUserId}`,
-          fromLabel: personName(members, transfer.fromUserId, meId),
-          toLabel: personName(members, transfer.toUserId, meId),
+          from: personParty(members, transfer.fromUserId, meId),
+          to: personParty(members, transfer.toUserId, meId),
           amountCents: transfer.amountCents,
           fromIds: [transfer.fromUserId],
           toIds: [transfer.toUserId],
         }))
       : derived.householdSuggestions.map((transfer) => ({
           key: `${transfer.from.key}>${transfer.to.key}`,
-          fromLabel: unitName(transfer.from, members, households, meId),
-          toLabel: unitName(transfer.to, members, households, meId),
+          from: unitParty(transfer.from, members, households, meId),
+          to: unitParty(transfer.to, members, households, meId),
           amountCents: transfer.amountCents,
           fromIds: transfer.from.memberIds,
           toIds: transfer.to.memberIds,
@@ -158,6 +165,7 @@ export function SuggestionsSection({
             const pendingCents = pendingCentsOf(row)
             const covered = pendingCents >= row.amountCents
             const noteId = `suggestion-note-${row.key}`
+            const sentence = paymentSentence(row.from, row.to, 'now')
             return (
               <li
                 key={row.key}
@@ -165,8 +173,8 @@ export function SuggestionsSection({
               >
                 <div className="min-w-0">
                   <p className="font-serif text-lg leading-snug break-words">
-                    {row.fromLabel} paga <strong className="font-medium">{amount}</strong> a{' '}
-                    {row.toLabel}
+                    {sentence.lead} <strong className="font-medium">{amount}</strong>{' '}
+                    {sentence.tail}
                   </p>
                   {waiting ? (
                     <p id={noteId} className="text-sm text-terracotta">
@@ -181,7 +189,7 @@ export function SuggestionsSection({
                   <Button
                     type="button"
                     variant="outline"
-                    aria-label={`Registrar pagamento de ${formatCents(covered ? row.amountCents : row.amountCents - pendingCents, currency)}: ${row.fromLabel} a ${row.toLabel}`}
+                    aria-label={`Registrar pagamento: ${paymentText(row.from, row.to, formatCents(covered ? row.amountCents : row.amountCents - pendingCents, currency), 'now')}`}
                     aria-disabled={covered}
                     aria-describedby={waiting ? noteId : undefined}
                     className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
@@ -222,7 +230,7 @@ export function SuggestionsSection({
           description={
             dialog.kind === 'free'
               ? canEdit
-                ? 'Informe quem pagou, quem recebeu e quanto. O valor entra nos saldos.'
+                ? 'Diga quem pagou, quem recebeu e quanto. O valor entra nos saldos.'
                 : 'Registre um pagamento que você fez a alguém do grupo.'
               : activeView === 'household'
                 ? 'A sugestão é entre núcleos, mas o pagamento é gravado entre duas pessoas: escolha quem pagou e quem recebeu.'

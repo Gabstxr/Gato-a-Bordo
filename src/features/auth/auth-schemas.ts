@@ -5,19 +5,19 @@ export const PASSWORD_MIN = 8
 const email = z
   .string()
   .trim()
-  .min(1, 'Informe seu e-mail.')
-  .pipe(z.email('Informe um e-mail válido, como nome@exemplo.com.'))
+  .min(1, 'Digite seu e-mail.')
+  .pipe(z.email('Digite um e-mail válido, como nome@exemplo.com.'))
 
 export const signInSchema = z.object({
   email,
-  password: z.string().min(1, 'Informe sua senha.'),
+  password: z.string().min(1, 'Digite sua senha.'),
 })
 
 export const signUpSchema = z.object({
   displayName: z
     .string()
     .trim()
-    .min(1, 'Informe como você quer ser chamado.')
+    .min(1, 'Diga como você quer ser chamado.')
     .max(80, 'Use no máximo 80 caracteres.'),
   email,
   password: z

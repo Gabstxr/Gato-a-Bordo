@@ -20,9 +20,9 @@ export function readJournalWarning(state: unknown): string | null {
 export function failedPhotosWarning(failed: readonly string[], allFailed: boolean): string {
   const list = failed.join(', ')
   if (failed.length === 1) {
-    return `A entrada foi salva, mas a foto ${list} não subiu. Edite a entrada para tentar de novo.`
+    return `A memória foi salva, mas a foto ${list} não subiu. Edite a memória para tentar de novo.`
   }
   return allFailed
-    ? `A entrada foi salva, mas nenhuma das fotos subiu (${list}). Edite a entrada para tentar de novo.`
-    : `A entrada foi salva, mas ${String(failed.length)} fotos não subiram (${list}). Edite a entrada para tentar de novo.`
+    ? `A memória foi salva, mas nenhuma das fotos subiu (${list}). Edite a memória para tentar de novo.`
+    : `A memória foi salva, mas ${String(failed.length)} fotos não subiram (${list}). Edite a memória para tentar de novo.`
 }

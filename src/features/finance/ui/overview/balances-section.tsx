@@ -76,9 +76,7 @@ export function BalancesSection({
       <h3 id="finance-balances-title" className="text-2xl leading-tight font-normal">
         Saldos
       </h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Quem tem a receber e quem deve, contando despesas e pagamentos já registrados.
-      </p>
+      <p className="mt-1 text-sm text-muted-foreground">Quem recebe e quem deve.</p>
 
       {hasHouseholds ? (
         <div role="group" aria-label="Ver saldos" className="mt-4 flex flex-wrap gap-2">

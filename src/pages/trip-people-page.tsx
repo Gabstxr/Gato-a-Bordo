@@ -2,6 +2,7 @@ import { Users } from 'lucide-react'
 
 import { EmptyState } from '@/components/empty-state'
 import { TripPeople } from '@/features/members/trip-people'
+import { TripTabHeader } from '@/features/trips/trip-tab-header'
 import { useTripOutlet } from '@/features/trips/trip-outlet-context'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 
@@ -11,14 +12,14 @@ export function TripPeoplePage() {
   useDocumentTitle(`Pessoas · ${trip.title}`)
 
   return (
-    <section aria-labelledby="people-title" className="max-w-3xl">
-      <p className="eyebrow">Pessoas</p>
-      <h2 id="people-title" className="mt-3 text-[2.5rem] leading-tight sm:text-5xl">
-        Quem vai junto
-      </h2>
-      <p className="mt-3 max-w-md font-serif text-lg leading-snug text-muted-foreground italic">
-        O grupo da viagem e o papel de cada um.
-      </p>
+    <section aria-labelledby="people-title">
+      <TripTabHeader
+        id="people-title"
+        eyebrow="Pessoas"
+        title="Quem vai junto"
+        subtitle="O grupo da viagem e o papel de cada um."
+        illustration="gato-passaporte"
+      />
 
       <div className="mt-10">
         {isExample ? (
@@ -28,14 +29,8 @@ export function TripPeoplePage() {
             title="Aqui ficam as pessoas da viagem"
             description={
               <>
-                <p>
-                  Numa viagem sua, esta página lista quem participa, com o papel de cada um (Dono,
-                  Editor ou Leitor).
-                </p>
-                <p className="mt-3">
-                  O dono gera links de convite, muda papéis e remove pessoas; editores e leitores
-                  podem sair da viagem. A pré-visualização não tem pessoas de verdade.
-                </p>
+                <p>Mostra quem vai e o papel de cada um.</p>
+                <p className="mt-3">No exemplo, as pessoas não são de verdade.</p>
               </>
             }
           />

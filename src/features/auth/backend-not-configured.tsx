@@ -51,8 +51,8 @@ export function BackendNotConfigured({
       description={
         <>
           <p>
-            Entrar, criar conta e guardar viagens dependem do servidor do Gato a Bordo, e esta cópia
-            do app ainda não foi conectada ao Supabase.
+            Esta cópia do app ainda não está ligada ao servidor. Sem ele, não dá para entrar nem
+            guardar viagens.
           </p>
           <p className="mt-3">
             Para conectar, quem cuida do projeto precisa definir <code>VITE_SUPABASE_URL</code> e{' '}

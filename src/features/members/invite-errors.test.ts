@@ -41,7 +41,7 @@ describe('inviteErrorMessage', () => {
     expect(inviteErrorMessage('invite_revoked')).toMatch(/cancelado/)
     expect(inviteErrorMessage('invite_used')).toMatch(/já foi usado/)
     expect(inviteErrorMessage('already_member')).toMatch(/já faz parte/)
-    expect(inviteErrorMessage('too_many_pending_invites')).toMatch(/Revogue alguns/)
+    expect(inviteErrorMessage('too_many_pending_invites')).toMatch(/Cancele alguns/)
   })
 })
 

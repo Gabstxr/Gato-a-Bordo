@@ -66,8 +66,8 @@ export function PayerField({
       label="Quem pagou"
       hint={
         joint.length > 0
-          ? 'Uma pessoa ou a conta conjunta de um grupo; a divisão é feita abaixo.'
-          : 'Uma pessoa paga; a divisão é feita abaixo.'
+          ? 'Uma pessoa ou a conta conjunta de um casal/família.'
+          : 'Quem pagou a conta.'
       }
       error={error}
     >

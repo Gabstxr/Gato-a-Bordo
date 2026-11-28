@@ -50,7 +50,7 @@ export function DeleteExpenseSection({
         Apagar despesa
       </h3>
       <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-        A despesa sai da lista e os saldos de todos são recalculados. Isso não pode ser desfeito.
+        A despesa some e os saldos mudam. Não dá para desfazer.
       </p>
       <Button
         type="button"

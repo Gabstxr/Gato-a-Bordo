@@ -2,7 +2,7 @@
 
 > Documento central de acompanhamento do Gato a Bordo (antigo Tripbook). **Consulte no início de cada tarefa nova.** Ao concluir, decidir ou verificar um item, mova-o de seção, registre a data e a evidência (comando e saída real). O detalhe técnico continua no arquivo de origem de cada área; este documento só consolida.
 
-**Última conferência:** 27/11/2026. Fontes: `CLAUDE.md`, `docs/banco.md`, `docs/financeiro.md`, `docs/tempo-real.md`, `docs/frontend.md`, `docs/AI-TEAM.md`, `docs/arquivo/HISTORICO-CONVERSA.md` e a auditoria desta data.
+**Última conferência:** 28/11/2026. Fontes: `CLAUDE.md`, `docs/banco.md`, `docs/financeiro.md`, `docs/tempo-real.md`, `docs/frontend.md`, `docs/AI-TEAM.md`, `docs/arquivo/HISTORICO-CONVERSA.md` e a auditoria desta data.
 
 **Estado em 27/11/2026, depois dos commits `209fec1` (documentação) e `6a75040` (despesa idempotente) em `master`, sem push:**
 
@@ -19,6 +19,8 @@
   - 2.2, 2.4 e 2.5, decididos.
   - 3.6, 3.7 e 3.9, verificados.
 - **Próximo passo do usuário:** publicar o frontend do commit `6a75040`. A migration já está no banco, e a validação foi feita com o app rodando localmente (`npm run dev`) contra o banco real.
+
+**Atualização de 28/11/2026 (lote de interface, commitado em `master`, sem push):** submenu de viagens na barra lateral, rolagem para o topo ao trocar de rota, casais e famílias movidos para Pessoas (lista única com modal, nome opcional), layout mais largo, capa só na Visão geral com gato pequeno nas outras abas e revisão de linguagem simples em todo o site (guia em `docs/design-system.md`, seção "Voz e linguagem"). Evidência: `npm test` com 1751 testes passando (106 arquivos); `typecheck`, `lint` e `format:check` sem erros. Não conferido no navegador. Abertos novos: 1.8 e 1.9.
 
 **Evidência da conferência (27/11/2026, na máquina local):**
 
@@ -137,6 +139,27 @@ Concluído em 27/11/2026 (commit `6a75040`; migration `20261203000001` aplicada)
 - **Concluído quando:**
   - `npm run build` termina sem o aviso de chunk acima de 500 kB, sem aumentar o limite do aviso.
   - Testes e navegação continuam funcionando.
+
+### 1.8 Nome opcional do casal/família: migration aplicada, falta validar no app real
+
+- **Descrição:** `supabase/migrations/20261204000001_optional_household_name.sql` deixa `trip_households.name` opcional. O frontend novo (casais e famílias em Pessoas) grava `name = NULL` quando o campo fica vazio.
+  - Com o banco antigo, isso falha com 23502; a tela mostra "Dê um nome ao casal/família para salvar." (`household_name_required`).
+  - Depois que existir grupo sem nome, **não volte o frontend** para uma versão anterior: a antiga faz `name.trim()` e quebra o Financeiro.
+- **Módulo:** Banco + Financeiro/Pessoas.
+- **Prioridade:** alta (ordem de deploy).
+- **Dependências:** nenhuma (migration aplicada no projeto ligado em 27/11/2026, com autorização do usuário; `migration list --remote` mostra local = remoto até `20261204000001`).
+- **Origem:** pedido do produto em 27/11/2026; revisão de código do mesmo dia.
+- **Concluído quando:**
+  - `npx supabase migration list --remote` mostra `20261204000001` aplicada.
+  - Só então o frontend é publicado.
+  - No projeto real, criar um casal/família sem nome mostra os nomes das pessoas.
+
+### 1.9 Revisão de linguagem: conferir no app
+
+- **Descrição:** os textos do site foram reescritos em linguagem simples (frases curtas, ordem direta, "Você recebe R$ 50 de Ana" no lugar de "Ana paga a Você"). Os testes cobrem os textos, mas ninguém olhou as telas depois da troca.
+- **Módulo:** todas as telas.
+- **Prioridade:** média.
+- **Concluído quando:** o produto percorre Financeiro, Roteiro, Lugares, Diário, Pessoas, convite e login e aprova os textos (ou pede ajustes).
 
 ---
 

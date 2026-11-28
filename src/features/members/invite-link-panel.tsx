@@ -75,7 +75,7 @@ export function InviteLinkPanel({ url, role, onDismiss }: InviteLinkPanelProps) 
         {copyState === 'copied'
           ? 'Link copiado para a área de transferência.'
           : copyState === 'manual'
-            ? 'Não foi possível copiar automaticamente. O link está selecionado: copie manualmente (Ctrl+C ou Cmd+C; no celular, toque e segure o texto e escolha Copiar).'
+            ? 'Não deu para copiar. O link está marcado: use Ctrl+C (no celular, toque e segure).'
             : ''}
       </p>
     </div>

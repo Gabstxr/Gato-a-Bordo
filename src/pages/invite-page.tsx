@@ -126,12 +126,7 @@ function SignedOutInvite() {
       illustration="gato-passaporte"
       headingLevel="h2"
       title="Entre ou crie uma conta para aceitar o convite"
-      description={
-        <p>
-          Guardamos o convite por até 1 hora neste navegador. Depois de entrar, você volta aqui para
-          aceitar.
-        </p>
-      }
+      description={<p>Guardamos o convite por 1 hora. Depois de entrar, você volta aqui.</p>}
       action={
         <>
           <Button asChild>
@@ -155,10 +150,7 @@ function InvalidLink() {
       headingLevel="h2"
       title="Link de convite inválido"
       description={
-        <p>
-          Este endereço não traz um convite completo. Peça um novo link a quem convidou você e abra
-          o endereço inteiro.
-        </p>
+        <p>Este link de convite está incompleto. Peça um novo para quem convidou você.</p>
       }
       action={
         <Button asChild variant="outline">
@@ -232,7 +224,7 @@ function InviteContent({ client, userId, token }: ContentProps) {
       preview.status === 'ready' && !preview.data.ok && preview.data.reason === 'network'
     return (
       <ErrorState
-        title="Não foi possível abrir o convite"
+        title="Não conseguimos abrir o convite"
         description={network ? failureMessage('network') : undefined}
         onRetry={preview.retry}
       />
