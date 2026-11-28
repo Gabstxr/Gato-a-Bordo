@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Outlet, ScrollRestoration } from 'react-router'
+import { Outlet, ScrollRestoration, useNavigation } from 'react-router'
 
 import { useFocusMainOnPageChange } from '@/hooks/use-focus-main-on-page-change'
 
@@ -12,6 +12,8 @@ import { ThemeProvider } from '@/features/theme/theme-provider'
 export function AppShell() {
   const mainRef = useRef<HTMLElement>(null)
   useFocusMainOnPageChange(mainRef)
+  // Enquanto o chunk da próxima página (rota lazy) baixa, a página atual continua visível.
+  const isNavigating = useNavigation().state === 'loading'
 
   return (
     <ThemeProvider>
@@ -30,6 +32,7 @@ export function AppShell() {
           ref={mainRef}
           id="conteudo"
           tabIndex={-1}
+          aria-busy={isNavigating}
           className="pb-[calc(var(--spacing-bottom-nav)+env(safe-area-inset-bottom))] outline-none lg:pb-0 lg:pl-66"
         >
           <Outlet />

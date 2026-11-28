@@ -1,4 +1,4 @@
-import { coverExtension } from '@/features/trips/trip-form-schema'
+import { coverExtension } from '@/features/trips/cover-file'
 
 export const JOURNAL_BUCKET = 'trip-journal'
 /** Fotos por entrada (igual ao check do banco). */

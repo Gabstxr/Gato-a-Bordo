@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getUnsplashService, withUnsplashUtm } from './unsplash'
+import { getUnsplashService } from './unsplash'
+import { withUnsplashUtm } from './unsplash-attribution'
 
 const RAW = {
   id: 'p1',

@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  COVER_MAX_BYTES,
-  coverExtension,
-  TRIP_FORM_DEFAULTS,
-  tripFormSchema,
-  validateCoverFile,
-  type TripFormInput,
-} from './trip-form-schema'
+import { COVER_MAX_BYTES, coverExtension, validateCoverFile } from './cover-file'
+import { TRIP_FORM_DEFAULTS, tripFormSchema, type TripFormInput } from './trip-form-schema'
 
 function input(overrides: Partial<TripFormInput> = {}): TripFormInput {
   return {
