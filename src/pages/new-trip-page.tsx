@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { PageContainer } from '@/components/layout/page-container'
@@ -30,13 +30,16 @@ export function NewTripPage() {
   const auth = useAuth()
   const navigate = useNavigate()
   const client = auth.status === 'signed-in' ? auth.client : null
+  // Um id por tentativa de criação, reenviado em toda nova tentativa: um reenvio depois de
+  // timeout não duplica a viagem (ver `createTrip`).
+  const [tripId] = useState(() => crypto.randomUUID())
 
   const handleSubmit = useCallback(
     async (values: TripFormValues, cover: CoverChoice | null): Promise<NewTripSubmitResult> => {
       if (!client) {
         return { ok: false, message: 'Sua sessão terminou. Entre de novo para criar a viagem.' }
       }
-      const result = await createTrip(client, values, cover)
+      const result = await createTrip(client, tripId, values, cover)
       if (!result.ok) {
         if (result.reason === 'cover_rejected') {
           return { ok: false, field: 'cover', message: COVER_REJECTED_MESSAGES[result.cover] }
@@ -54,7 +57,7 @@ export function NewTripPage() {
       })
       return { ok: true }
     },
-    [client, navigate],
+    [client, navigate, tripId],
   )
 
   return (

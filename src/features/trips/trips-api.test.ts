@@ -68,24 +68,28 @@ afterEach(() => {
 describe('createTrip', () => {
   it('cria a viagem sem capa enviando só as colunas permitidas', async () => {
     const fetch = fakeFetch([INSERT_OK])
-    const result = await createTrip(testClient(fetch), VALUES, null)
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, null)
 
     expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: false })
     expect(calledRoutes(fetch)).toEqual(['POST /rest/v1/trips'])
     const body: unknown = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))
     expect(body).toEqual({
+      id: TRIP_ID,
       title: 'Férias',
       destination: 'Lisboa',
       start_date: '2027-07-01',
       end_date: '2027-07-10',
       currency: 'EUR',
       budget_cents: 450000,
+      cover_url: null,
+      cover_credit_name: null,
+      cover_credit_url: null,
     })
   })
 
   it('com capa do Unsplash: grava cover_url e o crédito no insert, sem usar o Storage', async () => {
     const fetch = fakeFetch([INSERT_OK])
-    const result = await createTrip(testClient(fetch), VALUES, {
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
       kind: 'unsplash',
       photo: {
         id: 'abc',
@@ -111,7 +115,10 @@ describe('createTrip', () => {
 
   it('com capa: envia para <id>/cover.<ext> e grava cover_path', async () => {
     const fetch = fakeFetch([INSERT_OK, UPLOAD_OK, UPDATE_OK])
-    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+      kind: 'file',
+      file: cover(),
+    })
 
     expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: false })
     expect(calledRoutes(fetch)).toEqual([
@@ -131,7 +138,10 @@ describe('createTrip', () => {
         respond: { status: 400, body: { code: '23514', message: 'check violation' } },
       },
     ])
-    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+      kind: 'file',
+      file: cover(),
+    })
 
     expect(result).toEqual({ ok: false, reason: 'server' })
     expect(calledRoutes(fetch)).toEqual(['POST /rest/v1/trips'])
@@ -145,14 +155,17 @@ describe('createTrip', () => {
         respond: { status: 400, body: { code: 'P0001', message: 'too_many_trips' } },
       },
     ])
-    const result = await createTrip(testClient(fetch), VALUES, null)
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, null)
     expect(result).toEqual({ ok: false, reason: 'server', code: 'too_many_trips' })
   })
 
   it('capa com conteúdo que não é imagem: a viagem NÃO é criada e nada vai ao servidor', async () => {
     const fetch = fakeFetch([INSERT_OK, UPLOAD_OK, UPDATE_OK])
     const fake = new File(['<html>'], 'capa.webp', { type: 'image/webp' })
-    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: fake })
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+      kind: 'file',
+      file: fake,
+    })
     expect(result).toEqual({ ok: false, reason: 'cover_rejected', cover: 'type_mismatch' })
     expect(calledRoutes(fetch)).toEqual([])
   })
@@ -162,7 +175,10 @@ describe('createTrip', () => {
       new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: 'image/webp' }),
     )
     const fetch = fakeFetch([INSERT_OK])
-    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+      kind: 'file',
+      file: cover(),
+    })
     expect(result).toEqual({ ok: false, reason: 'cover_rejected', cover: 'too_large' })
     expect(calledRoutes(fetch)).toEqual([])
   })
@@ -170,7 +186,10 @@ describe('createTrip', () => {
   it('capa que não pode ser recodificada: viagem não criada (reencode_failed)', async () => {
     vi.spyOn(OffscreenCanvas.prototype, 'convertToBlob').mockRejectedValue(new Error('x'))
     const fetch = fakeFetch([INSERT_OK])
-    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+      kind: 'file',
+      file: cover(),
+    })
     expect(result).toEqual({ ok: false, reason: 'cover_rejected', cover: 'reencode_failed' })
     expect(calledRoutes(fetch)).toEqual([])
   })
@@ -188,7 +207,10 @@ describe('createTrip', () => {
       },
       UPDATE_OK,
     ])
-    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+      kind: 'file',
+      file: cover(),
+    })
     expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: false })
     expect(calledRoutes(fetch)).toEqual([
       'POST /rest/v1/trips',
@@ -208,7 +230,10 @@ describe('createTrip', () => {
         respond: { status: 400, body: { message: 'too_many_cover_uploads' } },
       },
     ])
-    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+      kind: 'file',
+      file: cover(),
+    })
     expect(result).toMatchObject({
       coverUploadFailed: true,
       coverFailure: 'too_many_cover_uploads',
@@ -217,9 +242,121 @@ describe('createTrip', () => {
 
   it('insert sem resposta (rede): falha do tipo "network"', async () => {
     const fetch = fakeFetch([{ method: 'POST', path: '/rest/v1/trips', respond: 'network-error' }])
-    const result = await createTrip(testClient(fetch), VALUES, null)
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, null)
 
     expect(result).toEqual({ ok: false, reason: 'network' })
+  })
+
+  describe('reenvio com o mesmo id', () => {
+    const PKEY_CONFLICT: FakeRoute = {
+      method: 'POST',
+      path: '/rest/v1/trips',
+      respond: {
+        status: 409,
+        body: {
+          code: '23505',
+          message: 'duplicate key value violates unique constraint "trips_pkey"',
+        },
+      },
+    }
+
+    function bodyOf(fetch: ReturnType<typeof fakeFetch>, call: number): unknown {
+      return JSON.parse(String(fetch.mock.calls[call]?.[1]?.body))
+    }
+
+    it('timeout e reenvio: o 23505 na pkey conta como "já criada" e regrava os campos', async () => {
+      const first = fakeFetch([
+        { method: 'POST', path: '/rest/v1/trips', respond: 'network-error' },
+      ])
+      expect(await createTrip(testClient(first), TRIP_ID, VALUES, null)).toEqual({
+        ok: false,
+        reason: 'network',
+      })
+
+      const second = fakeFetch([
+        PKEY_CONFLICT,
+        {
+          method: 'PATCH',
+          path: '/rest/v1/trips',
+          respond: { status: 200, body: [{ id: TRIP_ID }] },
+        },
+      ])
+      const edited = { ...VALUES, title: 'Férias em Lisboa' }
+      const result = await createTrip(testClient(second), TRIP_ID, edited, null)
+
+      expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: false })
+      expect(calledRoutes(second)).toEqual(['POST /rest/v1/trips', 'PATCH /rest/v1/trips'])
+      expect(bodyOf(first, 0)).toMatchObject({ id: TRIP_ID })
+      expect(bodyOf(second, 0)).toMatchObject({ id: TRIP_ID })
+      const patchUrl = new URL(String(second.mock.calls[1]?.[0]))
+      expect(patchUrl.searchParams.get('id')).toBe(`eq.${TRIP_ID}`)
+      expect(bodyOf(second, 1)).toEqual({
+        title: 'Férias em Lisboa',
+        destination: 'Lisboa',
+        start_date: '2027-07-01',
+        end_date: '2027-07-10',
+        currency: 'EUR',
+        budget_cents: 450000,
+        cover_url: null,
+        cover_credit_name: null,
+        cover_credit_url: null,
+      })
+    })
+
+    it('reenvio com capa de arquivo: segue para o envio da capa', async () => {
+      const fetch = fakeFetch([
+        PKEY_CONFLICT,
+        UPLOAD_OK,
+        {
+          method: 'PATCH',
+          path: '/rest/v1/trips',
+          respond: { status: 200, body: [{ id: TRIP_ID }] },
+        },
+      ])
+      const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+        kind: 'file',
+        file: cover(),
+      })
+
+      expect(result).toEqual({ ok: true, tripId: TRIP_ID, coverUploadFailed: false })
+      expect(calledRoutes(fetch)).toEqual([
+        'POST /rest/v1/trips',
+        'PATCH /rest/v1/trips',
+        `POST /storage/v1/object/trip-covers/${TRIP_ID}/cover.webp`,
+        'PATCH /rest/v1/trips',
+      ])
+    })
+
+    it('id já usado por viagem que o usuário não vê: falha "server", sem capa', async () => {
+      const fetch = fakeFetch([
+        PKEY_CONFLICT,
+        { method: 'PATCH', path: '/rest/v1/trips', respond: { status: 200, body: [] } },
+      ])
+      const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+        kind: 'file',
+        file: cover(),
+      })
+
+      expect(result).toEqual({ ok: false, reason: 'server' })
+      expect(calledRoutes(fetch)).toEqual(['POST /rest/v1/trips', 'PATCH /rest/v1/trips'])
+    })
+
+    it('23505 em outra constraint: falha "server", sem regravar', async () => {
+      const fetch = fakeFetch([
+        {
+          method: 'POST',
+          path: '/rest/v1/trips',
+          respond: {
+            status: 409,
+            body: { code: '23505', message: 'violates unique constraint "outra"' },
+          },
+        },
+      ])
+      const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, null)
+
+      expect(result).toEqual({ ok: false, reason: 'server' })
+      expect(calledRoutes(fetch)).toEqual(['POST /rest/v1/trips'])
+    })
   })
 
   it('upload da capa falha: viagem criada com aviso, sem update', async () => {
@@ -231,7 +368,10 @@ describe('createTrip', () => {
         respond: { status: 403, body: { statusCode: '403', error: 'Unauthorized', message: 'x' } },
       },
     ])
-    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+      kind: 'file',
+      file: cover(),
+    })
 
     expect(result).toEqual({
       ok: true,
@@ -253,7 +393,10 @@ describe('createTrip', () => {
       },
       REMOVE_OK,
     ])
-    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+      kind: 'file',
+      file: cover(),
+    })
 
     expect(result).toEqual({
       ok: true,
@@ -278,7 +421,10 @@ describe('createTrip', () => {
       { method: 'PATCH', path: '/rest/v1/trips', respond: 'network-error' },
       { method: 'DELETE', path: '/storage/v1/object/trip-covers', respond: 'network-error' },
     ])
-    const result = await createTrip(testClient(fetch), VALUES, { kind: 'file', file: cover() })
+    const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
+      kind: 'file',
+      file: cover(),
+    })
 
     expect(result).toEqual({
       ok: true,

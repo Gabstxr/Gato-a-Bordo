@@ -22,7 +22,13 @@ Modelo de dados, migrations por área, limites e erros estáveis, e como conecta
 - **Capas órfãs:** ao apagar uma viagem, a capa continua no Storage. A limpeza precisa de Edge Function ou job com `service_role`.
 - **Concorrência real no aceite:** o PGlite tem uma conexão só; o `FOR UPDATE` do `accept_trip_invite` precisa de um teste com duas conexões no Postgres local do Supabase CLI.
 - **Tipos escritos à mão:** em `get_trip_invite`, os campos da viagem são `string | null` (vêm nulos para convite inválido de não membro). O `gen types` marca como não nulos; reaplicar o ajuste depois de `npm run db:types`.
-- **Duplicação ao criar viagem:** a criação de viagem não é idempotente; um timeout seguido de reenvio pode duplicar. Uma solução é gerar o `id` no cliente. A de despesa já é idempotente (ver `docs/financeiro.md`, migration `20261203000001`).
+  **Criação de viagem idempotente (`20261205000001_idempotent_create_trip.sql`, ainda não aplicada no projeto ligado):**
+
+- `authenticated` tem GRANT de INSERT na coluna `id` de `trips`. A tela Nova viagem gera o `id` uma vez (`crypto.randomUUID()`) e o reenvia em toda tentativa (`createTrip` em `src/features/trips/trips-api.ts`).
+- Reenvio com o mesmo id dá `23505 trips_pkey`. O cliente trata como "já criada": regrava os campos com os valores atuais (UPDATE por `id`) e segue para a capa. Se o UPDATE não acha a linha (id de viagem que o usuário não vê), é falha do tipo "server".
+- `trips_enforce_creator_limit` ignora id já existente (deixa a pkey recusar), conferido depois da trava do perfil. Quem está em 200 viagens e reenvia a 200ª recebe 23505, não `too_many_trips`.
+- RLS de INSERT inalterada; `id` sem GRANT de UPDATE; anon sem acesso. Testes em `supabase/tests/idempotent-trip.test.ts`.
+- Compatível com o frontend antigo (sem `id`, vale o default). **Ordem de deploy:** aplicar a migration antes do frontend que envia `id` (senão o INSERT dá `42501 permission denied`).
 
 ## Lugares (`supabase/migrations/20261127000001_trip_places.sql`, aplicada)
 

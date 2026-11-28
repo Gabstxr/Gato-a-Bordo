@@ -25,6 +25,7 @@ type TripsTable = Database['public']['Tables']['trips']
 /** Colunas que o cliente pode inserir (sem `created_by`: o default é `auth.uid()`). */
 export type TripInsert = Pick<
   TripsTable['Insert'],
+  | 'id'
   | 'title'
   | 'destination'
   | 'start_date'
@@ -40,7 +41,16 @@ export type TripInsert = Pick<
 export type TripUpdate = Partial<
   Pick<
     TripsTable['Update'],
-    'title' | 'destination' | 'start_date' | 'end_date' | 'currency' | 'budget_cents' | 'cover_path'
+    | 'title'
+    | 'destination'
+    | 'start_date'
+    | 'end_date'
+    | 'currency'
+    | 'budget_cents'
+    | 'cover_path'
+    | 'cover_url'
+    | 'cover_credit_name'
+    | 'cover_credit_url'
   >
 >
 
@@ -149,13 +159,19 @@ export type CreateTripResult =
   | { ok: false; reason: 'cover_rejected'; cover: SanitizeFailureReason }
 
 /**
- * Cria a viagem. Capa de arquivo: é sanitizada ANTES (se recusada, a viagem não é criada); depois
- * envia para `<id>/cover.<ext>` e grava `cover_path`. Capa do Unsplash: grava `cover_url` e o
- * crédito no próprio insert (hotlink, sem copiar para o Storage). Se o envio da capa falhar, a
- * viagem continua criada (`coverUploadFailed: true`).
+ * Cria a viagem com o `tripId` gerado no cliente (`crypto.randomUUID()`), o mesmo em toda
+ * tentativa da mesma criação.
+ * - 23505 em `trips_pkey` = reenvio da mesma criação (o envio anterior gravou, mas a resposta se
+ *   perdeu): regrava os campos com os valores atuais e segue. Se a linha não for visível (id de
+ *   outra pessoa), é falha do tipo "server".
+ * - Capa de arquivo: é sanitizada ANTES (se recusada, a viagem não é criada); depois envia para
+ *   `<id>/cover.<ext>` e grava `cover_path`. Capa do Unsplash: grava `cover_url` e o crédito no
+ *   próprio insert (hotlink, sem copiar para o Storage). Se o envio da capa falhar, a viagem
+ *   continua criada (`coverUploadFailed: true`).
  */
 export async function createTrip(
   client: TripbookClient,
+  tripId: string,
   values: TripFormValues,
   cover: CoverChoice | null,
 ): Promise<CreateTripResult> {
@@ -166,31 +182,37 @@ export async function createTrip(
     coverFile = sanitized.file
   }
 
-  const insert: TripInsert = {
+  const unsplash = cover?.kind === 'unsplash' ? cover.photo : null
+  const fields = {
     title: values.title,
     destination: values.destination,
     start_date: values.startDate,
     end_date: values.endDate,
     currency: values.currency,
     budget_cents: values.budgetCents,
-  }
-  if (cover?.kind === 'unsplash') {
-    insert.cover_url = cover.photo.imageUrl
-    insert.cover_credit_name = cover.photo.photographerName
-    insert.cover_credit_url = cover.photo.photographerUrl
-  }
+    cover_url: unsplash?.imageUrl ?? null,
+    cover_credit_name: unsplash?.photographerName ?? null,
+    cover_credit_url: unsplash?.photographerUrl ?? null,
+  } satisfies TripInsert & TripUpdate
 
-  let tripId: string
   try {
-    const { data, error, status } = await client.from('trips').insert(insert).select().single()
-    if (error) {
+    const insert: TripInsert = { id: tripId, ...fields }
+    const { error, status } = await client.from('trips').insert(insert)
+    if (error && !isTripPkeyConflict(error)) {
       reportError(error, 'trips:create')
       const reason = failureReasonFromStatus(status)
       return error.message?.trim() === 'too_many_trips'
         ? { ok: false, reason, code: 'too_many_trips' }
         : { ok: false, reason }
     }
-    tripId = data.id
+    if (error) {
+      const retry = await client.from('trips').update(fields).eq('id', tripId).select('id')
+      if (retry.error) {
+        reportError(retry.error, 'trips:create-retry')
+        return { ok: false, reason: failureReasonFromStatus(retry.status) }
+      }
+      if (retry.data.length === 0) return { ok: false, reason: 'server' }
+    }
   } catch (error) {
     reportError(error, 'trips:create')
     return { ok: false, reason: 'network' }
@@ -200,6 +222,11 @@ export async function createTrip(
   return coverFailure === null
     ? { ok: true, tripId, coverUploadFailed: false }
     : { ok: true, tripId, coverUploadFailed: true, coverFailure }
+}
+
+/** 23505 na chave primária de `trips`: o id já foi gravado (reenvio da mesma criação). */
+function isTripPkeyConflict(error: { code?: string; message?: string }): boolean {
+  return error.code === '23505' && (error.message ?? '').includes('trips_pkey')
 }
 
 /**
@@ -213,7 +240,7 @@ async function uploadCover(
 ): Promise<CoverFailureCode | null> {
   const extension = coverExtension(cover)
   if (!extension) return 'invalid_image'
-  // O id exatamente como o banco devolveu (uuid em minúsculas): a constraint exige `<id>/`.
+  // O id em minúsculas (como `crypto.randomUUID()` gera e o banco devolve): a constraint exige `<id>/`.
   const path = `${tripId}/cover.${extension}`
   const bucket = client.storage.from(TRIP_COVERS_BUCKET)
 
