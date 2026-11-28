@@ -44,7 +44,7 @@ export function InvitePreviewCard({
       <dl className="mt-6 border-t border-foreground/15">
         <div className="border-b border-border py-3.5">
           <dt className="text-xs text-muted-foreground">Convidado por</dt>
-          <dd className="mt-1 font-serif text-lg">{invite.invitedByName ?? 'Alguém do grupo'}</dd>
+          <dd className="mt-1 font-serif text-lg">{invite.invitedByName ?? 'Alguém da viagem'}</dd>
         </div>
         <div className="border-b border-border py-3.5">
           <dt className="text-xs text-muted-foreground">Seu papel na viagem</dt>

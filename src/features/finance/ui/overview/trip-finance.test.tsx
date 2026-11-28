@@ -180,21 +180,19 @@ describe('TripFinancePage: saldos', () => {
 
     const people = await screen.findByRole('list', { name: 'Saldos' })
     const ana = within(people).getByText('Ana').closest('li')
-    expect(ana).toHaveTextContent('você')
-    expect(ana).toHaveTextContent(/deve\s*R\$\s*100,00/)
-    expect(within(people).getByText('Beto').closest('li')).toHaveTextContent(/deve\s*R\$\s*100,00/)
+    expect(ana).toHaveTextContent('Você')
+    expect(ana).toHaveTextContent(/Deve\s*R\$\s*100,00/)
+    expect(within(people).getByText('Beto').closest('li')).toHaveTextContent(/Deve\s*R\$\s*100,00/)
     expect(within(people).getByText('Caio').closest('li')).toHaveTextContent(
-      /tem a receber\s*R\$\s*200,00/,
+      /Recebe\s*R\$\s*200,00/,
     )
 
     await user.click(screen.getByRole('button', { name: 'Por casal e família' }))
     const units = screen.getByRole('list', { name: 'Saldos' })
     const couple = within(units).getByText('Casal AB').closest('li')
-    expect(couple).toHaveTextContent(/deve\s*R\$\s*200,00/)
-    expect(couple).toHaveTextContent('inclui você')
-    expect(within(units).getByText('Caio').closest('li')).toHaveTextContent(
-      /tem a receber\s*R\$\s*200,00/,
-    )
+    expect(couple).toHaveTextContent(/Deve\s*R\$\s*200,00/)
+    expect(couple).toHaveTextContent('Inclui você')
+    expect(within(units).getByText('Caio').closest('li')).toHaveTextContent(/Recebe\s*R\$\s*200,00/)
   })
 
   it('sem núcleo, não oferece a alternância', async () => {
@@ -203,10 +201,10 @@ describe('TripFinancePage: saldos', () => {
     expect(screen.queryByRole('button', { name: 'Por casal e família' })).not.toBeInTheDocument()
   })
 
-  it('diz "está quite" quando o saldo é zero', async () => {
+  it('diz "Quite" quando o saldo é zero', async () => {
     renderPage(fakeFetch(routes({ expenses: [], withHousehold: false })))
     const list = await screen.findByRole('list', { name: 'Saldos' })
-    expect(within(list).getByText('Ana').closest('li')).toHaveTextContent('está quite')
+    expect(within(list).getByText('Ana').closest('li')).toHaveTextContent('Quite')
   })
 })
 
@@ -219,7 +217,7 @@ describe('TripFinancePage: registrar pagamento', () => {
     ])
     renderPage(fetch)
 
-    await user.click(await screen.findByRole('button', { name: /Você paga .* para Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Você deve .* para Caio/ }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByLabelText('Valor')).toHaveValue('100,00')
     expect(within(dialog).getByLabelText('Data do pagamento')).toHaveValue(toDateOnly(new Date()))
@@ -260,7 +258,7 @@ describe('TripFinancePage: registrar pagamento', () => {
     renderPage(fetch)
 
     await user.click(await screen.findByRole('button', { name: 'Por casal e família' }))
-    const open = await screen.findByRole('button', { name: /Casal AB paga .* para Caio/ })
+    const open = await screen.findByRole('button', { name: /Casal AB deve .* para Caio/ })
     await user.click(open)
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByLabelText('Valor')).toHaveValue('200,00')
@@ -286,7 +284,7 @@ describe('TripFinancePage: registrar pagamento', () => {
     const fetch = fakeFetch(routes())
     renderPage(fetch)
 
-    await user.click(await screen.findByRole('button', { name: /Você paga .* para Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Você deve .* para Caio/ }))
     const dialog = screen.getByRole('dialog')
     const amount = within(dialog).getByLabelText('Valor')
     await user.clear(amount)
@@ -310,7 +308,7 @@ describe('TripFinancePage: registrar pagamento', () => {
     ])
     renderPage(fetch)
 
-    await user.click(await screen.findByRole('button', { name: /Você paga .* para Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Você deve .* para Caio/ }))
     const dialog = screen.getByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Registrar pagamento' }))
 
@@ -325,10 +323,10 @@ describe('TripFinancePage: registrar pagamento', () => {
     expect(await screen.findByRole('list', { name: 'Saldos' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Registrar despesa/ })).not.toBeInTheDocument()
     // Sugestões: Ana (eu) -> Caio e Beto -> Caio. Só a minha tem botão.
-    const suggestions = screen.getByRole('list', { name: 'Pagamentos sugeridos' })
+    const suggestions = screen.getByRole('list', { name: 'Quem deve para quem' })
     expect(within(suggestions).getAllByRole('button')).toHaveLength(1)
     expect(
-      within(suggestions).getByRole('button', { name: /Você paga .* para Caio/ }),
+      within(suggestions).getByRole('button', { name: /Você deve .* para Caio/ }),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Registrar outro pagamento' }))
@@ -345,7 +343,7 @@ describe('TripFinancePage: registrar pagamento', () => {
     renderPage(fakeFetch(routes({ myRole: 'viewer' })))
 
     await user.click(await screen.findByRole('button', { name: 'Por casal e família' }))
-    await user.click(await screen.findByRole('button', { name: /Casal AB paga .* para Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Casal AB deve .* para Caio/ }))
     const from = within(screen.getByRole('dialog')).getByLabelText('Quem pagou')
     expect(
       within(from)
@@ -423,7 +421,7 @@ describe('TripFinancePage: conta conjunta e seu custo', () => {
   it('despesa conjunta entre os dois do casal não gera dívida entre eles', async () => {
     renderPage(fakeFetch(routes({ expenses: [JOINT_LUNCH] })))
     await screen.findByRole('heading', { name: 'Saldos' })
-    expect(screen.getByText(/Tudo certo: ninguém precisa pagar ninguém/)).toBeInTheDocument()
+    expect(screen.getByText(/Ninguém deve nada/)).toBeInTheDocument()
   })
 })
 
@@ -459,7 +457,7 @@ describe('TripFinancePage: viagem de uma pessoa só', () => {
     expect(await screen.findByRole('link', { name: /Jantar/ })).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Orçamento usado' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Saldos' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Quem paga quem' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Quem deve para quem' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Casais e famílias' })).not.toBeInTheDocument()
     expect(
       screen.queryByRole('heading', { name: 'Pagamentos registrados' }),
@@ -480,7 +478,11 @@ describe('TripFinancePage: orçamento', () => {
     expect(bar).toHaveAttribute('aria-valuenow', '25')
     expect(bar).toHaveAttribute('aria-valuemin', '0')
     expect(bar).toHaveAttribute('aria-valuemax', '100')
-    expect(screen.getByText(/25% do orçamento de/)).toHaveTextContent(/restam\s*R\$\s*900,00/)
+    expect(screen.getByText('25%')).toBeInTheDocument()
+    expect(screen.getByText('Orçamento').parentElement).toHaveTextContent(
+      /^Orçamento\s*R\$\s*1\.200,00$/,
+    )
+    expect(screen.getByText('Restam').parentElement).toHaveTextContent(/^Restam\s*R\$\s*900,00$/)
   })
 
   it('avisa quanto passou quando estoura', async () => {
@@ -488,7 +490,10 @@ describe('TripFinancePage: orçamento', () => {
 
     const bar = await screen.findByRole('progressbar', { name: 'Orçamento usado' })
     expect(bar).toHaveAttribute('aria-valuenow', '100')
-    expect(screen.getByText(/Passou/)).toHaveTextContent(/Passou R\$\s*100,00 do orçamento/)
+    expect(screen.getByText('Passou do orçamento').parentElement).toHaveTextContent(
+      /^Passou do orçamento\s*R\$\s*100,00$/,
+    )
+    expect(screen.getByText('150%')).toBeInTheDocument()
   })
 
   it('sem orçamento, não há barra', async () => {
@@ -543,6 +548,11 @@ describe('TripFinancePage: pagamentos registrados', () => {
     expect(list).toHaveTextContent(/Você pagou R\$\s*25,00 para Caio/)
     expect(list).toHaveTextContent('Pix')
     expect(list).toHaveTextContent('quinta-feira, 12 de novembro')
+    expect(within(list).getByText('Confirmado')).toBeInTheDocument()
+    expect(within(list).queryByText('Pendente')).not.toBeInTheDocument()
+    // Apagar é uma lixeira discreta (só ícone), com o nome acessível completo.
+    const remove = within(list).getByRole('button', { name: /^Apagar pagamento: / })
+    expect(remove).toHaveTextContent('')
   })
 
   it('mostra o erro do servidor ao apagar sem fechar o diálogo', async () => {
@@ -725,7 +735,7 @@ describe('TripFinancePage: limites do pagamento', () => {
     const fetch = fakeFetch(routes())
     renderPage(fetch)
 
-    await user.click(await screen.findByRole('button', { name: /Você paga .* para Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Você deve .* para Caio/ }))
     const dialog = screen.getByRole('dialog')
     const amount = within(dialog).getByLabelText('Valor')
     await user.clear(amount)
@@ -739,7 +749,7 @@ describe('TripFinancePage: limites do pagamento', () => {
   it('a data do pagamento tem min e max (1 ano antes do início, 1 ano depois do fim)', async () => {
     const user = userEvent.setup()
     renderPage(fakeFetch(routes()))
-    await user.click(await screen.findByRole('button', { name: /Você paga .* para Caio/ }))
+    await user.click(await screen.findByRole('button', { name: /Você deve .* para Caio/ }))
     const date = within(screen.getByRole('dialog')).getByLabelText('Data do pagamento')
     expect(date).toHaveAttribute('min', '2025-11-01')
     expect(date).toHaveAttribute('max', '2027-11-20')
@@ -810,6 +820,8 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
     expect(within(pending).getAllByRole('listitem')).toHaveLength(2)
     expect(pending).toHaveTextContent(/Você recebeu R\$\s*25,00 de Caio/)
     expect(pending).toHaveTextContent(/Você pagou R\$\s*40,00 para Caio/)
+    expect(within(pending).getAllByText('Pendente')).toHaveLength(2)
+    expect(within(pending).queryByText('Confirmado')).not.toBeInTheDocument()
     // Data em DM Mono (font-mono).
     expect(
       within(pending)
@@ -819,10 +831,10 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
 
     const balances = screen.getByRole('list', { name: 'Saldos' })
     expect(within(balances).getByText('Caio').closest('li')).toHaveTextContent(
-      /deve\s*R\$\s*100,00/,
+      /Deve\s*R\$\s*100,00/,
     )
     expect(within(balances).getByText('Ana').closest('li')).toHaveTextContent(
-      /tem a receber\s*R\$\s*200,00/,
+      /Recebe\s*R\$\s*200,00/,
     )
     expect(screen.getByText('Nenhum pagamento registrado ainda.')).toBeInTheDocument()
   })
@@ -856,53 +868,75 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
 
   it('a sugestão continua visível e avisa "aguardando confirmação de <nome>"', async () => {
     renderPage(setup([TO_ME]))
-    const suggestions = await screen.findByRole('list', { name: 'Pagamentos sugeridos' })
+    const suggestions = await screen.findByRole('list', { name: 'Quem deve para quem' })
     const row = within(suggestions)
-      .getAllByText(/Você recebe\s/)
+      .getAllByText(/deve\s/)
       .find((element) => element.textContent?.includes('Caio'))
       ?.closest('li')
-    expect(row).toHaveTextContent(/Você recebe\s*R\$\s*100,00 de Caio/)
+    expect(row).toHaveTextContent(/Caio deve\s*R\$\s*100,00 para você/)
     expect(row).toHaveTextContent('aguardando confirmação de você')
   })
 
   it('sem pendente equivalente (outro de->para), a sugestão não tem aviso', async () => {
     renderPage(setup([FROM_ME]))
-    const suggestions = await screen.findByRole('list', { name: 'Pagamentos sugeridos' })
+    const suggestions = await screen.findByRole('list', { name: 'Quem deve para quem' })
     expect(within(suggestions).queryByText(/aguardando confirmação/)).not.toBeInTheDocument()
   })
 
   it('pendente parcial: mostra o valor e sugere registrar só a diferença', async () => {
     const user = userEvent.setup()
     renderPage(setup([TO_ME]))
-    const suggestions = await screen.findByRole('list', { name: 'Pagamentos sugeridos' })
+    const suggestions = await screen.findByRole('list', { name: 'Quem deve para quem' })
     const row = within(suggestions)
-      .getAllByText(/Você recebe\s/)
+      .getAllByText(/deve\s/)
       .find((element) => element.textContent?.includes('Caio'))
       ?.closest('li') as HTMLElement
-    expect(row).toHaveTextContent(
-      /R\$\s*25,00 aguardando confirmação de você\. Falta registrar R\$\s*75,00/,
-    )
-    await user.click(within(row).getByRole('button', { name: /Registrar pagamento: .*75,00/ }))
+    expect(row).toHaveTextContent(/R\$\s*25,00 aguardando confirmação de você\. Falta R\$\s*75,00/)
+    await user.click(within(row).getByRole('button', { name: /^Registrar R\$\s*75,00: .*75,00/ }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByLabelText('Valor')).toHaveValue('75,00')
-    expect(dialog).toHaveTextContent(/pagamento pendente de R\$\s*25,00/)
+    expect(dialog).toHaveTextContent(/R\$\s*25,00 já estão aguardando confirmação/)
   })
 
-  it('pendente que cobre a sugestão: o botão fica indisponível e explica', async () => {
-    const user = userEvent.setup()
+  it('pendente que cobre a dívida: troca o botão pelo selo "Aguardando confirmação"', async () => {
     const covering = { ...TO_ME, amount_cents: 12000 }
     renderPage(setup([covering]))
-    const suggestions = await screen.findByRole('list', { name: 'Pagamentos sugeridos' })
+    const suggestions = await screen.findByRole('list', { name: 'Quem deve para quem' })
     const row = within(suggestions)
-      .getAllByText(/Você recebe\s/)
+      .getAllByText(/deve\s/)
       .find((element) => element.textContent?.includes('Caio'))
       ?.closest('li') as HTMLElement
-    expect(row).toHaveTextContent(/Já cobre este valor/)
-    const button = within(row).getByRole('button', { name: /Registrar pagamento/ })
-    expect(button).toHaveAttribute('aria-disabled', 'true')
-    expect(button).toHaveAccessibleDescription(/Já cobre este valor/)
-    await user.click(button)
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(row).toHaveTextContent(/Já cobre o valor/)
+    expect(within(row).getByText('Aguardando confirmação')).toBeInTheDocument()
+    expect(
+      within(row).queryByRole('button', { name: /Registrar pagamento/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('pendente parcial: o botão principal mostra só o que falta', async () => {
+    renderPage(setup([TO_ME]))
+    const suggestions = await screen.findByRole('list', { name: 'Quem deve para quem' })
+    const row = within(suggestions)
+      .getAllByText(/deve\s/)
+      .find((element) => element.textContent?.includes('Caio'))
+      ?.closest('li') as HTMLElement
+    // O nome acessível começa pelo texto visível (WCAG 2.5.3).
+    const button = within(row).getByRole('button', { name: /^Registrar R\$\s*75,00: / })
+    expect(button).toHaveTextContent(/^Registrar R\$\s*75,00$/)
+  })
+
+  it('cada dívida mostra quem deve, quem recebe, o valor e o selo de quem participa', async () => {
+    renderPage(setup([]))
+    const suggestions = await screen.findByRole('list', { name: 'Quem deve para quem' })
+    const row = within(suggestions)
+      .getAllByText(/deve\s/)
+      .find((element) => element.textContent?.includes('Caio'))
+      ?.closest('li') as HTMLElement
+    expect(row).toHaveTextContent(/Caio deve R\$\s*100,00 para você/)
+    expect(within(row).getByText('Você recebe')).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: /Registrar pagamento/ })).toHaveTextContent(
+      'Registrar pagamento',
+    )
   })
 
   it('o owner que apaga pelo recebedor que saiu vê o texto de apagar, não "você não recebeu"', async () => {
@@ -951,7 +985,7 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
 
     // Agora conta: Caio devia 100 e pagou 25.
     const balances = screen.getByRole('list', { name: 'Saldos' })
-    expect(within(balances).getByText('Caio').closest('li')).toHaveTextContent(/deve\s*R\$\s*75,00/)
+    expect(within(balances).getByText('Caio').closest('li')).toHaveTextContent(/Deve\s*R\$\s*75,00/)
     expect(screen.getByRole('list', { name: 'Pagamentos registrados' })).toHaveTextContent(
       /Você recebeu R\$\s*25,00 de Caio/,
     )
@@ -1065,5 +1099,89 @@ describe('TripFinancePage: pagamentos aguardando confirmação', () => {
     expect(
       await screen.findByRole('button', { name: /Confirmar recebimento:/ }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('TripFinancePage: viagem com muitas despesas e pessoas', () => {
+  const PEOPLE = [
+    ANA,
+    ...Array.from(
+      { length: 7 },
+      (_, index) => `00000000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`,
+    ),
+  ]
+  const NAMES = ['Ana', 'Bruno', 'Carla', 'Davi', 'Eva', 'Fábio', 'Gabi', 'Hugo']
+  const CATEGORIES = ['alimentacao', 'hospedagem', 'transporte', 'passeios', 'compras', 'outros']
+
+  /** 60 despesas de valores variados, pagas em rodízio e divididas igualmente entre os 8. */
+  const MANY = Array.from({ length: 60 }, (_, index) => {
+    const amount = 800 * (index + 1) // múltiplo de 8: divisão exata
+    const payer = PEOPLE[index % PEOPLE.length] ?? ANA
+    const day = String(1 + (index % 18)).padStart(2, '0')
+    return {
+      id: `e${String(index)}`,
+      paid_by: payer,
+      paid_by_household_id: null,
+      amount_cents: amount,
+      description: `Despesa ${String(index + 1)}`,
+      category: CATEGORIES[index % CATEGORIES.length],
+      spent_on: `2026-11-${day}`,
+      split_mode: 'equal',
+      created_at: `2026-11-${day}T12:00:00Z`,
+      updated_at: `2026-11-${day}T12:00:00Z`,
+      created_by: payer,
+      updated_by: null,
+      expense_splits: PEOPLE.map((user_id) => ({
+        user_id,
+        amount_cents: amount / 8,
+        shares: null,
+      })),
+    }
+  })
+
+  function bigRoutes(): FakeRoute[] {
+    return [
+      {
+        method: 'GET',
+        path: PATH.members,
+        respond: {
+          status: 200,
+          body: PEOPLE.map((id, index) =>
+            member(id, NAMES[index] ?? 'X', index === 0 ? 'owner' : 'editor', '1', null),
+          ),
+        },
+      },
+      { method: 'GET', path: PATH.households, respond: { status: 200, body: [] } },
+      { method: 'GET', path: PATH.expenses, respond: { status: 200, body: MANY } },
+      { method: 'GET', path: PATH.settlements, respond: { status: 200, body: [] } },
+    ]
+  }
+
+  it('mostra as 60 despesas, os 8 saldos e no máximo 7 pagamentos para zerar', async () => {
+    const user = userEvent.setup()
+    renderPage(fakeFetch(bigRoutes()), { trip: { ...BASE_TRIP, budgetCents: 2_000_000 } })
+
+    // Mostra as 6 primeiras; "Ver todas" abre o resto e "Mostrar menos" recolhe.
+    const expenses = await screen.findByRole('region', { name: 'Despesas' })
+    expect(within(expenses).getAllByRole('listitem')).toHaveLength(6)
+    const toggle = within(expenses).getByRole('button', { name: 'Ver todas as despesas (60)' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(within(expenses).getAllByRole('listitem')).toHaveLength(60)
+    expect(within(expenses).getByRole('button', { name: 'Mostrar menos' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    // Total: 800 × (1 + … + 60) = R$ 14.640,00.
+    expect(screen.getAllByText(/^R\$\s*14\.640,00$/).length).toBeGreaterThan(0)
+
+    expect(
+      within(screen.getByRole('list', { name: 'Saldos' })).getAllByRole('listitem'),
+    ).toHaveLength(8)
+    const debts = within(screen.getByRole('list', { name: 'Quem deve para quem' })).getAllByRole(
+      'listitem',
+    )
+    expect(debts.length).toBeGreaterThan(0)
+    expect(debts.length).toBeLessThanOrEqual(7)
   })
 })

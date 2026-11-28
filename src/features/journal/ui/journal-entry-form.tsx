@@ -179,7 +179,7 @@ export function JournalEntryForm({
             {...field}
             {...register('body')}
             rows={8}
-            placeholder="O que aconteceu? O que vocês não querem esquecer?"
+            placeholder="O que aconteceu? O que não dá para esquecer?"
           />
         )}
       </FormField>

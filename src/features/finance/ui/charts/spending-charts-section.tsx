@@ -26,18 +26,15 @@ export function SpendingChartsSection({
   const showPeople = members.length > 1 && flows.length > 0
 
   return (
-    <section aria-labelledby="finance-charts-title">
-      <h3 id="finance-charts-title" className="text-2xl leading-tight font-normal">
-        Para onde foi o dinheiro
-      </h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Por categoria{showPeople ? ' e por pessoa' : ''}.
-      </p>
-      {/* Lado a lado a partir de xl; abaixo disso, um embaixo do outro. */}
-      <div className="mt-4 grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
+    // Sem título próprio: cada gráfico tem o seu, no mesmo nível das outras seções.
+    <section aria-label="Para onde foi o dinheiro">
+      {/* Lado a lado a partir de xl; abaixo disso, um embaixo do outro, com divisória. */}
+      <div className="grid gap-8 xl:grid-cols-2 [&>*]:min-w-0">
         <CategoryChart expenses={expenses} meId={meId} currency={currency} />
         {showPeople ? (
-          <PersonChart flows={flows} members={members} meId={meId} currency={currency} />
+          <div className="border-t border-border pt-8 xl:border-t-0 xl:pt-0">
+            <PersonChart flows={flows} members={members} meId={meId} currency={currency} />
+          </div>
         ) : null}
       </div>
     </section>

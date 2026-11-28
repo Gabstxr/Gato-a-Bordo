@@ -36,7 +36,7 @@ export const TRIP_MODULES: readonly TripModule[] = [
     path: 'financeiro',
     label: 'Financeiro',
     icon: Wallet,
-    description: 'Despesas do grupo, divisão de custos e orçamento da viagem.',
+    description: 'Gastos, divisão e orçamento da viagem.',
     upcoming: [
       'Registrar despesas com quem pagou e como dividir',
       'Dividir por pessoa ou por casal',
@@ -61,7 +61,7 @@ export const TRIP_MODULES: readonly TripModule[] = [
     path: 'lugares',
     label: 'Lugares',
     icon: MapPin,
-    description: 'Os endereços que o grupo quer conhecer, reunidos num só lugar.',
+    description: 'Os lugares que você quer conhecer, num só lugar.',
     upcoming: [
       'Salvar restaurantes, museus e mirantes',
       'Marcar o que já foi visitado',
@@ -85,7 +85,7 @@ export const TRIP_MODULES: readonly TripModule[] = [
     path: 'pessoas',
     label: 'Pessoas',
     icon: Users,
-    description: 'Quem vai junto, com o papel de cada um, e os convites para o grupo.',
+    description: 'Quem vai, o papel de cada um e os convites.',
     upcoming: [],
   },
 ]

@@ -14,7 +14,7 @@ export function TripNewJournalEntryPage() {
         Nova memória
       </h2>
       <p className="mt-3 max-w-md font-serif text-lg leading-snug text-muted-foreground italic">
-        Conte o que aconteceu; todo o grupo lê.
+        Conte o que aconteceu.
       </p>
       <div className="mt-10">
         <JournalScreen

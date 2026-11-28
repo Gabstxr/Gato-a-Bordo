@@ -29,7 +29,7 @@ export function TripJournalPage() {
             title="Aqui fica o diário da viagem"
             description={
               <>
-                <p>Reúne as memórias de todos, dia a dia.</p>
+                <p>Reúne as memórias da viagem, dia a dia.</p>
                 <p className="mt-3">No exemplo, as memórias não são de verdade.</p>
               </>
             }

@@ -16,8 +16,8 @@ export function TripPeoplePage() {
       <TripTabHeader
         id="people-title"
         eyebrow="Pessoas"
-        title="Quem vai junto"
-        subtitle="O grupo da viagem e o papel de cada um."
+        title="Quem vai"
+        subtitle="Quem participa e o papel de cada um."
         illustration="gato-passaporte"
       />
 

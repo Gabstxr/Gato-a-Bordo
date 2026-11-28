@@ -395,7 +395,7 @@ Itens com evidência registrada. A coluna "Validação" diz o que foi verificado
   - Duas sessões: A (owner) numa janela normal e B (viewer) numa janela anônima.
   - O app rodou localmente (`npm run dev`), ligado ao Supabase real.
   - A viagem de teste tinha uma despesa de A dividida com B. Os passos:
-  1. B registra o pagamento pela sugestão "Quem paga quem". Esperado: aviso "Fica pendente até A confirmar", item em "Aguardando confirmação", saldo sem mudança e a sugestão marcada "aguardando confirmação de A".
+  1. B registra o pagamento em "Quem deve para quem". Esperado: aviso "Fica pendente até A confirmar", item em "Aguardando confirmação", saldo sem mudança e a sugestão marcada "aguardando confirmação de A".
   2. A vê o pendente chegar sem recarregar, com "Confirmar recebimento" e "Não recebi".
   3. A confirma. Esperado nas duas janelas: o acerto em "Pagamentos registrados", os saldos zerados e a sugestão sumindo.
   4. B registra outro pagamento, e A clica em "Não recebi". Esperado: o registro some e o saldo não muda.

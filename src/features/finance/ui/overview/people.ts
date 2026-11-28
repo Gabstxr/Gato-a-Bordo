@@ -55,26 +55,31 @@ export function unitParty(
   }
 }
 
-const VERBS = {
-  now: { pay: ['paga', 'pagam'], receive: ['recebe', 'recebem'] },
-  done: { pay: ['pagou', 'pagaram'], receive: ['recebeu', 'receberam'] },
-} as const
+const PAID = { pay: ['pagou', 'pagaram'], receive: ['recebeu', 'receberam'] } as const
+
+/** "Você" no meio da frase fica minúsculo ("para você"). */
+function objectName(party: PaymentParty): string {
+  return party.name === 'Você' ? 'você' : party.name
+}
 
 /**
- * Frase de pagamento em ordem direta, com o usuário como sujeito quando ele participa:
- * "Você paga R$ 50 para Ana", "Você recebe R$ 50 de Ana", "Ana paga R$ 50 para Beto".
+ * Frase de pagamento em ordem direta. `owe` (dívida em aberto): quem deve é o sujeito,
+ * "Ana deve R$ 50 para você". `done` (pagamento feito): o usuário é o sujeito quando participa,
+ * "Você pagou R$ 50 para Ana", "Você recebeu R$ 50 de Ana", "Ana pagou R$ 50 para Beto".
  * Devolve o começo e o fim; o valor vai no meio (a tela o destaca).
  */
 export function paymentSentence(
   from: PaymentParty,
   to: PaymentParty,
-  tense: 'now' | 'done',
+  tense: 'owe' | 'done',
 ): { lead: string; tail: string } {
-  const verbs = VERBS[tense]
-  if (to.me && !from.me) {
-    return { lead: `${to.name} ${verbs.receive[to.many ? 1 : 0]}`, tail: `de ${from.name}` }
+  if (tense === 'owe') {
+    return { lead: `${from.name} ${from.many ? 'devem' : 'deve'}`, tail: `para ${objectName(to)}` }
   }
-  return { lead: `${from.name} ${verbs.pay[from.many ? 1 : 0]}`, tail: `para ${to.name}` }
+  if (to.me && !from.me) {
+    return { lead: `${to.name} ${PAID.receive[to.many ? 1 : 0]}`, tail: `de ${objectName(from)}` }
+  }
+  return { lead: `${from.name} ${PAID.pay[from.many ? 1 : 0]}`, tail: `para ${objectName(to)}` }
 }
 
 /** A frase inteira, para rótulos acessíveis. */
@@ -82,7 +87,7 @@ export function paymentText(
   from: PaymentParty,
   to: PaymentParty,
   amount: string,
-  tense: 'now' | 'done',
+  tense: 'owe' | 'done',
 ): string {
   const { lead, tail } = paymentSentence(from, to, tense)
   return `${lead} ${amount} ${tail}`

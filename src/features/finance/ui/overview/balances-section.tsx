@@ -1,3 +1,5 @@
+import { User, Users } from 'lucide-react'
+
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { HouseholdView, MemberView } from '@/features/finance/data/finance-api'
@@ -23,19 +25,19 @@ type Row = { key: string; name: string; detail: string | null; isMe: boolean; ce
 function BalanceText({ cents, currency }: { cents: number; currency: string }) {
   if (cents > 0) {
     return (
-      <span className="text-primary-ink">
-        tem a receber <strong className="font-medium">{formatCents(cents, currency)}</strong>
+      <span className="font-mono font-medium text-primary-ink tabular-nums">
+        Recebe {formatCents(cents, currency)}
       </span>
     )
   }
   if (cents < 0) {
     return (
-      <span className="text-terracotta">
-        deve <strong className="font-medium">{formatCents(-cents, currency)}</strong>
+      <span className="font-mono font-medium text-terracotta tabular-nums">
+        Deve {formatCents(-cents, currency)}
       </span>
     )
   }
-  return <span className="text-muted-foreground">está quite</span>
+  return <span className="text-muted-foreground">Quite</span>
 }
 
 /** Quanto cada um tem a receber ou deve, por pessoa ou por casal/família. */
@@ -103,22 +105,34 @@ export function BalancesSection({
         </div>
       ) : null}
 
-      <ul aria-label="Saldos" className="mt-4 border-t border-foreground/15">
+      <ul aria-label="Saldos" className="mt-3 divide-y divide-border">
         {rows.map((row) => (
           <li
             key={row.key}
-            className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-border py-4"
+            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3"
           >
-            <div className="min-w-0">
-              <p className="font-serif text-xl leading-tight break-words">
-                {row.name}
-                {row.isMe ? (
-                  <Badge variant="outline" className="ml-2 align-middle">
-                    {activeView === 'person' ? 'você' : 'inclui você'}
-                  </Badge>
-                ) : null}
-              </p>
-              {row.detail ? <p className="text-xs text-muted-foreground">{row.detail}</p> : null}
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+              >
+                {activeView === 'person' ? (
+                  <User className="size-4" />
+                ) : (
+                  <Users className="size-4" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[0.9375rem] leading-tight font-medium break-words">
+                  {row.name}
+                  {row.isMe ? (
+                    <Badge variant="secondary" className="ml-2 align-middle">
+                      {activeView === 'person' ? 'Você' : 'Inclui você'}
+                    </Badge>
+                  ) : null}
+                </p>
+                {row.detail ? <p className="text-xs text-muted-foreground">{row.detail}</p> : null}
+              </div>
             </div>
             <p className="text-[0.9375rem]">
               <BalanceText cents={row.cents} currency={currency} />

@@ -1,5 +1,7 @@
+import { ArrowRight, Clock, Plus } from 'lucide-react'
 import { useState } from 'react'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { findPendingFor, pendingTotalFor } from '@/features/finance'
 import type { HouseholdView, MemberView } from '@/features/finance/data/finance-api'
@@ -7,14 +9,7 @@ import type { FinanceDerived } from '@/features/finance/data/use-trip-finance'
 import { formatCents } from '@/lib/money'
 
 import type { BalanceView } from './balances-section'
-import {
-  memberName,
-  paymentSentence,
-  paymentText,
-  personParty,
-  unitParty,
-  type PaymentParty,
-} from './people'
+import { memberName, paymentText, personParty, unitParty, type PaymentParty } from './people'
 import { SettlementDialog, type PersonOption, type SettlementDraft } from './settlement-dialog'
 import type { SettlementFormValues } from './settlement-schema'
 
@@ -44,7 +39,7 @@ type Row = {
 type DialogState = { kind: 'suggestion'; row: Row } | { kind: 'free' }
 
 /**
- * "Quem paga quem". Na visão por núcleo a sugestão é entre núcleos; para registrar, o diálogo
+ * "Quem deve para quem". Na visão por núcleo a dívida é entre núcleos; para registrar, o diálogo
  * pede quem, dentro de cada núcleo, pagou e quem recebeu (o banco guarda pagamentos por pessoa).
  */
 export function SuggestionsSection({
@@ -142,21 +137,16 @@ export function SuggestionsSection({
   return (
     <section aria-labelledby="finance-suggestions-title">
       <h3 id="finance-suggestions-title" className="text-2xl leading-tight font-normal">
-        Quem paga quem
+        Quem deve para quem
       </h3>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {activeView === 'household'
-          ? 'Sugestão por casal e família, sem pagamentos dentro do mesmo núcleo. '
-          : 'Sugestão com o menor número de pagamentos que zera os saldos. '}
-        É só uma sugestão: o saldo muda quando um pagamento é registrado.
-      </p>
 
       {rows.length === 0 ? (
-        <p className="mt-4 border-t border-foreground/15 pt-4 text-[0.9375rem]">
-          Tudo certo: ninguém precisa pagar ninguém agora.
-        </p>
+        <p className="mt-3 text-[0.9375rem] text-muted-foreground">Ninguém deve nada.</p>
       ) : (
-        <ul aria-label="Pagamentos sugeridos" className="mt-4 border-t border-foreground/15">
+        <ul
+          aria-label="Quem deve para quem"
+          className="mt-3 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]"
+        >
           {rows.map((row) => {
             const canRegister = canEdit || row.fromIds.includes(meId)
             const amount = formatCents(row.amountCents, currency)
@@ -165,45 +155,67 @@ export function SuggestionsSection({
             const pendingCents = pendingCentsOf(row)
             const covered = pendingCents >= row.amountCents
             const noteId = `suggestion-note-${row.key}`
-            const sentence = paymentSentence(row.from, row.to, 'now')
+            const missing = formatCents(row.amountCents - pendingCents, currency)
+            const registerLabel = pendingCents > 0 ? `Registrar ${missing}` : 'Registrar pagamento'
             return (
-              <li
-                key={row.key}
-                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border py-4"
-              >
-                <div className="min-w-0">
-                  <p className="font-serif text-lg leading-snug break-words">
-                    {sentence.lead} <strong className="font-medium">{amount}</strong>{' '}
-                    {sentence.tail}
+              <li key={row.key}>
+                <div className="flex h-full flex-col gap-3 rounded-lg border border-border bg-background p-4">
+                  {/* Frase inteira para leitor de tela; a parte visual destaca nomes e valor. */}
+                  <p className="sr-only">{paymentText(row.from, row.to, amount, 'owe')}</p>
+                  <div
+                    aria-hidden="true"
+                    className="flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <p className="flex min-w-0 items-center gap-1.5 text-[0.9375rem]">
+                      <span title={row.from.name} className="truncate font-medium">
+                        {row.from.name}
+                      </span>
+                      <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+                      <span title={row.to.name} className="truncate font-medium">
+                        {row.to.name}
+                      </span>
+                    </p>
+                    {row.from.me ? (
+                      <Badge variant="earth">Você deve</Badge>
+                    ) : row.to.me ? (
+                      <Badge>Você recebe</Badge>
+                    ) : null}
+                  </div>
+                  <p aria-hidden="true" className="font-serif text-3xl leading-none">
+                    {amount}
                   </p>
                   {waiting ? (
-                    <p id={noteId} className="text-sm text-terracotta">
-                      {formatCents(pendingCents, currency)} aguardando confirmação de {waiting}
-                      {covered
-                        ? '. Já cobre este valor: não registre de novo.'
-                        : `. Falta registrar ${formatCents(row.amountCents - pendingCents, currency)}.`}
+                    <p id={noteId} className="flex items-start gap-1.5 text-sm text-terracotta">
+                      <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                      <span>
+                        {formatCents(pendingCents, currency)} aguardando confirmação de {waiting}
+                        {covered ? '. Já cobre o valor.' : `. Falta ${missing}.`}
+                      </span>
                     </p>
                   ) : null}
+                  {canRegister ? (
+                    covered ? (
+                      <Badge variant="earth" className="mt-auto">
+                        Aguardando confirmação
+                      </Badge>
+                    ) : (
+                      <Button
+                        type="button"
+                        aria-label={`${registerLabel}: ${paymentText(row.from, row.to, missing, 'owe')}`}
+                        aria-describedby={waiting ? noteId : undefined}
+                        className="mt-auto w-full"
+                        onClick={() => {
+                          setDialog({
+                            kind: 'suggestion',
+                            row: { ...row, amountCents: row.amountCents - pendingCents },
+                          })
+                        }}
+                      >
+                        {registerLabel}
+                      </Button>
+                    )
+                  ) : null}
                 </div>
-                {canRegister ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-label={`Registrar pagamento: ${paymentText(row.from, row.to, formatCents(covered ? row.amountCents : row.amountCents - pendingCents, currency), 'now')}`}
-                    aria-disabled={covered}
-                    aria-describedby={waiting ? noteId : undefined}
-                    className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
-                    onClick={() => {
-                      if (covered) return
-                      setDialog({
-                        kind: 'suggestion',
-                        row: { ...row, amountCents: row.amountCents - pendingCents },
-                      })
-                    }}
-                  >
-                    Registrar pagamento
-                  </Button>
-                ) : null}
               </li>
             )
           })}
@@ -213,13 +225,13 @@ export function SuggestionsSection({
       {isMember && members.length > 1 ? (
         <Button
           type="button"
-          variant="link"
-          size="inline"
-          className="mt-4 min-h-11"
+          variant="ghost"
+          className="mt-2 -ml-2 text-primary-ink"
           onClick={() => {
             setDialog({ kind: 'free' })
           }}
         >
+          <Plus aria-hidden="true" />
           Registrar outro pagamento
         </Button>
       ) : null}
@@ -231,12 +243,12 @@ export function SuggestionsSection({
             dialog.kind === 'free'
               ? canEdit
                 ? 'Diga quem pagou, quem recebeu e quanto. O valor entra nos saldos.'
-                : 'Registre um pagamento que você fez a alguém do grupo.'
+                : 'Registre um pagamento que você fez.'
               : activeView === 'household'
-                ? 'A sugestão é entre núcleos, mas o pagamento é gravado entre duas pessoas: escolha quem pagou e quem recebeu.'
+                ? 'Escolha quem pagou e quem recebeu em cada casal/família.'
                 : pendingCentsOf(dialog.row) > 0
-                  ? `Já existe um pagamento pendente de ${formatCents(pendingCentsOf(dialog.row), currency)}; o valor sugerido é só a diferença. Confirme o valor e a data.`
-                  : 'Confirme o valor e a data. O valor entra nos saldos.'
+                  ? `${formatCents(pendingCentsOf(dialog.row), currency)} já estão aguardando confirmação. Aqui vai só o que falta. Confira o valor e a data.`
+                  : 'Confira o valor e a data.'
           }
           fromOptions={props.fromOptions}
           toOptions={props.toOptions}

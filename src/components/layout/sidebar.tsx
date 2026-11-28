@@ -99,7 +99,7 @@ export function Sidebar() {
     <div className="fixed inset-y-0 left-0 z-30 hidden w-66 flex-col border-r border-border bg-nav lg:flex">
       <div className="px-8 pt-10 pb-12">
         <Brand size="lg" />
-        <p className="mt-2 text-xs text-muted-foreground">Caderno de viagens em grupo</p>
+        <p className="mt-2 text-xs text-muted-foreground">Caderno de viagens</p>
       </div>
 
       <nav aria-label="Principal" className="flex min-h-0 flex-1 flex-col px-4">

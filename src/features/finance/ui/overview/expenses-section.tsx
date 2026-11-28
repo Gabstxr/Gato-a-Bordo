@@ -1,10 +1,12 @@
-import { Receipt } from 'lucide-react'
+import { ArrowRight, Receipt } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 
 import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 import { EXPENSE_CATEGORY_LABELS } from '@/features/finance/data/category-labels'
 import type { ExpenseView, HouseholdView, MemberView } from '@/features/finance/data/finance-api'
+import { CategoryIcon } from '@/features/finance/ui/category-icon'
 import { formatLongDay, parseDateOnly } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 
@@ -19,6 +21,9 @@ type ExpensesSectionProps = {
   canEdit: boolean
 }
 
+/** Quantas despesas aparecem antes de "Ver todas". */
+const PREVIEW_COUNT = 6
+
 function dayLabel(spentOn: string): string {
   const date = parseDateOnly(spentOn)
   return date ? formatLongDay(date) : spentOn
@@ -32,7 +37,7 @@ function paidByLabel(
 ): string {
   if (expense.paidByHouseholdId !== null) {
     const household = households.find((item) => item.id === expense.paidByHouseholdId)
-    return `${household?.name ?? 'grupo'} (conta conjunta)`
+    return `${household?.name ?? 'casal/família'} (conta conjunta)`
   }
   return expense.paidBy === meId ? 'você' : memberName(members, expense.paidBy)
 }
@@ -56,6 +61,7 @@ export function ExpensesSection({
   currency,
   canEdit,
 }: ExpensesSectionProps) {
+  const [showAll, setShowAll] = useState(false)
   if (expenses.length === 0) {
     return (
       <section aria-label="Despesas">
@@ -83,50 +89,53 @@ export function ExpensesSection({
     )
   }
 
+  const hidden = expenses.length - PREVIEW_COUNT
+  const visible = showAll || hidden <= 0 ? expenses : expenses.slice(0, PREVIEW_COUNT)
+
   return (
     <section aria-labelledby="finance-expenses-title">
       <h3 id="finance-expenses-title" className="text-2xl leading-tight font-normal">
         Despesas
       </h3>
-      <div className="mt-4 space-y-6">
-        {groupByDay(expenses).map((group) => (
+      <div id="finance-expenses-list" className="mt-3 space-y-4">
+        {groupByDay(visible).map((group) => (
           <div key={group.day}>
             <h4 className="eyebrow">{dayLabel(group.day)}</h4>
-            <ul className="mt-2 border-t border-foreground/15">
+            <ul className="mt-1">
               {group.items.map((expense) => {
                 const myShare = expense.shares.find((share) => share.userId === meId)
+                // Linha 1: nome e valor. Linha 2: categoria, quem pagou e sua parte.
                 const body = (
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                    <div className="min-w-0">
-                      <p className="font-serif text-lg leading-snug break-words">
-                        {expense.description}
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3">
+                    <CategoryIcon category={expense.category} className="row-span-2" />
+                    <p className="truncate text-[0.9375rem] font-medium">{expense.description}</p>
+                    <p className="font-mono text-sm font-medium tabular-nums">
+                      {formatCents(expense.amountCents, currency)}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {EXPENSE_CATEGORY_LABELS[expense.category]} · pago por{' '}
+                      {paidByLabel(expense, members, households, meId)}
+                    </p>
+                    {myShare ? (
+                      <p className="text-right font-mono text-xs text-muted-foreground tabular-nums">
+                        sua parte {formatCents(myShare.amountCents, currency)}
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        {EXPENSE_CATEGORY_LABELS[expense.category]} · pago por{' '}
-                        {paidByLabel(expense, members, households, meId)}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-medium">{formatCents(expense.amountCents, currency)}</p>
-                      {myShare ? (
-                        <p className="text-xs text-muted-foreground">
-                          sua parte {formatCents(myShare.amountCents, currency)}
-                        </p>
-                      ) : null}
-                    </div>
+                    ) : (
+                      <span />
+                    )}
                   </div>
                 )
                 return (
-                  <li key={expense.id} className="border-b border-border">
+                  <li key={expense.id} className="border-b border-border/60 last:border-b-0">
                     {canEdit ? (
                       <Link
                         to={`despesas/${expense.id}`}
-                        className="-mx-2 block min-h-11 rounded-md px-2 py-3 transition-colors hover:bg-accent active:bg-accent/70"
+                        className="-mx-2 block min-h-11 rounded-md px-2 py-2 transition-colors hover:bg-accent active:bg-accent/70"
                       >
                         {body}
                       </Link>
                     ) : (
-                      <div className="py-3">{body}</div>
+                      <div className="py-2">{body}</div>
                     )}
                   </li>
                 )
@@ -135,6 +144,21 @@ export function ExpensesSection({
           </div>
         ))}
       </div>
+      {hidden > 0 ? (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-expanded={showAll}
+          aria-controls="finance-expenses-list"
+          className="mt-2 -ml-2 text-primary-ink"
+          onClick={() => {
+            setShowAll((current) => !current)
+          }}
+        >
+          {showAll ? 'Mostrar menos' : `Ver todas as despesas (${String(expenses.length)})`}
+          {showAll ? null : <ArrowRight aria-hidden="true" />}
+        </Button>
+      ) : null}
     </section>
   )
 }

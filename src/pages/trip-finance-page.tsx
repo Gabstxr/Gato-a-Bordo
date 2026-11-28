@@ -17,7 +17,7 @@ export function TripFinancePage() {
         id="finance-title"
         eyebrow="Financeiro"
         title="Quanto custou, quem deve"
-        subtitle="Despesas do grupo, saldos e pagamentos, sem planilha."
+        subtitle="Gastos, orçamento e acertos da viagem, sem planilha."
         illustration="gato-dormindo-mala"
       />
 

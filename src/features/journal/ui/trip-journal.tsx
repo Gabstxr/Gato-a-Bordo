@@ -168,9 +168,9 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
             title="O caderno está em branco"
             description={
               isMember ? (
-                <p>Escreva a primeira memória: um texto, umas fotos. Todos leem.</p>
+                <p>Escreva a primeira memória: um texto, umas fotos.</p>
               ) : (
-                <p>Quando alguém do grupo escrever uma memória, ela aparece aqui.</p>
+                <p>Quando alguém escrever uma memória, ela aparece aqui.</p>
               )
             }
             action={
@@ -336,7 +336,7 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
             <p>
               A memória
               {remove.target.title ? <> &ldquo;{remove.target.title}&rdquo;</> : null} e as fotos
-              dela saem do diário de todo o grupo. Isso não pode ser desfeito.
+              dela saem do diário. Isso não pode ser desfeito.
             </p>
           }
           confirmLabel="Sim, apagar"

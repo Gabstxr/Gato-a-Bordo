@@ -16,8 +16,8 @@ export function TripPlacesPage() {
       <TripTabHeader
         id="places-title"
         eyebrow="Lugares"
-        title="Onde queremos ir"
-        subtitle="Restaurantes, museus e mirantes do grupo, num só caderno."
+        title="Lugares para conhecer"
+        subtitle="Restaurantes, museus e mirantes, num só caderno."
         illustration="gato-globo"
       />
 

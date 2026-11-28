@@ -155,7 +155,7 @@ function TripPlacesContent({ client, userId, tripId }: ContentProps) {
             title="Nenhum lugar na lista ainda"
             description={
               canEdit ? (
-                <p>Guarde os lugares que vocês querem conhecer.</p>
+                <p>Guarde os lugares que quer conhecer.</p>
               ) : (
                 <p>Os lugares aparecem aqui quando o dono ou um editor salvar.</p>
               )

@@ -86,12 +86,12 @@ describe('CategoryChart', () => {
     const user = userEvent.setup()
     render(<CategoryChart expenses={EXPENSES} meId={ANA} currency="BRL" />)
 
-    const list = screen.getByRole('list', { name: /por categoria do grupo/i })
+    const list = screen.getByRole('list', { name: /por categoria do total/i })
     expect(within(list).getByText('Hospedagem')).toBeInTheDocument()
     expect(within(list).getByText('R$ 300,00')).toBeInTheDocument()
     expect(within(list).getByText('75%')).toBeInTheDocument()
 
-    const group = screen.getByRole('button', { name: 'Grupo' })
+    const group = screen.getByRole('button', { name: 'Total' })
     const mine = screen.getByRole('button', { name: 'Minha parte' })
     expect(group).toHaveAttribute('aria-pressed', 'true')
     expect(mine).toHaveAttribute('aria-pressed', 'false')
@@ -130,8 +130,9 @@ describe('PersonChart', () => {
     render(<PersonChart flows={flows} members={MEMBERS} meId={ANA} currency="BRL" />)
     expect(screen.getAllByText('Pagou × consumiu nas despesas').length).toBeGreaterThan(0)
     // Ana pagou 300, consumiu 170: tem a receber 130. Beto pagou 100, consumiu 230: deve 130.
-    expect(screen.getByText(/Nas despesas, tem a receber R\$ 130,00/)).toBeInTheDocument()
-    expect(screen.getByText(/Nas despesas, deve R\$ 130,00/)).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'Pagou e consumiu por pessoa' })
+    expect(within(list).getByText(/^Nas despesas, tem a receber R\$ 130,00\.$/)).toBeInTheDocument()
+    expect(within(list).getByText(/^Nas despesas, deve R\$ 130,00\.$/)).toBeInTheDocument()
     expect(screen.getAllByText('Você').length).toBeGreaterThan(0)
   })
 })
@@ -160,7 +161,7 @@ describe('SpendingChartsSection', () => {
         currency="BRL"
       />,
     )
-    expect(screen.getByRole('heading', { name: 'Para onde foi o dinheiro' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Para onde foi o dinheiro' })).toBeInTheDocument()
     expect(screen.getAllByRole('figure')).toHaveLength(2)
   })
 })

@@ -105,7 +105,7 @@ export function InvitePage() {
       <PageHeader
         eyebrow="Convite"
         title="Uma viagem espera por você"
-        description="Alguém do grupo chamou você para fazer parte desta viagem."
+        description="Este convite é para você fazer parte desta viagem."
       />
       {token === null ? (
         <InvalidLink />

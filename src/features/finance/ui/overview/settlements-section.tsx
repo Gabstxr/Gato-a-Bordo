@@ -1,7 +1,8 @@
+import { ArrowRight, Check, CircleCheck } from 'lucide-react'
 import { useRef } from 'react'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import type {
   FinanceFailure,
   MemberView,
@@ -11,7 +12,8 @@ import { useFocusOnShrink } from '@/hooks/use-focus-on-shrink'
 import { formatCents } from '@/lib/money'
 import { formatLongDay, parseDateOnly } from '@/lib/dates'
 
-import { paymentSentence, paymentText, personParty } from './people'
+import { DeletePaymentButton } from './delete-payment-button'
+import { paymentText, personParty } from './people'
 import { useFinanceConfirm } from './use-finance-confirm'
 
 /** Id da seção, usado para levar o foco para cá depois que um pagamento é confirmado. */
@@ -61,45 +63,62 @@ export function SettlementsSection({
       </h3>
 
       {settlements.length === 0 ? (
-        <p className="mt-4 border-t border-foreground/15 pt-4 text-[0.9375rem] text-muted-foreground">
+        <p className="mt-3 text-[0.9375rem] text-muted-foreground">
           Nenhum pagamento registrado ainda.
         </p>
       ) : (
-        <ul aria-label="Pagamentos registrados" className="mt-4 border-t border-foreground/15">
+        <ul aria-label="Pagamentos registrados" className="mt-3 max-w-3xl divide-y divide-border">
           {settlements.map((settlement) => {
             const from = personParty(members, settlement.fromUserId, meId)
             const to = personParty(members, settlement.toUserId, meId)
             const amount = formatCents(settlement.amountCents, currency)
-            const sentence = paymentSentence(from, to, 'done')
+            const text = paymentText(from, to, amount, 'done')
             // Depois de confirmado, só owner/editor apagam (decisão do banco).
             const canDelete = canEdit
             return (
               <li
                 key={settlement.id}
-                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border py-4"
+                className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 py-3"
               >
+                <CircleCheck aria-hidden="true" className="size-5 shrink-0 text-primary-ink" />
+                <p className="sr-only">{text}</p>
                 <div className="min-w-0">
-                  <p className="font-serif text-lg leading-snug break-words">
-                    {sentence.lead} <strong className="font-medium">{amount}</strong>{' '}
-                    {sentence.tail}
+                  <p
+                    aria-hidden="true"
+                    className="flex min-w-0 items-center gap-1.5 text-[0.9375rem]"
+                  >
+                    <span title={from.name} className="truncate font-medium">
+                      {from.name}
+                    </span>
+                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+                    <span title={to.name} className="truncate font-medium">
+                      {to.name}
+                    </span>
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    {dateLabel(settlement.paidAt)}
+                  <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+                    <time dateTime={settlement.paidAt}>{dateLabel(settlement.paidAt)}</time>
                     {settlement.note ? ` · ${settlement.note}` : ''}
                   </p>
                 </div>
+                <div className="flex flex-col items-end gap-1">
+                  <p aria-hidden="true" className="font-serif text-xl leading-none tabular-nums">
+                    {amount}
+                  </p>
+                  <Badge>
+                    <Check aria-hidden="true" />
+                    Confirmado
+                  </Badge>
+                </div>
                 {canDelete ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-label={`Apagar pagamento: ${paymentText(from, to, amount, 'done')}`}
+                  <DeletePaymentButton
+                    label={`Apagar pagamento: ${text}`}
                     onClick={() => {
                       action.open(settlement)
                     }}
-                  >
-                    Apagar
-                  </Button>
-                ) : null}
+                  />
+                ) : (
+                  <span aria-hidden="true" className="size-11" />
+                )}
               </li>
             )
           })}

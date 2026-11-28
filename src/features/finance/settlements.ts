@@ -147,7 +147,7 @@ function greedyTransfers(
 }
 
 /**
- * "Quem paga quem" por pessoa. Zera todos os saldos com no máximo n − 1 transferências
+ * "Quem deve para quem" por pessoa. Zera todos os saldos com no máximo n − 1 transferências
  * (n = pessoas com saldo ≠ 0), não necessariamente o mínimo absoluto; nunca valor 0 nem para si
  * mesmo. Exige ids únicos e soma dos saldos igual a zero.
  *
@@ -167,7 +167,7 @@ export function suggestSettlements(
 }
 
 /**
- * "Quem paga quem" consolidado por núcleo: um casal paga/recebe como unidade e não há
+ * "Quem deve para quem" consolidado por núcleo: um casal paga/recebe como unidade e não há
  * transferências internas. Pessoas sem núcleo são unidades de uma pessoa.
  *
  * Como em `suggestSettlements`, um valor pode passar de MAX_CENTS; quem registra deve fatiar

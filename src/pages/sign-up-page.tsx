@@ -69,7 +69,7 @@ export function SignUpPage() {
     <AuthPageLayout
       eyebrow="Primeira página"
       title="Criar conta"
-      description="Comece seu caderno de viagens e convide quem vai junto."
+      description="Comece seu caderno de viagens, só ou com companhia."
       footer={
         <p>
           Já tem conta?{' '}

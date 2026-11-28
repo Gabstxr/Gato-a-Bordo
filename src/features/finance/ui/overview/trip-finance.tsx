@@ -1,3 +1,4 @@
+import { Plus, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import { useState } from 'react'
 
@@ -132,110 +133,119 @@ function TripFinanceContent({ client, userId, trip }: ContentProps) {
   }
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-6">
       <NoticeBanner notice={notice} />
 
       {canEdit ? (
         <div>
           <Button asChild size="lg">
-            <Link to="nova">Registrar despesa</Link>
+            <Link to="nova">
+              <Plus aria-hidden="true" />
+              Registrar despesa
+            </Link>
           </Button>
         </div>
       ) : null}
 
-      <FinanceSummary
-        totalSpentCents={derived.totalSpentCents}
-        budgetCents={trip.budgetCents}
-        currency={currency}
-        myCostCents={derived.myCostCents}
-      />
+      {/* Seções planas, separadas por divisórias finas. */}
+      <div className="divide-y divide-border *:py-8 *:first:pt-0 *:last:pb-0">
+        <FinanceSummary
+          totalSpentCents={derived.totalSpentCents}
+          budgetCents={trip.budgetCents}
+          currency={currency}
+          myCostCents={derived.myCostCents}
+        />
 
-      <ExpensesSection
-        expenses={expenses}
-        members={members}
-        households={households}
-        meId={userId}
-        currency={currency}
-        canEdit={canEdit}
-      />
-
-      <SpendingChartsSection
-        expenses={expenses}
-        derived={derived}
-        members={members}
-        meId={userId}
-        currency={currency}
-      />
-
-      {solo ? <SoloTripNotice tripId={trip.id} /> : null}
-
-      {solo ? null : (
-        <BalancesSection
-          derived={derived}
+        <ExpensesSection
+          expenses={expenses}
           members={members}
           households={households}
           meId={userId}
           currency={currency}
-          view={view}
-          onViewChange={setView}
-        />
-      )}
-
-      {solo || pending.length === 0 ? null : (
-        <PendingSettlementsSection
-          pending={pending}
-          members={members}
-          meId={userId}
-          currency={currency}
-          isOwner={derived.myRole === 'owner'}
           canEdit={canEdit}
-          onConfirm={(id) =>
-            afterWrite(
-              confirmSettlement(client, id),
-              'Recebimento confirmado. Os saldos foram atualizados.',
-            )
-          }
-          onDelete={(id) =>
-            afterWrite(deleteSettlement(client, trip.id, id), 'Registro do pagamento apagado.')
-          }
         />
-      )}
 
-      {solo ? null : (
-        <SuggestionsSection
+        <SpendingChartsSection
+          expenses={expenses}
           derived={derived}
           members={members}
-          households={households}
           meId={userId}
           currency={currency}
-          view={view}
-          tripStartDate={trip.startDate}
-          tripEndDate={trip.endDate}
-          onRegister={register}
         />
-      )}
 
-      {solo ? null : (
-        <SettlementsSection
-          settlements={confirmed}
-          members={members}
-          meId={userId}
-          currency={currency}
-          canEdit={canEdit}
-          onDelete={(id) => afterWrite(deleteSettlement(client, trip.id, id), 'Pagamento apagado.')}
-        />
-      )}
+        {solo ? <SoloTripNotice tripId={trip.id} /> : null}
 
-      {solo ? null : (
-        <p>
-          <Link
-            to={`/viagens/${trip.id}/pessoas`}
-            className="inline-flex min-h-11 items-center font-medium text-primary-ink underline underline-offset-4"
-          >
-            {canEdit ? 'Gerenciar' : 'Ver'} casais e famílias em Pessoas
-          </Link>
-        </p>
-      )}
+        {solo ? null : (
+          <BalancesSection
+            derived={derived}
+            members={members}
+            households={households}
+            meId={userId}
+            currency={currency}
+            view={view}
+            onViewChange={setView}
+          />
+        )}
+
+        {solo ? null : (
+          <SuggestionsSection
+            derived={derived}
+            members={members}
+            households={households}
+            meId={userId}
+            currency={currency}
+            view={view}
+            tripStartDate={trip.startDate}
+            tripEndDate={trip.endDate}
+            onRegister={register}
+          />
+        )}
+
+        {solo || pending.length === 0 ? null : (
+          <PendingSettlementsSection
+            pending={pending}
+            members={members}
+            meId={userId}
+            currency={currency}
+            isOwner={derived.myRole === 'owner'}
+            canEdit={canEdit}
+            onConfirm={(id) =>
+              afterWrite(
+                confirmSettlement(client, id),
+                'Recebimento confirmado. Os saldos foram atualizados.',
+              )
+            }
+            onDelete={(id) =>
+              afterWrite(deleteSettlement(client, trip.id, id), 'Registro do pagamento apagado.')
+            }
+          />
+        )}
+
+        {solo ? null : (
+          <SettlementsSection
+            settlements={confirmed}
+            members={members}
+            meId={userId}
+            currency={currency}
+            canEdit={canEdit}
+            onDelete={(id) =>
+              afterWrite(deleteSettlement(client, trip.id, id), 'Pagamento apagado.')
+            }
+          />
+        )}
+
+        {solo ? null : (
+          <p>
+            <Link
+              to={`/viagens/${trip.id}/pessoas`}
+              className="inline-flex min-h-11 items-center gap-2 font-medium text-primary-ink underline underline-offset-4"
+            >
+              <Users aria-hidden="true" className="size-4" />
+              {canEdit ? 'Gerenciar' : 'Ver'} casais e famílias em Pessoas
+            </Link>
+          </p>
+        )}
+      </div>
     </div>
   )
 }

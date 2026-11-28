@@ -28,9 +28,9 @@ export interface FinanceDerived {
   balances: PersonBalance[]
   /** Saldo por núcleo; pessoas sem núcleo são unidades de uma pessoa. */
   householdBalances: HouseholdBalance[]
-  /** "Quem paga quem" por pessoa (no máximo n−1 transferências). */
+  /** "Quem deve para quem" por pessoa (no máximo n−1 transferências). */
   suggestions: Transfer[]
-  /** "Quem paga quem" por núcleo, sem transferências internas. */
+  /** "Quem deve para quem" por núcleo, sem transferências internas. */
   householdSuggestions: HouseholdTransfer[]
   /** Pessoa -> núcleo, só de quem tem núcleo (o formato que o motor espera). */
   householdMap: HouseholdMap

@@ -1,8 +1,13 @@
-import type { ReactNode } from 'react'
+import { Info } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
+
+import { Button } from '@/components/ui/button'
 
 type ChartFigureProps = {
   title: string
   description?: string
+  /** Esconde a descrição atrás de um botão de informação ao lado do título. */
+  descriptionToggle?: boolean
   /** Controles (ex.: seletor) mostrados entre o título e o gráfico. */
   controls?: ReactNode
   children: ReactNode
@@ -18,22 +23,49 @@ type ChartFigureProps = {
 export function ChartFigure({
   title,
   description,
+  descriptionToggle = false,
   controls,
   children,
   tableHeaders,
   tableRows,
 }: ChartFigureProps) {
+  const [infoOpen, setInfoOpen] = useState(false)
+  const infoId = useId()
+  const showDescription = description !== undefined && (!descriptionToggle || infoOpen)
+
   return (
-    <figure className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-6">
+    <figure className="min-w-0">
       <figcaption>
-        <h4 className="font-serif text-xl leading-tight font-normal">{title}</h4>
-        {description ? (
-          <span className="mt-1 block text-sm text-muted-foreground">{description}</span>
-        ) : null}
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-2xl leading-tight font-normal">{title}</h3>
+          {description !== undefined && descriptionToggle ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Sobre ${title}`}
+              aria-expanded={infoOpen}
+              aria-controls={infoId}
+              className="-mr-2 text-muted-foreground"
+              onClick={() => {
+                setInfoOpen((open) => !open)
+              }}
+            >
+              <Info aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
+        <span
+          id={infoId}
+          hidden={!showDescription}
+          className="mt-1 block text-sm text-muted-foreground"
+        >
+          {description}
+        </span>
       </figcaption>
-      {controls ? <div className="mt-4">{controls}</div> : null}
+      {controls ? <div className="mt-3">{controls}</div> : null}
       <div className="mt-4">{children}</div>
-      <details className="mt-4 text-sm">
+      <details className="mt-3 text-sm">
         <summary className="flex min-h-11 cursor-pointer items-center text-primary-ink underline-offset-4 hover:underline">
           Ver como tabela
         </summary>

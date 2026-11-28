@@ -1,7 +1,9 @@
+import { Clock } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { FormAlert } from '@/components/form-alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type {
   FinanceFailure,
@@ -12,6 +14,7 @@ import { financeErrorMessage } from '@/features/finance/data/finance-errors'
 import { formatLongDay, parseDateOnly } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 
+import { DeletePaymentButton } from './delete-payment-button'
 import { memberName, paymentSentence, paymentText, personParty } from './people'
 import { useFinanceConfirm } from './use-finance-confirm'
 
@@ -101,7 +104,7 @@ export function PendingSettlementsSection({
 
       <ul
         aria-label="Pagamentos aguardando confirmação"
-        className="mt-4 border-t border-foreground/15"
+        className="mt-3 max-w-3xl divide-y divide-border"
       >
         {pending.map((settlement) => {
           const from = personParty(members, settlement.fromUserId, meId)
@@ -116,17 +119,25 @@ export function PendingSettlementsSection({
           const confirmed = confirmedIds.has(settlement.id)
           const itemError = error?.id === settlement.id ? error.message : null
           return (
-            <li key={settlement.id} className="border-b border-border py-4">
+            <li key={settlement.id} className="py-4 first:pt-1">
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-                <div className="min-w-0">
-                  <p className="font-serif text-lg leading-snug break-words">
-                    {sentence.lead} <strong className="font-medium">{amount}</strong>{' '}
-                    {sentence.tail}
-                  </p>
-                  <p className="font-mono text-xs text-muted-foreground">
-                    <time dateTime={settlement.paidAt}>{dateLabel(settlement.paidAt)}</time>
-                    {settlement.note ? ` · ${settlement.note}` : ''}
-                  </p>
+                <div className="flex min-w-0 items-start gap-3">
+                  <Clock aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-terracotta" />
+                  <div className="min-w-0">
+                    <Badge variant="earth">
+                      <Clock aria-hidden="true" />
+                      Pendente
+                    </Badge>
+                    <p className="mt-2 text-[0.9375rem] leading-snug break-words">
+                      {sentence.lead}{' '}
+                      <strong className="font-serif text-xl font-normal">{amount}</strong>{' '}
+                      {sentence.tail}
+                    </p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      <time dateTime={settlement.paidAt}>{dateLabel(settlement.paidAt)}</time>
+                      {settlement.note ? ` · ${settlement.note}` : ''}
+                    </p>
+                  </div>
                 </div>
 
                 {confirmed ? (
@@ -165,16 +176,12 @@ export function PendingSettlementsSection({
                         : `aguardando ${memberName(members, settlement.toUserId)}`}
                     </p>
                     {canDelete ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        aria-label={`Apagar pagamento: ${context}`}
+                      <DeletePaymentButton
+                        label={`Apagar pagamento: ${context}`}
                         onClick={() => {
                           action.open(settlement)
                         }}
-                      >
-                        Apagar
-                      </Button>
+                      />
                     ) : null}
                   </div>
                 )}

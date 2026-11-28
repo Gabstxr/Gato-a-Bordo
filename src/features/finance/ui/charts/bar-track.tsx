@@ -16,9 +16,9 @@ export function BarTrack({ ratio, tone }: BarTrackProps) {
   const clamped = Math.min(1, Math.max(0, ratio))
   const visible = clamped > 0 ? Math.max(clamped, 0.01) : 0
   return (
-    <svg aria-hidden="true" focusable="false" className="block h-2.5 w-full">
-      <rect width="100%" height="100%" rx="5" className="fill-muted" />
-      <rect width={`${String(visible * 100)}%`} height="100%" rx="5" className={FILL[tone]} />
+    <svg aria-hidden="true" focusable="false" className="block h-2 w-full">
+      <rect width="100%" height="100%" rx="4" className="fill-muted" />
+      <rect width={`${String(visible * 100)}%`} height="100%" rx="4" className={FILL[tone]} />
     </svg>
   )
 }

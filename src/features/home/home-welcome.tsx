@@ -20,7 +20,7 @@ export function HomeWelcome({ backendConfigured }: HomeWelcomeProps) {
   return (
     <>
       <section aria-labelledby="home-title" className="pt-8 sm:pt-12 lg:pt-16">
-        <p className="eyebrow">Caderno de viagens em grupo</p>
+        <p className="eyebrow">Caderno de viagens</p>
         <h1
           id="home-title"
           className="mt-3 text-[2.75rem] leading-[1] sm:text-[4.25rem] lg:text-[5rem]"

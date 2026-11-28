@@ -1,3 +1,6 @@
+import { Coins, Wallet, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
+
 import { formatCents } from '@/lib/money'
 
 type FinanceSummaryProps = {
@@ -6,6 +9,33 @@ type FinanceSummaryProps = {
   currency: string
   /** Soma das partes devidas do usuário; omitido não mostra a linha. */
   myCostCents?: number | undefined
+}
+
+function Stat({
+  icon: Icon,
+  label,
+  tone = 'text-primary-ink',
+  children,
+}: {
+  icon: LucideIcon
+  label: string
+  tone?: string
+  children: ReactNode
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-ink"
+      >
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className={`font-mono text-[0.9375rem] font-medium tabular-nums ${tone}`}>{children}</p>
+      </div>
+    </div>
+  )
 }
 
 /** Quanto já foi gasto e, havendo orçamento, quanto sobra (ou quanto passou). */
@@ -17,17 +47,72 @@ export function FinanceSummary({
 }: FinanceSummaryProps) {
   const hasBudget = budgetCents !== null && budgetCents > 0
   const over = hasBudget && totalSpentCents > budgetCents
-  const percent = hasBudget ? Math.min(100, Math.floor((totalSpentCents / budgetCents) * 100)) : 0
+  const usedPercent = hasBudget ? Math.floor((totalSpentCents / budgetCents) * 100) : 0
+  const percent = Math.min(100, usedPercent)
 
   return (
     <section aria-labelledby="finance-summary-title">
-      <h3 id="finance-summary-title" className="eyebrow">
-        Resumo
+      <h3 id="finance-summary-title" className="text-2xl leading-tight font-normal">
+        Resumo da viagem
       </h3>
-      <p className="mt-3 font-serif text-4xl leading-tight font-normal sm:text-5xl">
-        {formatCents(totalSpentCents, currency)}
-      </p>
-      <p className="mt-1 text-sm text-muted-foreground">gastos até agora pelo grupo</p>
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+        <div>
+          <p className="font-serif text-4xl leading-tight font-normal sm:text-5xl">
+            {formatCents(totalSpentCents, currency)}
+          </p>
+          <p className="text-sm text-muted-foreground">gastos até agora</p>
+        </div>
+        {hasBudget ? (
+          <p className="font-mono text-sm text-muted-foreground">
+            <span
+              className={`text-lg font-medium tabular-nums ${over ? 'text-terracotta' : 'text-primary-ink'}`}
+            >
+              {usedPercent}%
+            </span>{' '}
+            usado
+          </p>
+        ) : null}
+      </div>
+
+      {hasBudget ? (
+        <>
+          <div
+            role="progressbar"
+            aria-label="Orçamento usado"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            aria-valuetext={`${String(usedPercent)}% do orçamento`}
+            className="mt-3 h-2.5 overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className={over ? 'h-full bg-terracotta' : 'h-full bg-primary'}
+              style={{ width: `${String(percent)}%` }}
+            />
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-4 divide-x divide-border">
+            <Stat icon={Coins} label="Orçamento">
+              {formatCents(budgetCents, currency)}
+            </Stat>
+            <div className="pl-4">
+              {over ? (
+                <Stat icon={Wallet} label="Passou do orçamento" tone="text-terracotta">
+                  {formatCents(totalSpentCents - budgetCents, currency)}
+                </Stat>
+              ) : (
+                <Stat icon={Wallet} label="Restam">
+                  {formatCents(budgetCents - totalSpentCents, currency)}
+                </Stat>
+              )}
+            </div>
+          </div>
+        </>
+      ) : (
+        <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
+          Esta viagem não tem orçamento definido.
+        </p>
+      )}
+
       {myCostCents === undefined ? null : (
         <p className="mt-4 text-[0.9375rem]">
           Seu custo na viagem:{' '}
@@ -35,45 +120,6 @@ export function FinanceSummary({
           <span className="block text-xs text-muted-foreground">
             A soma das suas partes, não importa quem pagou.
           </span>
-        </p>
-      )}
-
-      {hasBudget ? (
-        <div className="mt-6 max-w-md">
-          <div
-            role="progressbar"
-            aria-label="Orçamento usado"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            aria-valuetext={`${String(percent)}% do orçamento`}
-            className="h-2 overflow-hidden rounded-full bg-muted"
-          >
-            <div
-              className={over ? 'h-full bg-terracotta' : 'h-full bg-primary'}
-              style={{ width: `${String(percent)}%` }}
-            />
-          </div>
-          <p className="mt-3 text-[0.9375rem] leading-relaxed">
-            {over ? (
-              <span className="text-terracotta">
-                Passou {formatCents(totalSpentCents - budgetCents, currency)} do orçamento de{' '}
-                {formatCents(budgetCents, currency)}.
-              </span>
-            ) : (
-              <>
-                {percent}% do orçamento de {formatCents(budgetCents, currency)} usado; restam{' '}
-                <strong className="font-medium">
-                  {formatCents(budgetCents - totalSpentCents, currency)}
-                </strong>
-                .
-              </>
-            )}
-          </p>
-        </div>
-      ) : (
-        <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
-          Esta viagem não tem orçamento definido.
         </p>
       )}
     </section>
