@@ -11,7 +11,7 @@
   - 2.2, 2.4 e 2.5 decididos (item 4.5).
   - 3.6 validado no app (item 4.7).
 - **Abertos:**
-  - Pendências confirmadas: 1.3, 1.4, 1.6, 1.8, 1.9, 1.10 (excluir conta: implementado em 28/11/2026, falta o usuário aplicar; item 4.15). Fechados em 28/11/2026: 1.2 (item 4.10), 1.5 (item 4.9), 1.7 (item 4.11) e 1.11 (item 4.14).
+  - Pendências confirmadas: 1.3, 1.6, 1.8, 1.9, 1.10 (excluir conta: implementado em 28/11/2026, falta o usuário aplicar; item 4.15). Fechados em 28/11/2026: 1.2 (item 4.10), 1.5 (item 4.9), 1.4 (validado; ver o item), 1.7 (item 4.11) e 1.11 (item 4.14).
   - Decisões do produto: nenhuma aberta. 2.1, 2.3 e 2.6 a 2.10 decididas em 28/11/2026 (item 4.12); 2.9 e 2.10 (senha) implementadas (item 4.13).
   - Verificações: 3.2, 3.3 e 3.8 (3.1, 3.4 e 3.5 concluídos em 28/11/2026).
 - **Fechados nesta data:**
@@ -70,7 +70,8 @@ Concluído em 28/11/2026: migration `20261205000001` aplicada no projeto ligado 
 
 ### 1.4 Testes E2E (Playwright)
 
-- **Situação (28/11/2026):** implementado, falta validar. O `@playwright/test` está instalado, com `playwright.config.ts`, o script `test:e2e` e as specs em `e2e/`. Nesta máquina não há Docker, então não há Supabase local: o `npm run test:e2e` roda e pula os 7 testes com o motivo. Nenhum spec rodou contra um backend até agora.
+- **Situação (28/11/2026):** validado. Com Docker Desktop 29.9.3 e Supabase CLI 3.4.0 (`npx supabase start`, migrations aplicadas no banco local), `npm run test:e2e` passou: 7 de 7 (cerca de 40 s). Sem Supabase local, os testes pulam com o motivo.
+- **Observado:** num dos testes de viagens o vite registrou `[Gato a Bordo] trips:list Error: Falha ao buscar viagens` sem o teste falhar (provável busca cortada na troca de página); não investigado.
 - **Módulo:** Qualidade (todos os fluxos).
 - **Prioridade:** alta. A estratégia de testes do `CLAUDE.md` exige E2E.
 - **O que cobre:**
@@ -84,8 +85,8 @@ Concluído em 28/11/2026: migration `20261205000001` aplicada no projeto ligado 
   - Sem Supabase local: o global setup não recebe resposta de `/auth/v1/health`, avisa no terminal, e cada teste pula com a mensagem "Supabase local fora do ar…".
   - Os testes ficam fora do `npm test`, porque o `include` do Vitest só pega `src/` e `supabase/tests/`.
 - **Como rodar (exige Docker):**
-  1. Só na primeira vez: `npx supabase init`. O comando cria o `supabase/config.toml`, que o repositório ainda não tem. Deixe `[auth.email] enable_confirmations = false`, que é o padrão.
-  2. `npx supabase start`. Ele aplica as migrations de `supabase/migrations` no banco local. Para usar chaves diferentes do padrão, confira com `npx supabase status` e exporte `E2E_SUPABASE_ANON_KEY`.
+  1. O `supabase/config.jsonc` (gerado por `npx supabase init`, com `enable_confirmations: false`) já está no repositório.
+  2. Docker Desktop aberto e `npx supabase start`. Ele aplica as migrations de `supabase/migrations` no banco local. A anon key local é lida sozinha de `npx supabase status -o json` (o CLI 3.x gera uma por instalação); `E2E_SUPABASE_ANON_KEY` ainda vence, se definida.
   3. Só na primeira vez: `npx playwright install chromium`.
   4. `npm run test:e2e`.
 - **Concluído quando:** o `npm run test:e2e` passar contra o Supabase local, com a saída registrada aqui. Os seletores seguem os textos e rótulos atuais e não foram conferidos em execução real. Se algum falhar na primeira rodada, ajuste o spec.

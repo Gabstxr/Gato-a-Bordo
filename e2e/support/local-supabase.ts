@@ -1,3 +1,5 @@
+import { execSync } from 'node:child_process'
+
 /**
  * Backend dos E2E: sempre o Supabase LOCAL (`npx supabase start`), nunca o projeto real.
  *
@@ -24,7 +26,36 @@ function readLocalUrl(): string {
 }
 
 export const LOCAL_SUPABASE_URL = readLocalUrl()
-export const LOCAL_SUPABASE_ANON_KEY = process.env.E2E_SUPABASE_ANON_KEY ?? DEFAULT_ANON_KEY
+/**
+ * Chave anon do Supabase local. Versões novas do CLI geram uma chave própria por instalação, então,
+ * sem `E2E_SUPABASE_ANON_KEY`, ela é lida de `npx supabase status -o json`. Se o CLI não responder
+ * (Supabase parado), fica a chave de demonstração e o global setup pula os testes.
+ */
+function readAnonKey(): string {
+  const fromEnv = process.env.E2E_SUPABASE_ANON_KEY
+  if (fromEnv) return fromEnv
+  try {
+    const output = execSync('npx supabase status -o json', {
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 60_000,
+      encoding: 'utf8',
+    })
+    const status: unknown = JSON.parse(output)
+    if (
+      typeof status === 'object' &&
+      status !== null &&
+      'ANON_KEY' in status &&
+      typeof status.ANON_KEY === 'string'
+    ) {
+      return status.ANON_KEY
+    }
+  } catch {
+    // Supabase local parado ou CLI ausente: segue com a chave de demonstração.
+  }
+  return DEFAULT_ANON_KEY
+}
+
+export const LOCAL_SUPABASE_ANON_KEY = readAnonKey()
 
 /** Variável que o global setup preenche quando o Supabase local não responde. */
 export const SKIP_REASON_ENV = 'E2E_SKIP_REASON'
