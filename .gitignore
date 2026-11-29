@@ -31,3 +31,8 @@ dist-ssr
 # Supabase CLI: dados locais do projeto ligado (ref, URL do pooler)
 supabase/.temp/
 supabase/.branches/
+
+# Playwright (E2E)
+test-results/
+playwright-report/
+blob-report/

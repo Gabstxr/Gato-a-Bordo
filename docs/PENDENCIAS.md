@@ -70,17 +70,25 @@ Concluído em 28/11/2026: migration `20261205000001` aplicada no projeto ligado 
 
 ### 1.4 Testes E2E (Playwright)
 
-- **Descrição:** o Playwright não está instalado. O script `test:e2e` não existe no `package.json` e está marcado como "a criar".
+- **Situação (28/11/2026):** implementado, falta validar. O `@playwright/test` está instalado, com `playwright.config.ts`, o script `test:e2e` e as specs em `e2e/`. Nesta máquina não há Docker, então não há Supabase local: o `npm run test:e2e` roda e pula os 7 testes com o motivo. Nenhum spec rodou contra um backend até agora.
 - **Módulo:** Qualidade (todos os fluxos).
 - **Prioridade:** alta. A estratégia de testes do `CLAUDE.md` exige E2E.
-- **Dependências:**
-  - Um backend para os testes: Supabase local (exige Docker) ou um ambiente de teste.
-  - Credenciais de teste fora do repositório.
-- **Origem:** `CLAUDE.md` ("Stack", "Comandos" e "Estratégia de testes") e `docs/AI-TEAM.md` ("Quem usa cada script").
-- **Concluído quando:**
-  - O `npm run test:e2e` existe e passa.
-  - Ele cobre cadastro/login, criar viagem, convidar e registrar e dividir despesa.
-  - O `CLAUDE.md` e o `docs/AI-TEAM.md` não marcam mais o script como "a criar".
+- **O que cobre:**
+  - `e2e/auth.spec.ts`: cadastro, login, senha errada e rota protegida sem sessão.
+  - `e2e/trips.spec.ts`: criar viagem e editar viagem (`/viagens/:id/editar`: título e orçamento).
+  - `e2e/invite-expense.spec.ts`: Ana gera o convite em Pessoas, Bruno entra pelo link em outra sessão do navegador, e Ana registra R$ 100,00 dividido igualmente (R$ 50,00 para cada um).
+- **Como funciona:**
+  - Backend: só o Supabase local. O padrão é `http://127.0.0.1:54321`, com a anon key de demonstração do CLI. `E2E_SUPABASE_URL` e `E2E_SUPABASE_ANON_KEY` trocam esses valores. Uma URL fora de localhost interrompe a execução (`e2e/support/local-supabase.ts`).
+  - App: o Playwright sobe o `vite` na porta 5174 (`--strictPort`, sem reaproveitar servidor). As variáveis do processo vencem o `.env.local`, então o app nunca aponta para o banco real. Google Maps e Unsplash ficam desligados.
+  - Usuários de teste: `e2e/fixtures/users.ts` (Ana e Bruno, e-mails `@e2e.tripbook.test`, senha só de teste). O global setup (`e2e/global-setup.ts`) cria as contas pelo cadastro comum do Auth local, sem `service_role`. O cadastro usa um e-mail novo a cada execução, e as viagens têm título único. Por isso dá para rodar de novo sem limpar o banco.
+  - Sem Supabase local: o global setup não recebe resposta de `/auth/v1/health`, avisa no terminal, e cada teste pula com a mensagem "Supabase local fora do ar…".
+  - Os testes ficam fora do `npm test`, porque o `include` do Vitest só pega `src/` e `supabase/tests/`.
+- **Como rodar (exige Docker):**
+  1. Só na primeira vez: `npx supabase init`. O comando cria o `supabase/config.toml`, que o repositório ainda não tem. Deixe `[auth.email] enable_confirmations = false`, que é o padrão.
+  2. `npx supabase start`. Ele aplica as migrations de `supabase/migrations` no banco local. Para usar chaves diferentes do padrão, confira com `npx supabase status` e exporte `E2E_SUPABASE_ANON_KEY`.
+  3. Só na primeira vez: `npx playwright install chromium`.
+  4. `npm run test:e2e`.
+- **Concluído quando:** o `npm run test:e2e` passar contra o Supabase local, com a saída registrada aqui. Os seletores seguem os textos e rótulos atuais e não foram conferidos em execução real. Se algum falhar na primeira rodada, ajuste o spec.
 
 ### 1.5 Tipos do banco escritos à mão
 
