@@ -55,9 +55,7 @@ export function ExpenseScreen({ trip, isExample, expenseId }: ExpenseScreenProps
         icon={Receipt}
         headingLevel="h3"
         title="Aqui você registra as despesas"
-        description={
-          <p>Aqui você registra o gasto, quem pagou e como dividir. No exemplo, nada é salvo.</p>
-        }
+        description={<p>Aqui você registra o gasto, quem pagou e como dividir.</p>}
       />
     )
   }

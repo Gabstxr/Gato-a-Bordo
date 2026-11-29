@@ -27,12 +27,7 @@ export function TripItineraryPage() {
             icon={Route}
             headingLevel="h3"
             title="Aqui fica o roteiro da viagem"
-            description={
-              <>
-                <p>Mostra o que fazer em cada dia, na ordem.</p>
-                <p className="mt-3">No exemplo, os itens não são de verdade.</p>
-              </>
-            }
+            description={<p>Mostra o que fazer em cada dia, na ordem.</p>}
           />
         ) : (
           <TripItinerary tripId={trip.id} startDate={trip.startDate} endDate={trip.endDate} />

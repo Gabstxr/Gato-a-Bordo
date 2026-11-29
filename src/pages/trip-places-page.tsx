@@ -27,12 +27,7 @@ export function TripPlacesPage() {
             icon={MapPin}
             headingLevel="h3"
             title="Aqui ficam os lugares da viagem"
-            description={
-              <>
-                <p>Mostra os lugares por bairro ou cidade, com link para o mapa.</p>
-                <p className="mt-3">No exemplo, os lugares não são de verdade.</p>
-              </>
-            }
+            description={<p>Mostra os lugares por bairro ou cidade, com link para o mapa.</p>}
           />
         ) : (
           <TripPlaces tripId={trip.id} />

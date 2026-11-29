@@ -4,9 +4,7 @@ import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
-import { SectionHeading } from '@/components/section-heading'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
-import { ExamplePreviewCard } from '@/features/trips/example-preview-card'
 import { NewTripLink } from '@/features/trips/new-trip-link'
 import { TripCard } from '@/features/trips/trip-card'
 import { TripCardSkeleton } from '@/features/trips/trip-card-skeleton'
@@ -65,19 +63,6 @@ export function TripsPage() {
           />
         )}
       </section>
-
-      {status === 'ready' && trips.length === 0 ? (
-        <section aria-labelledby="trips-preview-title" className="mt-16">
-          <SectionHeading
-            id="trips-preview-title"
-            eyebrow="Pré-visualização"
-            title="Uma viagem de exemplo"
-          />
-          <div className="mt-6">
-            <ExamplePreviewCard />
-          </div>
-        </section>
-      ) : null}
     </PageContainer>
   )
 }

@@ -57,9 +57,7 @@ export function JournalScreen({
         icon={NotebookPen}
         headingLevel="h3"
         title="Aqui você escreve o diário"
-        description={
-          <p>Aqui você guarda uma memória com texto e fotos. No exemplo, nada é salvo.</p>
-        }
+        description={<p>Aqui você guarda uma memória com texto e fotos.</p>}
       />
     )
   }

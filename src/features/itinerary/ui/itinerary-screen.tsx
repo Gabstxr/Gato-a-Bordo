@@ -62,7 +62,7 @@ export function ItineraryScreen({
         icon={Route}
         headingLevel="h3"
         title="Aqui você monta o roteiro"
-        description={<p>Aqui você guarda o que vai fazer em cada dia. No exemplo, nada é salvo.</p>}
+        description={<p>Aqui você guarda o que vai fazer em cada dia.</p>}
       />
     )
   }

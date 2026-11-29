@@ -3,13 +3,16 @@ import { Link } from 'react-router'
 
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
+import { Illustration } from '@/components/illustration'
 import { SectionHeading } from '@/components/section-heading'
 import { Button } from '@/components/ui/button'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
-import { ExamplePreviewCard } from '@/features/trips/example-preview-card'
+import { useAuth } from '@/features/auth/use-auth'
+import { useProfile } from '@/features/auth/use-profile'
+import type { TripbookClient } from '@/lib/supabase'
 import { getNextTrip } from '@/features/trips/get-next-trip'
 import { NewTripLink } from '@/features/trips/new-trip-link'
-import { NotebookIndex } from '@/features/trips/notebook-index'
+import { nextTripHeadline } from '@/features/trips/next-trip-headline'
 import { TripCard } from '@/features/trips/trip-card'
 import { TripCardSkeleton } from '@/features/trips/trip-card-skeleton'
 import type { Trip } from '@/features/trips/types'
@@ -23,41 +26,55 @@ type HomeDashboardProps = {
   now: Date
 }
 
-/** Início para quem está logado: saudação e a próxima viagem real. */
+/** Início para quem está logado: saudação com o nome e a próxima viagem real. */
 export function HomeDashboard({ now }: HomeDashboardProps) {
+  const auth = useAuth()
   return (
     <>
       <section aria-labelledby="home-title" className="pt-8 sm:pt-12 lg:pt-16">
         <p className="font-mono text-sm tracking-wide text-muted-foreground">
           {formatLongDay(now)}
         </p>
-        <h1
-          id="home-title"
-          className="mt-3 text-[2.75rem] leading-[1] sm:text-[4.25rem] lg:text-[5rem]"
-        >
-          {getGreeting(now)}.
-        </h1>
+        {auth.status === 'signed-in' ? (
+          <NamedGreeting now={now} client={auth.client} userId={auth.user.id} />
+        ) : (
+          <Greeting text={`${getGreeting(now)}.`} />
+        )}
         <p className="mt-5 max-w-xl font-serif text-xl leading-snug text-muted-foreground italic sm:text-2xl">
           Seu caderno de viagens, aberto na próxima página.
         </p>
       </section>
 
       <NextTripSection today={toDateOnly(now)} />
-
-      <section aria-labelledby="notebooks-title" className="mt-16 sm:mt-20">
-        <SectionHeading
-          id="notebooks-title"
-          number="02"
-          eyebrow="Índice"
-          title="Quatro cadernos por viagem"
-          description="Toque em um caderno para vê-lo na pré-visualização de exemplo."
-        />
-        <div className="mt-6">
-          <NotebookIndex />
-        </div>
-      </section>
     </>
   )
+}
+
+function Greeting({ text }: { text: string }) {
+  return (
+    <h1
+      id="home-title"
+      className="mt-3 text-[2.75rem] leading-[1] sm:text-[4.25rem] lg:text-[5rem]"
+    >
+      {text}
+    </h1>
+  )
+}
+
+/** Primeiro nome do perfil; sem perfil (ainda carregando ou com erro), só a saudação. */
+function NamedGreeting({
+  now,
+  client,
+  userId,
+}: {
+  now: Date
+  client: TripbookClient
+  userId: string
+}) {
+  const { profile } = useProfile(client, userId)
+  const firstName = profile?.displayName.trim().split(/\s+/)[0]
+  const greeting = getGreeting(now)
+  return <Greeting text={firstName ? `${greeting}, ${firstName}.` : `${greeting}.`} />
 }
 
 /** Coleção das outras viagens (reais), em cartões compactos. Some quando não há outras. */
@@ -93,6 +110,9 @@ function TripCollection({ trips }: { trips: readonly Trip[] }) {
 function NextTripSection({ today }: { today: string }) {
   const { trips, status, retry, error } = useTrips()
   const nextTrip = status === 'ready' ? getNextTrip(trips, today) : undefined
+  const headline = nextTrip
+    ? nextTripHeadline(nextTrip, today)
+    : { eyebrow: 'Agenda', title: 'Sua próxima viagem' }
 
   return (
     <section
@@ -100,7 +120,12 @@ function NextTripSection({ today }: { today: string }) {
       aria-busy={status === 'loading'}
       className="mt-14 sm:mt-20"
     >
-      <SectionHeading id="next-trip-title" number="01" eyebrow="Agenda" title="Próxima viagem" />
+      <SectionHeading
+        id="next-trip-title"
+        number="01"
+        eyebrow={headline.eyebrow}
+        title={headline.title}
+      />
       <div className="mt-6">
         {status === 'loading' ? (
           <div className="max-w-md">
@@ -113,23 +138,27 @@ function NextTripSection({ today }: { today: string }) {
           <ErrorState title="Não conseguimos carregar suas viagens" error={error} onRetry={retry} />
         ) : nextTrip ? (
           <div className="grid gap-12">
-            <div className="max-w-md">
-              <TripCard trip={nextTrip} priority today={today} />
+            {/* O gato olhando pela janela do avião: a viagem está chegando. Único da tela. */}
+            <div className="flex max-w-xl items-end gap-4 sm:gap-8">
+              <div className="max-w-md min-w-0 flex-1">
+                <TripCard trip={nextTrip} priority today={today} />
+              </div>
+              <Illustration
+                name="gato-janela-aviao"
+                className="w-16 shrink-0 text-foreground/80 sm:w-28"
+              />
             </div>
             <TripCollection trips={trips.filter((trip) => trip.id !== nextTrip.id)} />
           </div>
         ) : (
-          <div className="grid gap-8">
-            <EmptyState
-              icon={Compass}
-              illustration={trips.length === 0 ? 'gato-chapeu-mala' : undefined}
-              headingLevel="h3"
-              title="Nenhuma viagem marcada por enquanto"
-              description={<p>Sua próxima viagem aparece aqui.</p>}
-              action={<NewTripLink />}
-            />
-            {trips.length === 0 ? <ExamplePreviewCard /> : null}
-          </div>
+          <EmptyState
+            icon={Compass}
+            illustration={trips.length === 0 ? 'gato-chapeu-mala' : undefined}
+            headingLevel="h3"
+            title="Nenhuma viagem marcada por enquanto"
+            description={<p>Sua próxima viagem aparece aqui.</p>}
+            action={<NewTripLink />}
+          />
         )}
       </div>
     </section>

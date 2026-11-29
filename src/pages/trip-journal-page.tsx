@@ -27,12 +27,7 @@ export function TripJournalPage() {
             icon={NotebookPen}
             headingLevel="h3"
             title="Aqui fica o diário da viagem"
-            description={
-              <>
-                <p>Reúne as memórias da viagem, dia a dia.</p>
-                <p className="mt-3">No exemplo, as memórias não são de verdade.</p>
-              </>
-            }
+            description={<p>Reúne as memórias da viagem, dia a dia.</p>}
           />
         ) : (
           <TripJournal tripId={trip.id} startDate={trip.startDate} endDate={trip.endDate} />

@@ -43,7 +43,7 @@ export function PlaceScreen({ tripId, isExample, destination, placeId, points }:
         icon={MapPin}
         headingLevel="h3"
         title="Aqui você salva os lugares"
-        description={<p>Aqui você guarda lugares que quer conhecer. No exemplo, nada é salvo.</p>}
+        description={<p>Aqui você guarda lugares que quer conhecer.</p>}
       />
     )
   }

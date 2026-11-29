@@ -27,12 +27,7 @@ export function TripFinancePage() {
             icon={Wallet}
             headingLevel="h3"
             title="Aqui ficam as contas da viagem"
-            description={
-              <>
-                <p>Mostra quanto foi gasto, quem deve e quem recebe.</p>
-                <p className="mt-3">No exemplo, os valores não são de verdade.</p>
-              </>
-            }
+            description={<p>Mostra quanto foi gasto, quem deve e quem recebe.</p>}
           />
         ) : (
           <TripFinance trip={trip} />

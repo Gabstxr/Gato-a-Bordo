@@ -27,12 +27,7 @@ export function TripPeoplePage() {
             icon={Users}
             headingLevel="h3"
             title="Aqui ficam as pessoas da viagem"
-            description={
-              <>
-                <p>Mostra quem vai e o papel de cada um.</p>
-                <p className="mt-3">No exemplo, as pessoas não são de verdade.</p>
-              </>
-            }
+            description={<p>Mostra quem vai e o papel de cada um.</p>}
           />
         ) : (
           <TripPeople tripId={trip.id} />

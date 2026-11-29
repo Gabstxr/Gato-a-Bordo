@@ -88,8 +88,8 @@ export function TripLayout() {
           <PageContainer className="flex items-center gap-3 py-3 text-sm">
             <Eye aria-hidden="true" className="size-4 shrink-0 text-terracotta" />
             <p>
-              <strong className="font-medium">Pré-visualização de layout</strong> · dados de
-              exemplo, não é uma viagem sua
+              <strong className="font-medium">Pré-visualização de layout</strong> · veja como fica
+              cada parte da viagem
             </p>
           </PageContainer>
         </div>

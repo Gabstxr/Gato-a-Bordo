@@ -90,13 +90,14 @@ Concluído em 28/11/2026. Ver o item 4.9.
 
 ### 1.6 Arquivos órfãos no Storage
 
-- **Estado (29/11/2026):** implementado e testado localmente. **Falta o usuário** publicar a função `delete-trip` (passo abaixo) e o frontend.
+- **Estado (29/11/2026):** publicado. O usuário fez o deploy da função `delete-trip` e o frontend foi publicado (informado no chat em 29/11/2026). Conferido de fora: a função responde 204 ao preflight e `UNAUTHORIZED_NO_AUTH_HEADER` a um POST sem login (Verify JWT ligado); o site serve o bundle novo. **Falta** excluir uma viagem de teste no app real e conferir que a capa some do Storage.
 - **O que mudou:** a tela "Editar viagem" ganhou "Excluir viagem" (só o dono, confirmando com o nome da viagem). O app chama a Edge Function `supabase/functions/delete-trip`, que apaga a viagem **com o token do usuário** (a RLS `trips_delete_owner` exige owner; senão, 404) e depois apaga as pastas `<trip_id>/` de `trip-covers` e `trip-journal` com `service_role`, no servidor. A limpeza fica em `supabase/functions/_shared/trip-files.ts`, a mesma do `delete-account`.
 - **Ordem:** a função responde assim que a viagem some e apaga os arquivos depois da resposta (`EdgeRuntime.waitUntil`), para a tela não esperar o Storage. 404 só vira "já não existe ou só o dono pode excluí-la" quando o corpo é `trip_not_found`; outro 404 (função não publicada) é erro genérico.
 - **Revisão (code-reviewer, 29/11/2026):** nada Crítico nem Alto. Corrigidos os Médios (404 do gateway confundido com "não é dono", espera pela limpeza do Storage antes de responder, falta de teste de `deleteTrip`) e os Baixos de foco, Unicode na confirmação, saída sem JSON do `supabase status` e detecção da função servida. Ficaram: código repetido entre as duas funções e entre as telas de exclusão, e CORS `*` (auth por Bearer).
 - **Risco aceito:** a política de DELETE direto em `trips` continua (os testes de cascade a usam). Um owner que apague a viagem pela API, sem o app, deixa os arquivos; ninguém os lê, porque as políticas do Storage exigem ser membro.
 - **Testes:** `supabase/tests/delete-trip-function.test.ts` (regras do handler), `src/pages/trip-edit-page.test.tsx` (dono, editor, confirmação, 404) e `supabase/local-tests/delete-trip-function.test.ts` (função servida no Supabase local: o editor recebe 404; a dona apaga a viagem e a capa some do Storage).
-- **Passo do usuário:** `npx supabase functions deploy delete-trip`; no painel (Edge Functions › delete-trip), "Verify JWT" ligado. Depois, publicar o frontend.
+- **Passo do usuário (feito em 29/11/2026):** `npx supabase functions deploy delete-trip`; no painel (Edge Functions › delete-trip), "Verify JWT" ligado. Depois, publicar o frontend.
+- **Concluído quando:** a exclusão de uma viagem de teste com capa, no app real, apagar a viagem e a pasta dela em `trip-covers`.
 
 ### 1.7 Bundle principal acima de 500 kB
 
@@ -125,14 +126,14 @@ Concluído em 28/11/2026. Ver o item 4.11.
 
 ### 1.10 Excluir conta (decisão 2.1)
 
-- **Estado (28/11/2026):** implementado e testado localmente (item 4.15). **Falta o usuário** aplicar a migration, publicar a Edge Function e conferir no app (passos abaixo).
+- **Estado (29/11/2026):** publicado. O usuário aplicou a migration `20261206000001` (`db push --remote`), fez o deploy da função `delete-account` e publicou o frontend (informado no chat em 29/11/2026; a saída dos comandos não foi registrada). Conferido de fora: a função responde 204 ao preflight e `UNAUTHORIZED_NO_AUTH_HEADER` sem login (Verify JWT ligado). **Falta** só a conferência no app (passo 5).
 - **Descrição:** "Excluir minha conta" na Conta, com confirmação pela senha atual (conferida no servidor).
   - Viagens que a pessoa criou passam para o membro mais antigo (editor antes de viewer). Viagem sem mais ninguém é apagada com tudo dela (despesas, lugares, roteiro, diário, capa e fotos).
   - Histórico financeiro fica: o perfil é anonimizado ("Conta excluída"), e despesas, partes e acertos continuam apontando para o mesmo id, para os saldos dos outros não mudarem.
   - O login é apagado por uma Edge Function com `service_role` (nunca no frontend); o trigger em `auth.users` faz a transferência e a anonimização na mesma transação.
 - **Módulo:** Auth, Viagens, Financeiro (banco, Edge Function e frontend).
 - **Prioridade:** alta (LGPD).
-- **Passos do usuário (nesta ordem; a migration antes do frontend):**
+- **Passos do usuário (nesta ordem; a migration antes do frontend; 1, 2 e 4 feitos em 29/11/2026):**
   1. Aplicar a migration `20261206000001_delete_account.sql`: `npx supabase db push --remote --dry-run` para conferir e depois `npx supabase db push --remote`.
   2. Publicar a função: `npx supabase functions deploy delete-account`. Não precisa criar segredo: `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` o Supabase já define nas Edge Functions. No painel (Edge Functions → delete-account), confira que "Verify JWT" está ligado (é o padrão).
   3. Regenerar os tipos (opcional; `profiles.deleted_at` já foi adicionado à mão): `npx supabase gen types --lang typescript --remote --schema public > src/types/database.ts` e reaplicar o ajuste de `get_trip_invite` (ver `docs/banco.md`).
@@ -146,7 +147,7 @@ Concluído em 28/11/2026. Ver o item 4.11.
 
 ### 2.1 Excluir conta (LGPD)
 
-Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Implementado em 28/11/2026 (item 4.15); falta aplicar (item 1.10). Ajuste na implementação: a confirmação é a senha atual (conferida na Edge Function), não o e-mail, pelo mesmo motivo da 2.10; o nome anonimizado é "Conta excluída" ("Pessoa que saiu" confundia com sair da viagem).
+Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Implementado em 28/11/2026 (item 4.15) e publicado em 29/11/2026; falta conferir no app (item 1.10). Ajuste na implementação: a confirmação é a senha atual (conferida na Edge Function), não o e-mail, pelo mesmo motivo da 2.10; o nome anonimizado é "Conta excluída" ("Pessoa que saiu" confundia com sair da viagem).
 
 ### 2.2 Saída de membro com histórico financeiro
 
@@ -443,3 +444,11 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
   - Testes antigos que documentavam o bloqueio (`lifecycle.test.ts` M3 e `finance.test.ts`) passaram a conferir o comportamento novo.
   - `npm run typecheck`, `npm run lint` e `npm run format:check`: sem erros. `npm test`: 1841 testes passaram, em 116 arquivos. Revisão do `code-reviewer`: nada Crítico nem Alto; corrigidos os dois Médios (corrida entre duas exclusões, resolvida com `pg_advisory_xact_lock`; teste do núcleo com despesa conjunta) e os Baixos de saída da sessão, 429 e órfãos na exclusão pelo painel. Ficaram como Baixo aceito: CORS `*` (auth por Bearer) e `supabase-js@2` sem versão menor fixa na função. `npm run build`: concluído, sem aviso de chunk.
 - **Não verificado:** migration e função no projeto ligado (passos do usuário no item 1.10); a Edge Function não roda no Vitest (só o `handler.ts`); remoção real dos arquivos pela Storage API; se o `storage.objects` do projeto ainda tiver FK para `auth.users` (versões antigas do Storage), o DELETE do usuário falharia; não conferido no navegador.
+
+### 4.16 Ajustes no Início e nas prévias (29/11/2026)
+
+- Pedido do produto. Na sidebar, "Caderno de viagens" ficou colado ao logotipo (o `min-h-11` da marca já dava o respiro).
+- O Início logado saúda pelo primeiro nome do perfil ("Boa noite, Ana."); sem perfil, só a saudação.
+- A seção da próxima viagem diz quanto falta: "Faltam 12 dias para Lisboa", "Amanhã você vai para Lisboa", "Boa viagem para Lisboa" (no dia) e "Você está em Lisboa" (em andamento). Usa `nextTripHeadline` (`src/features/trips/next-trip-headline.ts`). Ao lado do cartão aparece o `gato-janela-aviao`.
+- A pré-visualização de exemplo ficou só para visitantes. Saíram o cartão e o índice dos cadernos do Início logado, além da seção de exemplo de Viagens. Também saíram os textos "No exemplo…" das abas de `/viagens/exemplo`.
+- Testes: `next-trip-headline.test.ts` e `home-dashboard.test.tsx`.
