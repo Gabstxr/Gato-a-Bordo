@@ -11,7 +11,7 @@
   - 2.2, 2.4 e 2.5 decididos (item 4.5).
   - 3.6 validado no app (item 4.7).
 - **Abertos:**
-  - Pendências confirmadas: 1.3, 1.4, 1.6, 1.8, 1.9, 1.10 (excluir conta). Fechados em 28/11/2026: 1.2 (item 4.10), 1.5 (item 4.9), 1.7 (item 4.11) e 1.11 (item 4.14).
+  - Pendências confirmadas: 1.3, 1.4, 1.6, 1.8, 1.9, 1.10 (excluir conta: implementado em 28/11/2026, falta o usuário aplicar; item 4.15). Fechados em 28/11/2026: 1.2 (item 4.10), 1.5 (item 4.9), 1.7 (item 4.11) e 1.11 (item 4.14).
   - Decisões do produto: nenhuma aberta. 2.1, 2.3 e 2.6 a 2.10 decididas em 28/11/2026 (item 4.12); 2.9 e 2.10 (senha) implementadas (item 4.13).
   - Verificações: 3.2, 3.3 e 3.8 (3.1, 3.4 e 3.5 concluídos em 28/11/2026).
 - **Fechados nesta data:**
@@ -128,14 +128,20 @@ Concluído em 28/11/2026. Ver o item 4.11.
 
 ### 1.10 Excluir conta (decisão 2.1)
 
-- **Descrição:** botão "Excluir minha conta" na Conta, com confirmação digitando o e-mail.
+- **Estado (28/11/2026):** implementado e testado localmente (item 4.15). **Falta o usuário** aplicar a migration, publicar a Edge Function e conferir no app (passos abaixo).
+- **Descrição:** "Excluir minha conta" na Conta, com confirmação pela senha atual (conferida no servidor).
   - Viagens que a pessoa criou passam para o membro mais antigo (editor antes de viewer). Viagem sem mais ninguém é apagada com tudo dela (despesas, lugares, roteiro, diário, capa e fotos).
-  - Histórico financeiro fica: o perfil é anonimizado ("Pessoa que saiu", sem e-mail), e despesas, partes e acertos continuam apontando para o mesmo id, para os saldos dos outros não mudarem.
-  - O login é apagado por uma Edge Function com `service_role` (nunca no frontend), depois da RPC que transfere e anonimiza.
+  - Histórico financeiro fica: o perfil é anonimizado ("Conta excluída"), e despesas, partes e acertos continuam apontando para o mesmo id, para os saldos dos outros não mudarem.
+  - O login é apagado por uma Edge Function com `service_role` (nunca no frontend); o trigger em `auth.users` faz a transferência e a anonimização na mesma transação.
 - **Módulo:** Auth, Viagens, Financeiro (banco, Edge Function e frontend).
 - **Prioridade:** alta (LGPD).
-- **Dependências:** migration nova (trocar os `ON DELETE RESTRICT` que impedem, ou manter a linha de `auth.users`/`profiles` anonimizada), Edge Function e deploy dela pelo usuário.
-- **Concluído quando:** a pessoa exclui a conta nos casos "criou viagem com outros", "viagem só dela" e "tem histórico financeiro"; os saldos dos outros não mudam; há testes de RLS/RPC no PGlite e da tela.
+- **Passos do usuário (nesta ordem; a migration antes do frontend):**
+  1. Aplicar a migration `20261206000001_delete_account.sql`: `npx supabase db push --remote --dry-run` para conferir e depois `npx supabase db push --remote`.
+  2. Publicar a função: `npx supabase functions deploy delete-account`. Não precisa criar segredo: `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` o Supabase já define nas Edge Functions. No painel (Edge Functions → delete-account), confira que "Verify JWT" está ligado (é o padrão).
+  3. Regenerar os tipos (opcional; `profiles.deleted_at` já foi adicionado à mão): `npx supabase gen types --lang typescript --remote --schema public > src/types/database.ts` e reaplicar o ajuste de `get_trip_invite` (ver `docs/banco.md`).
+  4. Publicar o frontend (Netlify).
+  5. Conferir no app com contas de teste: (a) dona de viagem com outro membro, (b) viagem só dela com capa, (c) com despesa e acerto; depois, olhar os saldos dos outros e o Storage.
+- **Concluído quando:** os passos acima forem feitos e a conferência (5) passar.
 
 ---
 
@@ -143,7 +149,7 @@ Concluído em 28/11/2026. Ver o item 4.11.
 
 ### 2.1 Excluir conta (LGPD)
 
-Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Falta implementar: item 1.10.
+Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Implementado em 28/11/2026 (item 4.15); falta aplicar (item 1.10). Ajuste na implementação: a confirmação é a senha atual (conferida na Edge Function), não o e-mail, pelo mesmo motivo da 2.10; o nome anonimizado é "Conta excluída" ("Pessoa que saiu" confundia com sair da viagem).
 
 ### 2.2 Saída de membro com histórico financeiro
 
@@ -434,3 +440,15 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 - **Revisão (code-reviewer, 28/11/2026):** corrigidos o aviso de falha da capa que se perdia ao voltar ao layout, as mensagens "A viagem não foi criada." na edição, o crédito do Unsplash na capa atual e o erro sem saída quando o papel foi perdido. Riscos aceitos: moeda fora da lista vira BRL no formulário (só dado legado); se a URL assinada falha, a edição não vê a capa do Storage (trocar deixa o objeto antigo órfão); o caminho antigo vem do snapshot da viagem (edição simultânea pode deixar órfão); o papel não recarrega em tempo real (o banco confere ao salvar).
 - **Validação local (28/11/2026):** `tsc -b`, `oxlint`, `prettier --check .`, `vitest run` e `npm run build` passaram (112 arquivos, 1808 testes). Testes em `trips-api.test.ts` (`updateTrip`), `trip-form.test.tsx` (edição), `src/pages/trip-edit-page.test.tsx` e `src/pages/trip-overview-page.test.tsx` (link).
 - **Não verificado:** no navegador e no projeto ligado (RLS e GRANT de coluna já cobrem o update; o limite de 20 objetos por pasta conta cada troca de capa).
+
+### 4.15 Excluir conta (item 1.10, decisão 2.1)
+
+- **Decisão técnica:** manter `profiles` anonimizado (`deleted_at`, "Conta excluída") em vez de trocar as FKs de despesas, partes e acertos. A FK `profiles.id → auth.users` (cascade) saiu; o trigger `on_auth_user_deleted` (`public.handle_deleted_user`) a substitui. Viagem com outros: passa para o editor mais antigo, senão o viewer mais antigo (contas excluídas não herdam). Detalhes e riscos aceitos em `docs/banco.md`, "Excluir conta".
+- **Arquivos:** `supabase/migrations/20261206000001_delete_account.sql`; `supabase/functions/delete-account/` (`handler.ts` com a regra, `index.ts` para o Deno); `deleteAccount` no `AuthProvider`; seção "Excluir conta" em `src/pages/account-page.tsx`; aviso "Sua conta foi excluída." no Início (`src/features/auth/account-deleted.ts`); `profiles.deleted_at` em `src/types/database.ts`.
+- **Validação local (28/11/2026):**
+  - `supabase/tests/delete-account.test.ts` (PGlite, 12 testes): transferência para o editor mais antigo e para o viewer, membro sem movimentação sai, viagem só dela apagada (inclusive quando só sobrou outra conta excluída), histórico financeiro com saldos iguais antes e depois, núcleo com despesa conjunta paga por outro, owner com histórico, não autorizado (authenticated não apaga `auth.users`, não escreve `deleted_at`, sem EXECUTE na função), `SECURITY DEFINER` com `search_path` vazio.
+  - `supabase/tests/delete-account-function.test.ts` (8 testes): só o usuário do token, 401 sem token ou com token inválido, 403 senha errada, 429 limite do Auth, 400 sem senha, 500 em falha, falha no Storage não desfaz, CORS.
+  - `src/features/auth/delete-account.test.tsx` e `src/pages/account-page.test.tsx`: chamada da função, saída local só com sucesso, mensagens de 403/429/401/500/rede, tela fechada por padrão, sem senha não envia, carregando, erro e sucesso indo para o Início com o aviso.
+  - Testes antigos que documentavam o bloqueio (`lifecycle.test.ts` M3 e `finance.test.ts`) passaram a conferir o comportamento novo.
+  - `npm run typecheck`, `npm run lint` e `npm run format:check`: sem erros. `npm test`: 1841 testes passaram, em 116 arquivos. Revisão do `code-reviewer`: nada Crítico nem Alto; corrigidos os dois Médios (corrida entre duas exclusões, resolvida com `pg_advisory_xact_lock`; teste do núcleo com despesa conjunta) e os Baixos de saída da sessão, 429 e órfãos na exclusão pelo painel. Ficaram como Baixo aceito: CORS `*` (auth por Bearer) e `supabase-js@2` sem versão menor fixa na função. `npm run build`: concluído, sem aviso de chunk.
+- **Não verificado:** migration e função no projeto ligado (passos do usuário no item 1.10); a Edge Function não roda no Vitest (só o `handler.ts`); remoção real dos arquivos pela Storage API; se o `storage.objects` do projeto ainda tiver FK para `auth.users` (versões antigas do Storage), o DELETE do usuário falharia; não conferido no navegador.

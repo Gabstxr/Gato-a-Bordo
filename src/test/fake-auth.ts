@@ -49,6 +49,7 @@ function actions() {
     requestPasswordReset: vi.fn(async (): Promise<AuthActionResult> => ({ ok: true })),
     changePassword: vi.fn(async (): Promise<AuthActionResult> => ({ ok: true })),
     setNewPassword: vi.fn(async (): Promise<AuthActionResult> => ({ ok: true })),
+    deleteAccount: vi.fn(async (): Promise<AuthActionResult> => ({ ok: true })),
     recovering: false,
   }
 }

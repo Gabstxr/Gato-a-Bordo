@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js'
+import { FunctionsHttpError, type Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { clearPendingInvite } from '@/features/members/pending-invite'
@@ -180,6 +180,46 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
     [recovering, updatePassword],
   )
 
+  const deleteAccount = useCallback(
+    async (currentPassword: string): Promise<AuthActionResult> => {
+      if (!client) return { ok: false, message: GENERIC_AUTH_ERROR }
+      try {
+        const { error } = await client.functions.invoke('delete-account', {
+          body: { password: currentPassword },
+        })
+        if (error) {
+          const context: unknown = error instanceof FunctionsHttpError ? error.context : null
+          const status = context instanceof Response ? context.status : null
+          if (status === 403) return { ok: false, message: 'Senha atual incorreta.' }
+          if (status === 429) {
+            return {
+              ok: false,
+              message: 'Muitas tentativas. Espere alguns minutos e tente de novo.',
+            }
+          }
+          if (status === 401) {
+            return { ok: false, message: 'Sua sessão expirou. Entre de novo e tente outra vez.' }
+          }
+          reportError(error, 'auth:delete-account')
+          return { ok: false, message: GENERIC_AUTH_ERROR }
+        }
+      } catch (error) {
+        reportError(error, 'auth:delete-account')
+        return { ok: false, message: GENERIC_AUTH_ERROR }
+      }
+      // A conta já não existe: limpa a sessão só aqui (o servidor já a invalidou).
+      clearPendingInvite()
+      try {
+        const { error } = await client.auth.signOut({ scope: 'local' })
+        if (error) reportError(error, 'auth:delete-account-sign-out')
+      } catch (error) {
+        reportError(error, 'auth:delete-account-sign-out')
+      }
+      return { ok: true }
+    },
+    [client],
+  )
+
   const value = useMemo<AuthContextValue>(
     () => ({
       ...state,
@@ -189,6 +229,7 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
       requestPasswordReset,
       changePassword,
       setNewPassword,
+      deleteAccount,
       recovering,
     }),
     [
@@ -199,6 +240,7 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
       requestPasswordReset,
       changePassword,
       setNewPassword,
+      deleteAccount,
       recovering,
     ],
   )

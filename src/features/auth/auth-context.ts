@@ -45,6 +45,11 @@ export type AuthContextValue = AuthState & {
   /** Link de recuperação: define a senha nova sem pedir a atual (só com `recovering`). */
   setNewPassword: (newPassword: string) => Promise<AuthActionResult>
   /**
+   * Conta: exclui a conta pela Edge Function `delete-account` (que confere a senha atual) e,
+   * com sucesso, limpa a sessão neste navegador.
+   */
+  deleteAccount: (currentPassword: string) => Promise<AuthActionResult>
+  /**
    * `true` depois que a pessoa abriu o link de "esqueci a senha" neste navegador (evento
    * `PASSWORD_RECOVERY`); volta a `false` ao definir a senha ou sair.
    */
