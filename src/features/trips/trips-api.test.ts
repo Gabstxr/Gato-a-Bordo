@@ -5,7 +5,7 @@ import { calledRoutes, fakeFetch, type FakeRoute } from '@/test/fake-fetch'
 import { testClient } from '@/test/fake-auth'
 
 import type { TripFormValues } from './trip-form-schema'
-import { createTrip } from './trips-api'
+import { createTrip, updateTrip } from './trips-api'
 
 const TRIP_ID = '6f1c2b1e-1d2a-4c3b-8a4e-0123456789ab'
 
@@ -127,7 +127,12 @@ describe('createTrip', () => {
       'PATCH /rest/v1/trips',
     ])
     const update: unknown = JSON.parse(String(fetch.mock.calls[2]?.[1]?.body))
-    expect(update).toEqual({ cover_path: `${TRIP_ID}/cover.webp` })
+    expect(update).toEqual({
+      cover_path: `${TRIP_ID}/cover.webp`,
+      cover_url: null,
+      cover_credit_name: null,
+      cover_credit_url: null,
+    })
   })
 
   it('insert recusado pelo servidor: falha do tipo "server", sem enviar capa', async () => {
@@ -218,7 +223,12 @@ describe('createTrip', () => {
       'PATCH /rest/v1/trips',
     ])
     const update: unknown = JSON.parse(String(fetch.mock.calls[2]?.[1]?.body))
-    expect(update).toEqual({ cover_path: `${TRIP_ID}/cover.jpg` })
+    expect(update).toEqual({
+      cover_path: `${TRIP_ID}/cover.jpg`,
+      cover_url: null,
+      cover_credit_name: null,
+      cover_credit_url: null,
+    })
   })
 
   it('too_many_cover_uploads no Storage vira motivo próprio', async () => {
@@ -432,5 +442,240 @@ describe('createTrip', () => {
       coverUploadFailed: true,
       coverFailure: 'failed',
     })
+  })
+})
+
+const SAVED: FakeRoute = {
+  method: 'PATCH',
+  path: '/rest/v1/trips',
+  respond: { status: 200, body: [{ id: TRIP_ID }] },
+}
+const OLD_STORAGE = {
+  kind: 'storage',
+  url: 'https://cdn.example/old.webp',
+  path: `${TRIP_ID}/cover.webp`,
+} as const
+const PHOTO = {
+  id: 'abc',
+  description: 'Praia',
+  imageUrl: 'https://images.unsplash.com/photo-1?w=1080&q=80',
+  thumbUrl: 'https://images.unsplash.com/photo-1?w=400',
+  photographerName: 'Ana Souza',
+  photographerUrl: 'https://unsplash.com/@ana?utm_source=tripbook&utm_medium=referral',
+  downloadLocation: 'https://api.unsplash.com/photos/abc/download',
+}
+
+function bodyOf(fetch: ReturnType<typeof fakeFetch>, call: number): unknown {
+  return JSON.parse(String(fetch.mock.calls[call]?.[1]?.body))
+}
+
+describe('updateTrip', () => {
+  it('mantendo a capa: grava só os campos editáveis', async () => {
+    const fetch = fakeFetch([SAVED])
+    const result = await updateTrip(testClient(fetch), { id: TRIP_ID }, VALUES, { kind: 'keep' })
+
+    expect(result).toEqual({ ok: true, coverUploadFailed: false })
+    expect(calledRoutes(fetch)).toEqual(['PATCH /rest/v1/trips'])
+    expect(bodyOf(fetch, 0)).toEqual({
+      title: 'Férias',
+      destination: 'Lisboa',
+      start_date: '2027-07-01',
+      end_date: '2027-07-10',
+      currency: 'EUR',
+      budget_cents: 450000,
+    })
+  })
+
+  it('moeda travada pelo banco: devolve currency_locked', async () => {
+    const fetch = fakeFetch([
+      {
+        method: 'PATCH',
+        path: '/rest/v1/trips',
+        respond: { status: 400, body: { code: 'P0001', message: 'currency_locked' } },
+      },
+    ])
+    const result = await updateTrip(testClient(fetch), { id: TRIP_ID }, VALUES, { kind: 'keep' })
+    expect(result).toEqual({ ok: false, reason: 'server', code: 'currency_locked' })
+  })
+
+  it('RLS esconde a linha (não é mais editor): falha "server"', async () => {
+    const fetch = fakeFetch([
+      { method: 'PATCH', path: '/rest/v1/trips', respond: { status: 200, body: [] } },
+    ])
+    const result = await updateTrip(testClient(fetch), { id: TRIP_ID }, VALUES, { kind: 'keep' })
+    expect(result).toEqual({ ok: false, reason: 'server', code: 'not_editor' })
+  })
+
+  it('sem rede: falha "network"', async () => {
+    const fetch = fakeFetch([{ method: 'PATCH', path: '/rest/v1/trips', respond: 'network-error' }])
+    const result = await updateTrip(testClient(fetch), { id: TRIP_ID }, VALUES, { kind: 'keep' })
+    expect(result).toEqual({ ok: false, reason: 'network' })
+  })
+
+  it('remover a capa enviada: limpa as colunas e apaga o arquivo antigo', async () => {
+    const fetch = fakeFetch([SAVED, REMOVE_OK])
+    const result = await updateTrip(
+      testClient(fetch),
+      { id: TRIP_ID, cover: OLD_STORAGE },
+      VALUES,
+      { kind: 'remove' },
+    )
+
+    expect(result).toEqual({ ok: true, coverUploadFailed: false })
+    expect(bodyOf(fetch, 0)).toMatchObject({
+      cover_path: null,
+      cover_url: null,
+      cover_credit_name: null,
+      cover_credit_url: null,
+    })
+    expect(calledRoutes(fetch)).toEqual([
+      'PATCH /rest/v1/trips',
+      'DELETE /storage/v1/object/trip-covers',
+    ])
+    expect(bodyOf(fetch, 1)).toEqual({ prefixes: [`${TRIP_ID}/cover.webp`] })
+  })
+
+  it('trocar por foto do Unsplash: grava URL e crédito e apaga o arquivo antigo', async () => {
+    const fetch = fakeFetch([SAVED, REMOVE_OK])
+    const result = await updateTrip(
+      testClient(fetch),
+      { id: TRIP_ID, cover: OLD_STORAGE },
+      VALUES,
+      { kind: 'replace', choice: { kind: 'unsplash', photo: PHOTO } },
+    )
+
+    expect(result).toEqual({ ok: true, coverUploadFailed: false })
+    expect(bodyOf(fetch, 0)).toMatchObject({
+      cover_path: null,
+      cover_url: PHOTO.imageUrl,
+      cover_credit_name: 'Ana Souza',
+      cover_credit_url: PHOTO.photographerUrl,
+    })
+    expect(calledRoutes(fetch)).toEqual([
+      'PATCH /rest/v1/trips',
+      'DELETE /storage/v1/object/trip-covers',
+    ])
+  })
+
+  it('capa do Unsplash removida: nada a apagar no Storage', async () => {
+    const fetch = fakeFetch([SAVED])
+    const result = await updateTrip(
+      testClient(fetch),
+      {
+        id: TRIP_ID,
+        cover: {
+          kind: 'unsplash',
+          url: PHOTO.imageUrl,
+          credit: { name: 'Ana', url: PHOTO.photographerUrl },
+        },
+      },
+      VALUES,
+      { kind: 'remove' },
+    )
+    expect(result).toEqual({ ok: true, coverUploadFailed: false })
+    expect(calledRoutes(fetch)).toEqual(['PATCH /rest/v1/trips'])
+  })
+
+  it('trocar por arquivo: envia com nome novo, liga e só então apaga o antigo', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1700000000000)
+    const newPath = `${TRIP_ID}/cover-1700000000000.webp`
+    const fetch = fakeFetch([
+      SAVED,
+      {
+        method: 'POST',
+        path: `/storage/v1/object/trip-covers/${newPath}`,
+        respond: { status: 200, body: { Key: `trip-covers/${newPath}` } },
+      },
+      REMOVE_OK,
+    ])
+    const result = await updateTrip(
+      testClient(fetch),
+      { id: TRIP_ID, cover: OLD_STORAGE },
+      VALUES,
+      { kind: 'replace', choice: { kind: 'file', file: cover() } },
+    )
+
+    expect(result).toEqual({ ok: true, coverUploadFailed: false })
+    expect(calledRoutes(fetch)).toEqual([
+      'PATCH /rest/v1/trips',
+      `POST /storage/v1/object/trip-covers/${newPath}`,
+      'PATCH /rest/v1/trips',
+      'DELETE /storage/v1/object/trip-covers',
+    ])
+    expect(bodyOf(fetch, 0)).not.toHaveProperty('cover_path')
+    expect(bodyOf(fetch, 2)).toEqual({
+      cover_path: newPath,
+      cover_url: null,
+      cover_credit_name: null,
+      cover_credit_url: null,
+    })
+    expect(bodyOf(fetch, 3)).toEqual({ prefixes: [`${TRIP_ID}/cover.webp`] })
+  })
+
+  it('capa do Unsplash trocada por arquivo: a ligação limpa cover_url e o crédito', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1700000000000)
+    const newPath = `${TRIP_ID}/cover-1700000000000.webp`
+    const fetch = fakeFetch([
+      SAVED,
+      {
+        method: 'POST',
+        path: `/storage/v1/object/trip-covers/${newPath}`,
+        respond: { status: 200, body: { Key: `trip-covers/${newPath}` } },
+      },
+    ])
+    const result = await updateTrip(
+      testClient(fetch),
+      {
+        id: TRIP_ID,
+        cover: {
+          kind: 'unsplash',
+          url: PHOTO.imageUrl,
+          credit: { name: 'Ana', url: PHOTO.photographerUrl },
+        },
+      },
+      VALUES,
+      { kind: 'replace', choice: { kind: 'file', file: cover() } },
+    )
+
+    expect(result).toEqual({ ok: true, coverUploadFailed: false })
+    expect(calledRoutes(fetch)).toEqual([
+      'PATCH /rest/v1/trips',
+      `POST /storage/v1/object/trip-covers/${newPath}`,
+      'PATCH /rest/v1/trips',
+    ])
+    expect(bodyOf(fetch, 2)).toEqual({
+      cover_path: newPath,
+      cover_url: null,
+      cover_credit_name: null,
+      cover_credit_url: null,
+    })
+  })
+
+  it('envio da nova capa falha: campos salvos, aviso, e a capa antiga fica', async () => {
+    const fetch = fakeFetch([
+      SAVED,
+      { method: 'POST', path: '/storage/v1/object/trip-covers/', respond: 'network-error' },
+      REMOVE_OK,
+    ])
+    const result = await updateTrip(
+      testClient(fetch),
+      { id: TRIP_ID, cover: OLD_STORAGE },
+      VALUES,
+      { kind: 'replace', choice: { kind: 'file', file: cover() } },
+    )
+
+    expect(result).toEqual({ ok: true, coverUploadFailed: true, coverFailure: 'failed' })
+    expect(calledRoutes(fetch)).not.toContain('DELETE /storage/v1/object/trip-covers')
+  })
+
+  it('arquivo que não é imagem: nada vai ao servidor', async () => {
+    const fetch = fakeFetch([SAVED])
+    const fake = new File(['<html>'], 'capa.webp', { type: 'image/webp' })
+    const result = await updateTrip(testClient(fetch), { id: TRIP_ID }, VALUES, {
+      kind: 'replace',
+      choice: { kind: 'file', file: fake },
+    })
+    expect(result).toMatchObject({ ok: false, reason: 'cover_rejected' })
+    expect(fetch).not.toHaveBeenCalled()
   })
 })

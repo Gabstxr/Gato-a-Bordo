@@ -6,11 +6,11 @@ import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/use-auth'
-import { NewTripForm, type NewTripSubmitResult } from '@/features/trips/new-trip-form'
+import { TripForm, type TripFormSubmitResult } from '@/features/trips/trip-form'
 import type { TripFormValues } from '@/features/trips/trip-form-schema'
 import type { CoverChoice } from '@/features/trips/types'
 import {
-  COVER_REJECTED_MESSAGES,
+  coverRejectedMessage,
   CREATE_TRIP_MESSAGES,
   createTrip,
   type CreateTripFailure,
@@ -35,14 +35,18 @@ export function NewTripPage() {
   const [tripId] = useState(() => crypto.randomUUID())
 
   const handleSubmit = useCallback(
-    async (values: TripFormValues, cover: CoverChoice | null): Promise<NewTripSubmitResult> => {
+    async (values: TripFormValues, cover: CoverChoice | null): Promise<TripFormSubmitResult> => {
       if (!client) {
         return { ok: false, message: 'Sua sessão terminou. Entre de novo para criar a viagem.' }
       }
       const result = await createTrip(client, tripId, values, cover)
       if (!result.ok) {
         if (result.reason === 'cover_rejected') {
-          return { ok: false, field: 'cover', message: COVER_REJECTED_MESSAGES[result.cover] }
+          return {
+            ok: false,
+            field: 'cover',
+            message: coverRejectedMessage(result.cover, 'A viagem não foi criada.'),
+          }
         }
         const message = result.code
           ? CREATE_TRIP_MESSAGES[result.code]
@@ -75,7 +79,7 @@ export function NewTripPage() {
         description="O essencial agora; roteiro, lugares e contas vêm depois."
       />
       <div className="max-w-2xl">
-        <NewTripForm onSubmit={handleSubmit} />
+        <TripForm onSubmit={handleSubmit} />
       </div>
     </PageContainer>
   )

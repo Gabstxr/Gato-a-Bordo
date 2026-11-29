@@ -154,7 +154,7 @@ describe('CoverPicker: Unsplash', () => {
     expect(service.search).toHaveBeenCalledWith('praia', 1)
     await user.click(await screen.findByRole('button', { name: /Praia ao amanhecer/ }))
 
-    // O download só é registrado depois de criar a viagem (ver new-trip-form.test.tsx).
+    // O download só é registrado depois de criar a viagem (ver trip-form.test.tsx).
     expect(service.trackDownload).not.toHaveBeenCalled()
     const profile = screen.getByRole('link', { name: /Ana Souza/ })
     expect(profile).toHaveAttribute('href', PHOTO.photographerUrl)

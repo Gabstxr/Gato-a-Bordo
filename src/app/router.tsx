@@ -85,6 +85,12 @@ export const routes: RouteObject[] = [
                 }),
               },
               {
+                path: 'editar',
+                lazy: async () => ({
+                  Component: (await import('@/pages/trip-edit-page')).TripEditPage,
+                }),
+              },
+              {
                 path: 'financeiro',
                 lazy: async () => ({
                   Component: (await import('@/pages/trip-finance-page')).TripFinancePage,

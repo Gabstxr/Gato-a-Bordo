@@ -14,7 +14,7 @@ function mapCover(row: TripRow, signedUrl: string | undefined): TripCover | unde
       credit: { name: row.cover_credit_name, url: row.cover_credit_url },
     }
   }
-  if (signedUrl) return { kind: 'storage', url: signedUrl }
+  if (signedUrl && row.cover_path) return { kind: 'storage', url: signedUrl, path: row.cover_path }
   return undefined
 }
 

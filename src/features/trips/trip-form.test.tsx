@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { UnsplashPhoto, UnsplashService } from '@/lib/unsplash'
 
-import { NewTripForm } from './new-trip-form'
+import { TripForm } from './trip-form'
 
 /** Nome acessível do botão do dia (evita casar "13" ao buscar "3"). */
 function maio(day: number) {
@@ -21,9 +21,9 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-describe('NewTripForm', () => {
+describe('TripForm', () => {
   it('sem chaves do Google/Unsplash: destino é texto livre e não há aba do Unsplash', () => {
-    render(<NewTripForm onSubmit={vi.fn()} />)
+    render(<TripForm onSubmit={vi.fn()} />)
     expect(screen.getByRole('combobox', { name: 'Destino' })).toBeInTheDocument()
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
   })
@@ -31,7 +31,7 @@ describe('NewTripForm', () => {
   it('envia sem datas: erro ligado ao campo de datas', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    render(<NewTripForm onSubmit={onSubmit} />)
+    render(<TripForm onSubmit={onSubmit} />)
 
     await user.type(screen.getByLabelText('Título'), 'Férias')
     await user.type(screen.getByRole('combobox', { name: 'Destino' }), 'Lisboa')
@@ -46,7 +46,7 @@ describe('NewTripForm', () => {
   it('preenche, escolhe o intervalo e envia os valores com os nomes do schema', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn(() => Promise.resolve({ ok: true as const }))
-    render(<NewTripForm onSubmit={onSubmit} />)
+    render(<TripForm onSubmit={onSubmit} />)
 
     await user.type(screen.getByLabelText('Título'), 'Férias')
     await user.type(screen.getByRole('combobox', { name: 'Destino' }), 'Lisboa, Portugal')
@@ -68,12 +68,13 @@ describe('NewTripForm', () => {
         budgetCents: null,
       },
       null,
+      false,
     )
   })
 
   it('o nome acessível do botão de datas inclui o resumo escolhido', async () => {
     const user = userEvent.setup()
-    render(<NewTripForm onSubmit={vi.fn()} />)
+    render(<TripForm onSubmit={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: /Datas/ }))
     await user.click(screen.getByRole('button', { name: maio(3) }))
     await user.click(screen.getByRole('button', { name: maio(10) }))
@@ -82,7 +83,7 @@ describe('NewTripForm', () => {
 
   it('erro de data no envio leva o foco ao botão de datas', async () => {
     const user = userEvent.setup()
-    render(<NewTripForm onSubmit={vi.fn()} />)
+    render(<TripForm onSubmit={vi.fn()} />)
     await user.type(screen.getByLabelText('Título'), 'Férias')
     await user.type(screen.getByRole('combobox', { name: 'Destino' }), 'Lisboa')
     await user.click(screen.getByRole('button', { name: 'Criar viagem' }))
@@ -102,7 +103,7 @@ const PHOTO: UnsplashPhoto = {
   downloadLocation: 'https://api.unsplash.com/photos/p1/download',
 }
 
-describe('NewTripForm: download do Unsplash', () => {
+describe('TripForm: download do Unsplash', () => {
   function service(): UnsplashService & { trackDownload: ReturnType<typeof vi.fn> } {
     return {
       search: vi.fn(() =>
@@ -124,7 +125,7 @@ describe('NewTripForm: download do Unsplash', () => {
     const user = userEvent.setup()
     const unsplash = service()
     const onSubmit = vi.fn(() => Promise.resolve({ ok: true as const }))
-    render(<NewTripForm onSubmit={onSubmit} unsplash={unsplash} />)
+    render(<TripForm onSubmit={onSubmit} unsplash={unsplash} />)
     await chooseTwoPhotos(user)
     expect(unsplash.trackDownload).not.toHaveBeenCalled()
 
@@ -145,7 +146,7 @@ describe('NewTripForm: download do Unsplash', () => {
     const user = userEvent.setup()
     const unsplash = service()
     const onSubmit = vi.fn(() => Promise.resolve({ ok: false as const, message: 'Falhou.' }))
-    render(<NewTripForm onSubmit={onSubmit} unsplash={unsplash} />)
+    render(<TripForm onSubmit={onSubmit} unsplash={unsplash} />)
     await chooseTwoPhotos(user)
     await user.type(screen.getByLabelText('Título'), 'Férias')
     await user.type(screen.getByRole('combobox', { name: 'Destino' }), 'Lisboa')
@@ -158,5 +159,60 @@ describe('NewTripForm: download do Unsplash', () => {
       expect(onSubmit).toHaveBeenCalled()
     })
     expect(unsplash.trackDownload).not.toHaveBeenCalled()
+  })
+})
+
+describe('TripForm: edição', () => {
+  const EDIT_VALUES = {
+    title: 'Férias',
+    destination: 'Lisboa',
+    startDate: '2027-05-03',
+    endDate: '2027-05-10',
+    currency: 'EUR' as const,
+    budget: '',
+  }
+
+  it('mostra a capa atual; "Remover capa" envia removeCover = true', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn(() => Promise.resolve({ ok: true as const }))
+    render(
+      <TripForm
+        onSubmit={onSubmit}
+        defaultValues={EDIT_VALUES}
+        currentCover={{ kind: 'storage', url: 'https://cdn.example/c.webp', path: 'x/c.webp' }}
+        submitLabel="Salvar mudanças"
+      />,
+    )
+
+    expect(screen.getByRole('img', { name: 'Capa atual da viagem' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Remover capa' }))
+    expect(screen.getByText('A capa atual será removida ao salvar.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Salvar mudanças' }))
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1)
+    })
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ currency: 'EUR' }), null, true)
+  })
+
+  it('"Manter a capa" desfaz a remoção', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn(() => Promise.resolve({ ok: true as const }))
+    render(
+      <TripForm
+        onSubmit={onSubmit}
+        defaultValues={EDIT_VALUES}
+        currentCover={{ kind: 'storage', url: 'https://cdn.example/c.webp', path: 'x/c.webp' }}
+        submitLabel="Salvar mudanças"
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Remover capa' }))
+    await user.click(screen.getByRole('button', { name: 'Manter a capa' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar mudanças' }))
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1)
+    })
+    expect(onSubmit).toHaveBeenCalledWith(expect.anything(), null, false)
   })
 })

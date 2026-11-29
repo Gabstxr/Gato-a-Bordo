@@ -1,4 +1,4 @@
-import { ArrowUpRight, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Pencil, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { Illustration } from '@/components/illustration'
@@ -12,6 +12,7 @@ import {
   type TripModuleSlug,
 } from '@/features/trips/trip-modules'
 import { useTripOutlet } from '@/features/trips/trip-outlet-context'
+import { canEditTrip, useMyTripRole } from '@/features/trips/use-my-trip-role'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { formatDateRange, formatDuration, tripDurationDays } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
@@ -39,8 +40,10 @@ function NotebookIcon({ slug, icon: Icon }: { slug: TripModuleSlug; icon: Lucide
 }
 
 export function TripOverviewPage() {
-  const { trip } = useTripOutlet()
+  const { trip, isExample } = useTripOutlet()
   useDocumentTitle(trip.title)
+  const role = useMyTripRole(isExample ? null : trip.id)
+  const canEdit = role.status === 'ready' && canEditTrip(role.data)
 
   const days = tripDurationDays(trip.startDate, trip.endDate)
   const details = [
@@ -126,6 +129,15 @@ export function TripOverviewPage() {
             </div>
           ))}
         </dl>
+        {canEdit ? (
+          <Link
+            to="editar"
+            className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary-ink underline-offset-4 hover:underline"
+          >
+            <Pencil aria-hidden="true" className="size-4" />
+            Editar viagem
+          </Link>
+        ) : null}
       </section>
     </div>
   )

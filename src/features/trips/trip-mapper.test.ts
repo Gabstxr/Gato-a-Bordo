@@ -45,6 +45,7 @@ describe('mapTripRow', () => {
     ).toEqual({
       kind: 'storage',
       url: 'https://cdn.example/capa.webp',
+      path: 'x/cover.webp',
     })
     expect(mapTripRow(row())).not.toHaveProperty('cover')
   })

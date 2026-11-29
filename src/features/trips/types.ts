@@ -23,7 +23,9 @@ export interface Trip {
 
 /** Capa: arquivo no bucket `trip-covers` (URL assinada, temporária) ou foto do Unsplash. */
 export type TripCover =
-  { kind: 'storage'; url: string } | { kind: 'unsplash'; url: string; credit: PhotoCredit }
+  /** `path`: objeto no bucket (`<trip_id>/<arquivo>`), para trocar ou apagar a capa. */
+  | { kind: 'storage'; url: string; path: string }
+  | { kind: 'unsplash'; url: string; credit: PhotoCredit }
 
 /** Crédito obrigatório da foto do Unsplash (links já com UTM). */
 export interface PhotoCredit {
@@ -31,5 +33,5 @@ export interface PhotoCredit {
   url: string
 }
 
-/** Capa escolhida no formulário de nova viagem. */
+/** Capa escolhida no formulário da viagem. */
 export type CoverChoice = { kind: 'file'; file: File } | { kind: 'unsplash'; photo: UnsplashPhoto }

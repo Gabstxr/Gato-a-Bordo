@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useController, useForm } from 'react-hook-form'
 
+import { CoverImage } from '@/components/cover-image'
 import { FormAlert } from '@/components/form-alert'
 import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
@@ -20,25 +21,50 @@ import {
   type TripFormInput,
   type TripFormValues,
 } from './trip-form-schema'
-import type { CoverChoice } from './types'
+import type { CoverChoice, TripCover } from './types'
 
 /** `field: 'cover'` mostra a mensagem junto ao campo da capa em vez do alerta do formulário. */
-export type NewTripSubmitResult = { ok: true } | { ok: false; message: string; field?: 'cover' }
+export type TripFormSubmitResult = { ok: true } | { ok: false; message: string; field?: 'cover' }
 
-type NewTripFormProps = {
-  onSubmit: (values: TripFormValues, cover: CoverChoice | null) => Promise<NewTripSubmitResult>
+type TripFormProps = {
+  /**
+   * `cover`: capa nova escolhida (ou `null`). `removeCover`: na edição, tirar a capa atual sem
+   * pôr outra.
+   */
+  onSubmit: (
+    values: TripFormValues,
+    cover: CoverChoice | null,
+    removeCover: boolean,
+  ) => Promise<TripFormSubmitResult>
+  /** Valores iniciais (edição). Padrão: formulário vazio, moeda BRL. */
+  defaultValues?: TripFormInput
+  /** Capa que a viagem já tem (edição): aparece com a opção de remover. */
+  currentCover?: TripCover | undefined
+  submitLabel?: string
+  pendingLabel?: string
+  /** Dica sob o campo de moeda (ex.: na edição, quando ela trava). */
+  currencyHint?: string
   /** Serviço do Unsplash. Padrão: o real (ou `null` sem chave). */
   unsplash?: UnsplashService | null
 }
 
-/** Formulário de nova viagem. A gravação fica com quem o usa (`onSubmit`). */
-export function NewTripForm({ onSubmit, unsplash: unsplashProp }: NewTripFormProps) {
+/** Formulário de viagem (criar e editar). A gravação fica com quem o usa (`onSubmit`). */
+export function TripForm({
+  onSubmit,
+  unsplash: unsplashProp,
+  defaultValues = TRIP_FORM_DEFAULTS,
+  currentCover,
+  submitLabel = 'Criar viagem',
+  pendingLabel = 'Criando viagem…',
+  currencyHint,
+}: TripFormProps) {
   const [unsplash] = useState<UnsplashService | null>(() =>
     unsplashProp === undefined ? getUnsplashService() : unsplashProp,
   )
   const [cover, setCover] = useState<CoverChoice | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [coverError, setCoverError] = useState<string | null>(null)
+  const [removeCover, setRemoveCover] = useState(false)
   const {
     register,
     control,
@@ -46,7 +72,7 @@ export function NewTripForm({ onSubmit, unsplash: unsplashProp }: NewTripFormPro
     formState: { errors, isSubmitting },
   } = useForm<TripFormInput, unknown, TripFormValues>({
     resolver: zodResolver(tripFormSchema),
-    defaultValues: TRIP_FORM_DEFAULTS,
+    defaultValues,
   })
 
   const { field: destination } = useController({ name: 'destination', control })
@@ -56,7 +82,7 @@ export function NewTripForm({ onSubmit, unsplash: unsplashProp }: NewTripFormPro
   const submit = handleSubmit(async (values) => {
     setFormError(null)
     setCoverError(null)
-    const result = await onSubmit(values, cover)
+    const result = await onSubmit(values, cover, removeCover && cover === null)
     if (!result.ok) {
       if (result.field === 'cover') setCoverError(result.message)
       else setFormError(result.message)
@@ -121,7 +147,12 @@ export function NewTripForm({ onSubmit, unsplash: unsplashProp }: NewTripFormPro
       </FormField>
 
       <div className="grid gap-6 sm:grid-cols-2">
-        <FormField id="viagem-moeda" label="Moeda" error={errors.currency?.message}>
+        <FormField
+          id="viagem-moeda"
+          label="Moeda"
+          hint={currencyHint}
+          error={errors.currency?.message}
+        >
           {(control) => (
             <NativeSelect {...control} {...register('currency')}>
               {TRIP_CURRENCIES.map((currency) => (
@@ -151,6 +182,35 @@ export function NewTripForm({ onSubmit, unsplash: unsplashProp }: NewTripFormPro
         </FormField>
       </div>
 
+      {currentCover && cover === null ? (
+        <div className="flex flex-wrap items-center gap-4">
+          {removeCover ? (
+            <p className="text-sm text-muted-foreground">A capa atual será removida ao salvar.</p>
+          ) : (
+            <div className="w-40">
+              <p className="text-sm font-medium">Capa atual</p>
+              <CoverImage
+                src={currentCover.url}
+                credit={currentCover.kind === 'unsplash' ? currentCover.credit : undefined}
+                alt="Capa atual da viagem"
+                ratio="16/9"
+                className="mt-2 rounded-md"
+              />
+            </div>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={() => {
+              setRemoveCover((current) => !current)
+            }}
+          >
+            {removeCover ? 'Manter a capa' : 'Remover capa'}
+          </Button>
+        </div>
+      ) : null}
+
       <CoverPicker
         value={cover}
         onChange={(next) => {
@@ -164,7 +224,7 @@ export function NewTripForm({ onSubmit, unsplash: unsplashProp }: NewTripFormPro
 
       <div className="mt-2 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <Button type="submit" size="lg" disabled={isSubmitting} className="w-full sm:w-auto">
-          {isSubmitting ? 'Criando viagem…' : 'Criar viagem'}
+          {isSubmitting ? pendingLabel : submitLabel}
         </Button>
       </div>
     </form>

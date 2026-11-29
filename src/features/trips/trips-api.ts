@@ -8,7 +8,7 @@ import type { Database } from '@/types/database'
 import { mapTripRow, mapTripRows, type TripRow } from './trip-mapper'
 import type { TripFormValues } from './trip-form-schema'
 import { COVER_MAX_BYTES, coverExtension } from './cover-file'
-import type { CoverChoice, Trip } from './types'
+import type { CoverChoice, Trip, TripCover } from './types'
 
 export const TRIP_COVERS_BUCKET = 'trip-covers'
 /** Validade das URLs assinadas das capas (segundos). */
@@ -143,13 +143,20 @@ export const COVER_FAILURE_MESSAGES: Record<CoverFailureCode, string> = {
   failed: 'A foto não subiu. A viagem foi salva com a capa desenhada.',
 }
 
-/** Mensagem do campo da capa quando a imagem é recusada na preparação (antes de criar a viagem). */
-export const COVER_REJECTED_MESSAGES: Record<SanitizeFailureReason, string> = {
+/**
+ * Mensagem do campo da capa quando a imagem é recusada na preparação (antes de gravar nada).
+ * `outcome`: o que não aconteceu, dito pela tela (ex.: "A viagem não foi criada.").
+ */
+export function coverRejectedMessage(reason: SanitizeFailureReason, outcome: string): string {
+  const message = COVER_REJECTED_MESSAGES[reason]
+  return reason === 'unsupported_type' ? message : `${message} ${outcome}`
+}
+
+const COVER_REJECTED_MESSAGES: Record<SanitizeFailureReason, string> = {
   unsupported_type: 'Escolha uma imagem JPEG, PNG ou WebP.',
-  type_mismatch: 'Este arquivo não é a imagem que parece. Escolha outra. A viagem não foi criada.',
-  reencode_failed:
-    'Não deu para usar a imagem. Tente outra ou tire a capa. A viagem não foi criada.',
-  too_large: 'A imagem passou de 5 MB. Escolha uma menor. A viagem não foi criada.',
+  type_mismatch: 'Este arquivo não é a imagem que parece. Escolha outra.',
+  reencode_failed: 'Não deu para usar a imagem. Tente outra ou tire a capa.',
+  too_large: 'A imagem passou de 5 MB. Escolha uma menor.',
 }
 
 export type CreateTripResult =
@@ -224,6 +231,132 @@ export async function createTrip(
     : { ok: true, tripId, coverUploadFailed: true, coverFailure }
 }
 
+/** Papel do usuário na viagem, ou `null` se não é membro. */
+export async function fetchMyTripRole(
+  client: TripbookClient,
+  tripId: string,
+  userId: string,
+): Promise<Database['public']['Enums']['trip_role'] | null> {
+  const { data, error } = await client
+    .from('trip_members')
+    .select('role')
+    .eq('trip_id', tripId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) throw new Error('Falha ao buscar seu papel na viagem', { cause: error })
+  return data?.role ?? null
+}
+
+/** O que fazer com a capa ao salvar a edição. */
+export type CoverChange =
+  { kind: 'keep' } | { kind: 'remove' } | { kind: 'replace'; choice: CoverChoice }
+
+export type UpdateTripCode = 'currency_locked' | 'not_editor'
+
+export const UPDATE_TRIP_MESSAGES: Record<UpdateTripCode, string> = {
+  currency_locked: 'A moeda não muda depois que a viagem tem despesas ou pagamentos.',
+  not_editor: 'Você não pode mais editar esta viagem. Só o dono ou um editor muda os dados.',
+}
+
+export type UpdateTripResult =
+  | { ok: true; coverUploadFailed: boolean; coverFailure?: CoverFailureCode }
+  | { ok: false; reason: FailureReason; code?: UpdateTripCode }
+  | { ok: false; reason: 'cover_rejected'; cover: SanitizeFailureReason }
+
+/**
+ * Salva a edição da viagem (owner/editor; a RLS e o GRANT de coluna conferem).
+ * - Trocar a moeda com despesa ou acerto é recusado pelo banco (`currency_locked`).
+ * - Capa nova de arquivo: sanitizada antes (recusada = nada muda), enviada para um nome novo na
+ *   pasta da viagem e só então ligada; a anterior é apagada do Storage depois.
+ * - Capa do Unsplash ou "remover": grava junto dos campos e apaga o arquivo anterior, se havia.
+ * Falha ao enviar a capa não desfaz os campos já salvos (`coverUploadFailed`).
+ */
+export async function updateTrip(
+  client: TripbookClient,
+  trip: Pick<Trip, 'id' | 'cover'>,
+  values: TripFormValues,
+  coverChange: CoverChange,
+): Promise<UpdateTripResult> {
+  let coverFile: File | null = null
+  if (coverChange.kind === 'replace' && coverChange.choice.kind === 'file') {
+    const sanitized = await sanitizeImage(coverChange.choice.file, { maxBytes: COVER_MAX_BYTES })
+    if (!sanitized.ok) return { ok: false, reason: 'cover_rejected', cover: sanitized.reason }
+    coverFile = sanitized.file
+  }
+
+  const fields: TripUpdate = {
+    title: values.title,
+    destination: values.destination,
+    start_date: values.startDate,
+    end_date: values.endDate,
+    currency: values.currency,
+    budget_cents: values.budgetCents,
+  }
+  const unsplash =
+    coverChange.kind === 'replace' && coverChange.choice.kind === 'unsplash'
+      ? coverChange.choice.photo
+      : null
+  if (unsplash) {
+    Object.assign(fields, {
+      cover_path: null,
+      cover_url: unsplash.imageUrl,
+      cover_credit_name: unsplash.photographerName,
+      cover_credit_url: unsplash.photographerUrl,
+    } satisfies TripUpdate)
+  } else if (coverChange.kind === 'remove') {
+    Object.assign(fields, {
+      cover_path: null,
+      cover_url: null,
+      cover_credit_name: null,
+      cover_credit_url: null,
+    } satisfies TripUpdate)
+  }
+
+  try {
+    const { data, error, status } = await client
+      .from('trips')
+      .update(fields)
+      .eq('id', trip.id)
+      .select('id')
+    if (error) {
+      reportError(error, 'trips:update')
+      const reason = failureReasonFromStatus(status)
+      return error.message?.trim() === 'currency_locked'
+        ? { ok: false, reason, code: 'currency_locked' }
+        : { ok: false, reason }
+    }
+    // Sem linha de volta: a RLS escondeu (não é mais owner/editor ou saiu da viagem).
+    if (data.length === 0) return { ok: false, reason: 'server', code: 'not_editor' }
+  } catch (error) {
+    reportError(error, 'trips:update')
+    return { ok: false, reason: 'network' }
+  }
+
+  const oldPath = storagePath(trip.cover)
+  if (coverFile) {
+    const failure = await uploadCover(client, trip.id, coverFile, `cover-${String(Date.now())}`)
+    if (failure !== null) return { ok: true, coverUploadFailed: true, coverFailure: failure }
+    if (oldPath) await removeCoverObject(client, oldPath)
+  } else if (oldPath && (unsplash || coverChange.kind === 'remove')) {
+    await removeCoverObject(client, oldPath)
+  }
+  return { ok: true, coverUploadFailed: false }
+}
+
+function storagePath(cover: TripCover | undefined): string | null {
+  return cover?.kind === 'storage' ? cover.path : null
+}
+
+/** Apaga um arquivo de capa que deixou de ser usado. Falha só é registrada (objeto órfão). */
+async function removeCoverObject(client: TripbookClient, path: string): Promise<void> {
+  try {
+    const { error } = await client.storage.from(TRIP_COVERS_BUCKET).remove([path])
+    if (error) reportError(error, 'trips:cover-remove-old')
+  } catch (error) {
+    reportError(error, 'trips:cover-remove-old')
+  }
+}
+
 /** 23505 na chave primária de `trips`: o id já foi gravado (reenvio da mesma criação). */
 function isTripPkeyConflict(error: { code?: string; message?: string }): boolean {
   return error.code === '23505' && (error.message ?? '').includes('trips_pkey')
@@ -237,11 +370,12 @@ async function uploadCover(
   client: TripbookClient,
   tripId: string,
   cover: File,
+  name = 'cover',
 ): Promise<CoverFailureCode | null> {
   const extension = coverExtension(cover)
   if (!extension) return 'invalid_image'
   // O id em minúsculas (como `crypto.randomUUID()` gera e o banco devolve): a constraint exige `<id>/`.
-  const path = `${tripId}/cover.${extension}`
+  const path = `${tripId}/${name}.${extension}`
   const bucket = client.storage.from(TRIP_COVERS_BUCKET)
 
   try {
@@ -258,7 +392,13 @@ async function uploadCover(
   }
 
   try {
-    const update: TripUpdate = { cover_path: path }
+    // Exclusiva com a foto do Unsplash (CHECK no banco): limpa as colunas dela junto.
+    const update: TripUpdate = {
+      cover_path: path,
+      cover_url: null,
+      cover_credit_name: null,
+      cover_credit_url: null,
+    }
     const { error } = await client.from('trips').update(update).eq('id', tripId)
     if (!error) return null
     reportError(error, 'trips:cover-path')

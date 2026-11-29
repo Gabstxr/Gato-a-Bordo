@@ -27,6 +27,10 @@ Regras do app que valem para várias telas. Visual e componentes: [design-system
 - **Alterar senha (Conta):** `changePassword` confere a senha atual com `signInWithPassword` e depois chama `updateUser`. Erros novos traduzidos: `same_password`, `reauthentication_needed`, `session_not_found`.
 - **Convite pendente no navegador:** risco aceito em 28/11/2026 (PENDENCIAS 2.3 e 4.12).
 
+## Editar viagem
+
+- `/viagens/:id/editar` usa o `TripForm` com `defaultValues`, `currentCover` e textos próprios; `onSubmit` recebe `(values, cover, removeCover)`. O papel vem de `useMyTripRole` (owner/editor editam; a RLS confere de novo). `updateTrip` grava os campos e troca a capa: arquivo novo vai para um nome novo (`cover-<timestamp>`) e o antigo só é apagado depois de ligado o novo. `TripCover` do Storage guarda o `path` para isso. Trocar a moeda com despesa ou pagamento volta `currency_locked`.
+
 ## Roteiro (ordem dos itens)
 
 - Roteiro: ao criar ou mudar dia/horário, só o item salvo é encaixado na ordem cronológica (`planDayOrder`); "Ordenar por horário" ordena o dia inteiro.

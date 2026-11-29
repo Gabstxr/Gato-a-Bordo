@@ -11,7 +11,7 @@
   - 2.2, 2.4 e 2.5 decididos (item 4.5).
   - 3.6 validado no app (item 4.7).
 - **Abertos:**
-  - Pendências confirmadas: 1.2 (falta aplicar a migration `20261205000001`, item 4.10), 1.3, 1.4, 1.6, 1.8, 1.9, 1.10 (excluir conta) e 1.11 (editar viagem). Fechados em 28/11/2026: 1.5 (item 4.9) e 1.7 (item 4.11).
+  - Pendências confirmadas: 1.3, 1.4, 1.6, 1.8, 1.9, 1.10 (excluir conta). Fechados em 28/11/2026: 1.2 (item 4.10), 1.5 (item 4.9), 1.7 (item 4.11) e 1.11 (item 4.14).
   - Decisões do produto: nenhuma aberta. 2.1, 2.3 e 2.6 a 2.10 decididas em 28/11/2026 (item 4.12); 2.9 e 2.10 (senha) implementadas (item 4.13).
   - Verificações: 3.2 a 3.4 e 3.8 (3.1 e 3.5 concluídos em 28/11/2026).
 - **Fechados nesta data:**
@@ -48,7 +48,7 @@ Concluído em 27/11/2026 (commit `6a75040`; migration `20261203000001` aplicada)
 
 ### 1.2 Criação de viagem não é idempotente
 
-Implementado em 28/11/2026 (migration `20261205000001`, **ainda não aplicada**). Ver o item 4.10. Falta aplicar a migration no projeto ligado e, depois, publicar o frontend.
+Concluído em 28/11/2026: migration `20261205000001` aplicada no projeto ligado e frontend publicado em `https://gatoabordo.netlify.app`. Ver o item 4.10.
 
 ### 1.3 Testes de concorrência com duas conexões
 
@@ -137,13 +137,6 @@ Concluído em 28/11/2026. Ver o item 4.11.
 - **Dependências:** migration nova (trocar os `ON DELETE RESTRICT` que impedem, ou manter a linha de `auth.users`/`profiles` anonimizada), Edge Function e deploy dela pelo usuário.
 - **Concluído quando:** a pessoa exclui a conta nos casos "criou viagem com outros", "viagem só dela" e "tem histórico financeiro"; os saldos dos outros não mudam; há testes de RLS/RPC no PGlite e da tela.
 
-### 1.11 Tela de editar viagem (decisão 2.7)
-
-- **Descrição:** owner e editor editam nome, destino, datas, orçamento e capa. A moeda só muda enquanto não houver despesa (`currency_locked` já traduzido).
-- **Módulo:** Viagens (frontend; o banco já permite).
-- **Prioridade:** média.
-- **Concluído quando:** a tela tem estados de carregando, erro e sucesso, trata `currency_locked`, e há testes.
-
 ---
 
 ## 2. Precisa de decisão do produto
@@ -174,7 +167,7 @@ Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12)
 
 ### 2.7 Tela de editar viagem
 
-Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). A tela será feita: item 1.11.
+Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Implementada em 28/11/2026: item 4.14.
 
 ### 2.8 Escrita do avatar
 
@@ -398,7 +391,7 @@ Itens com evidência registrada. A coluna "Validação" diz o que foi verificado
   - `src/pages/new-trip-page.test.tsx`: dois envios na mesma tela mandam o mesmo id.
   - `npm test`: 1766 testes passaram, em 108 arquivos. `npm run typecheck`, `npm run lint` e `npm run format:check`: sem erros.
 - **Não verificado:**
-  - A migration não foi aplicada no projeto ligado (`db push` exige autorização do usuário). **Aplicar antes de publicar o frontend**: sem ela, o INSERT com `id` dá `42501 permission denied`.
+  - ~~Migration não aplicada~~: o usuário aplicou com `npx supabase db push --remote` em 28/11/2026 (informado no chat; a saída do comando não foi registrada).
   - Corrida real entre dois envios simultâneos do mesmo id (o PGlite tem uma conexão só). Ver o item 1.3.
   - Não conferido no navegador.
 
@@ -428,7 +421,7 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 - **2.1 Excluir conta:** excluir de verdade o login e anonimizar o que outros usam. Viagens passam para o membro mais antigo; viagem só da pessoa é apagada; o histórico financeiro fica com o perfil anonimizado. Motivo: a LGPD pede a exclusão, e apagar despesas mudaria os saldos dos outros. Implementação: item 1.10.
 - **2.3 Convite no navegador:** risco aceito. O token fica só 1 hora, sai no logout e no `SIGNED_OUT`, e é preciso estar no mesmo navegador. Trocar por `sessionStorage` quebraria a volta pela confirmação de e-mail, que abre outra aba.
 - **2.6 Chave do Unsplash:** risco aceito por enquanto. A chave de acesso do Unsplash é pública por natureza (só lê fotos) e o pior caso é esgotar a cota; o proxy entra se isso acontecer.
-- **2.7 Editar viagem:** fazer a tela (item 1.11).
+- **2.7 Editar viagem:** fazer a tela (feita: item 4.14).
 - **2.8 Avatar:** sem avatar por enquanto; o app usa nomes e iniciais, e os gatos são a identidade visual.
 - **2.9 Esqueci a senha:** link por e-mail do Supabase Auth (PKCE), aberto no mesmo navegador do pedido; a resposta nunca diz se o e-mail tem conta; a página do link só libera o formulário com o evento `PASSWORD_RECOVERY`.
 - **2.10 Alterar senha:** na Conta, pedindo a senha atual antes de trocar, para quem pega o aparelho com a sessão aberta não conseguir.
@@ -439,3 +432,12 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 - **Validação local (28/11/2026):** `src/features/auth/password-flows.test.tsx` cobre pedido do link com `redirectTo`, senha atual errada, "mesma senha", recusa sem `PASSWORD_RECOVERY`, liberação e fechamento da recuperação, formulário e as duas páginas.
 - **Depende do usuário no painel do Supabase:** `/redefinir-senha` (local e produção) nas Redirect URLs, Site URL, modelo de e-mail "Reset Password" em português e SMTP próprio. Sem isso, o e-mail não sai ou o link volta para a Site URL.
 - **Não verificado:** envio real do e-mail e o link no projeto ligado.
+
+### 4.14 Editar viagem (antigo 1.11)
+
+- **Tela:** `/viagens/:id/editar` (`src/pages/trip-edit-page.tsx`), com link "Editar viagem" em "Sobre a viagem" na visão geral só para owner e editor (`useMyTripRole`, `canEditTrip`). Reusa o formulário de criação (`TripForm`, antes `NewTripForm`) com valores iniciais, a capa atual e "Remover capa".
+- **Estados:** viagem de exemplo (não edita), carregando o papel, erro com "Tentar de novo", viewer (explica que não pode), formulário; erros de rede, servidor, `currency_locked` e `not_editor` (o update voltou sem linha: perdeu o papel) aparecem no formulário.
+- **Capa:** `updateTrip` em `trips-api.ts`. Arquivo novo: sanitizado antes de salvar (recusado = nada muda, mensagem via `coverRejectedMessage`), enviado como `<id>/cover-<timestamp>.<ext>`, ligado e só então o antigo é apagado. Unsplash ou remover: grava junto dos campos e apaga o arquivo antigo. Falha no envio: os campos ficam salvos, a capa anterior continua e a tela fica na edição com o aviso no campo da capa (salvar de novo tenta a capa outra vez). A capa atual do Unsplash aparece com o crédito.
+- **Revisão (code-reviewer, 28/11/2026):** corrigidos o aviso de falha da capa que se perdia ao voltar ao layout, as mensagens "A viagem não foi criada." na edição, o crédito do Unsplash na capa atual e o erro sem saída quando o papel foi perdido. Riscos aceitos: moeda fora da lista vira BRL no formulário (só dado legado); se a URL assinada falha, a edição não vê a capa do Storage (trocar deixa o objeto antigo órfão); o caminho antigo vem do snapshot da viagem (edição simultânea pode deixar órfão); o papel não recarrega em tempo real (o banco confere ao salvar).
+- **Validação local (28/11/2026):** `tsc -b`, `oxlint`, `prettier --check .`, `vitest run` e `npm run build` passaram (112 arquivos, 1808 testes). Testes em `trips-api.test.ts` (`updateTrip`), `trip-form.test.tsx` (edição), `src/pages/trip-edit-page.test.tsx` e `src/pages/trip-overview-page.test.tsx` (link).
+- **Não verificado:** no navegador e no projeto ligado (RLS e GRANT de coluna já cobrem o update; o limite de 20 objetos por pasta conta cada troca de capa).
