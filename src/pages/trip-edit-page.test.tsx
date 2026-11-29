@@ -35,6 +35,7 @@ function renderPage(routes: FakeRoute[], isExample = false) {
   const fetch = fakeFetch(routes)
   const router = createMemoryRouter(
     [
+      { path: 'viagens', element: <p>Lista de viagens</p> },
       {
         path: 'viagens/:tripId',
         element: <Outlet context={{ trip: TRIP, isExample }} />,
@@ -174,5 +175,61 @@ describe('TripEditPage', () => {
     await screen.findByLabelText('Título')
     await user.click(screen.getByRole('button', { name: 'Salvar mudanças' }))
     expect(await screen.findByText(/Você não pode mais editar esta viagem/)).toBeInTheDocument()
+  })
+
+  it('editor não vê "Excluir viagem"', async () => {
+    renderPage([role('editor')])
+    await screen.findByLabelText('Título')
+    expect(screen.queryByRole('button', { name: /Excluir viagem/ })).not.toBeInTheDocument()
+  })
+
+  it('dono exclui a viagem digitando o nome: chama a função e volta para Viagens', async () => {
+    const fetch = renderPage([
+      role('owner'),
+      {
+        method: 'POST',
+        path: '/functions/v1/delete-trip',
+        respond: { status: 200, body: { deleted: true } },
+      },
+    ])
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Excluir viagem…' }))
+    expect(screen.getByLabelText('Nome da viagem')).toHaveFocus()
+
+    await user.type(screen.getByLabelText('Nome da viagem'), 'Outra')
+    await user.click(screen.getByRole('button', { name: 'Excluir viagem' }))
+    expect(screen.getByText(/Digite o nome da viagem exatamente/)).toBeInTheDocument()
+    expect(calledRoutes(fetch)).not.toContain('POST /functions/v1/delete-trip')
+
+    await user.clear(screen.getByLabelText('Nome da viagem'))
+    await user.type(screen.getByLabelText('Nome da viagem'), 'Férias')
+    await user.click(screen.getByRole('button', { name: 'Excluir viagem' }))
+
+    expect(await screen.findByText('Lista de viagens')).toBeInTheDocument()
+    const call = fetch.mock.calls.find(([input]) =>
+      String(input).includes('/functions/v1/delete-trip'),
+    )
+    const body: unknown = JSON.parse(String(call?.[1]?.body))
+    expect(body).toEqual({ trip_id: TRIP_ID })
+  })
+
+  it('função responde 404 (não é mais dono): explica e fica na edição', async () => {
+    renderPage([
+      role('owner'),
+      {
+        method: 'POST',
+        path: '/functions/v1/delete-trip',
+        respond: { status: 404, body: { error: 'trip_not_found' } },
+      },
+    ])
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Excluir viagem…' }))
+    await user.type(screen.getByLabelText('Nome da viagem'), 'Férias')
+    await user.click(screen.getByRole('button', { name: 'Excluir viagem' }))
+
+    expect(
+      await screen.findByText('Esta viagem já não existe ou só o dono pode excluí-la.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Lista de viagens')).not.toBeInTheDocument()
   })
 })

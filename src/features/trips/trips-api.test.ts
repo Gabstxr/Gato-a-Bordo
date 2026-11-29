@@ -5,7 +5,7 @@ import { calledRoutes, fakeFetch, type FakeRoute } from '@/test/fake-fetch'
 import { testClient } from '@/test/fake-auth'
 
 import type { TripFormValues } from './trip-form-schema'
-import { createTrip, updateTrip } from './trips-api'
+import { createTrip, deleteTrip, updateTrip } from './trips-api'
 
 const TRIP_ID = '6f1c2b1e-1d2a-4c3b-8a4e-0123456789ab'
 
@@ -231,13 +231,16 @@ describe('createTrip', () => {
     })
   })
 
-  it('too_many_cover_uploads no Storage vira motivo próprio', async () => {
+  it.each([
+    ['com o código no texto', 'too_many_cover_uploads'],
+    ['como o Storage real devolve', 'database error, code: P0001'],
+  ])('too_many_cover_uploads no Storage vira motivo próprio (%s)', async (_label, message) => {
     const fetch = fakeFetch([
       INSERT_OK,
       {
         method: 'POST',
         path: `/storage/v1/object/trip-covers/${TRIP_ID}/cover.webp`,
-        respond: { status: 400, body: { message: 'too_many_cover_uploads' } },
+        respond: { status: 400, body: { statusCode: '500', error: 'Internal', message } },
       },
     ])
     const result = await createTrip(testClient(fetch), TRIP_ID, VALUES, {
@@ -677,5 +680,32 @@ describe('updateTrip', () => {
     })
     expect(result).toMatchObject({ ok: false, reason: 'cover_rejected' })
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('deleteTrip', () => {
+  const FUNCTION_PATH = '/functions/v1/delete-trip'
+
+  it('200: ok e envia só o trip_id', async () => {
+    const fetch = fakeFetch([
+      { method: 'POST', path: FUNCTION_PATH, respond: { status: 200, body: { deleted: true } } },
+    ])
+    expect(await deleteTrip(testClient(fetch), TRIP_ID)).toEqual({ ok: true })
+    expect(bodyOf(fetch, 0)).toEqual({ trip_id: TRIP_ID })
+  })
+
+  it.each([
+    ['404 trip_not_found da função', 404, { error: 'trip_not_found' }, 'not_owner'],
+    ['404 do gateway (função não publicada)', 404, { message: 'Function not found' }, 'server'],
+    ['401 (sessão expirada)', 401, { error: 'not_authenticated' }, 'server'],
+    ['500', 500, { error: 'server_error' }, 'server'],
+  ])('%s', async (_label, status, body, reason) => {
+    const fetch = fakeFetch([{ method: 'POST', path: FUNCTION_PATH, respond: { status, body } }])
+    expect(await deleteTrip(testClient(fetch), TRIP_ID)).toEqual({ ok: false, reason })
+  })
+
+  it('sem rede: network', async () => {
+    const fetch = fakeFetch([{ method: 'POST', path: FUNCTION_PATH, respond: 'network-error' }])
+    expect(await deleteTrip(testClient(fetch), TRIP_ID)).toEqual({ ok: false, reason: 'network' })
   })
 })

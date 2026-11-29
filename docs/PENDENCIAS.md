@@ -11,9 +11,9 @@
   - 2.2, 2.4 e 2.5 decididos (item 4.5).
   - 3.6 validado no app (item 4.7).
 - **Abertos:**
-  - Pendências confirmadas: 1.3, 1.6, 1.8, 1.9, 1.10 (excluir conta: implementado em 28/11/2026, falta o usuário aplicar; item 4.15). Fechados em 28/11/2026: 1.2 (item 4.10), 1.5 (item 4.9), 1.4 (validado; ver o item), 1.7 (item 4.11) e 1.11 (item 4.14).
+  - Pendências confirmadas: 1.6 (falta publicar a função), 1.8, 1.9, 1.10 (excluir conta: implementado em 28/11/2026, falta o usuário aplicar; item 4.15). Fechados em 28/11/2026: 1.2 (item 4.10), 1.3 (29/11/2026), 1.5 (item 4.9), 1.4 (validado; ver o item), 1.7 (item 4.11) e 1.11 (item 4.14).
   - Decisões do produto: nenhuma aberta. 2.1, 2.3 e 2.6 a 2.10 decididas em 28/11/2026 (item 4.12); 2.9 e 2.10 (senha) implementadas (item 4.13).
-  - Verificações: 3.2, 3.3 e 3.8 (3.1, 3.4 e 3.5 concluídos em 28/11/2026).
+  - Verificações: 3.2 (3.1, 3.4 e 3.5 concluídos em 28/11/2026; 3.3 e 3.8 em 29/11/2026, no Supabase local).
 - **Fechados nesta data:**
   - 1.1, implementado e validado.
   - 2.2, 2.4 e 2.5, decididos.
@@ -52,26 +52,19 @@ Concluído em 28/11/2026: migration `20261205000001` aplicada no projeto ligado 
 
 ### 1.3 Testes de concorrência com duas conexões
 
-- **Descrição:** as travas de `accept_trip_invite` (`FOR UPDATE`) e de `create_expense`/`update_expense` (`FOR SHARE` ao reler o papel) só foram verificadas pela leitura do código. O mesmo vale para os limites do endurecimento de segurança e para a corrida de dois `create_expense` com o mesmo `p_expense_id` (caminho `unique_violation` em `expenses_pkey`, item 4.8). O PGlite tem uma conexão só.
-- **Módulo:** Banco (convites, Financeiro, limites).
-- **Prioridade:** média.
-- **Dependências:**
-  - Postgres local do Supabase CLI, que exige Docker (não instalado nesta máquina).
-  - Alternativa: um Postgres com duas conexões reais.
-- **Origem:**
-  - `docs/banco.md`: "Concorrência real no aceite" e o fim de "Endurecimento de segurança".
-  - `docs/financeiro.md`: o parágrafo sobre `create_expense`/`update_expense`.
-  - `docs/arquivo/HISTORICO-CONVERSA.md`, seções 2 e 3.
-- **Concluído quando:**
-  - Há testes com duas conexões simultâneas.
-  - Aceite duplo do mesmo convite: só um aceite vale.
-  - Troca de papel durante `create_expense`/`update_expense`: a escrita respeita o papel relido.
-  - Os testes rodam por um comando documentado e a saída foi registrada.
+**Concluído em 29/11/2026.** `supabase/local-tests/concurrency.test.ts` roda no Postgres do Supabase local com duas conexões reais (pacote `postgres`). Cada cenário segura uma transação aberta, confirma pelo `pg_stat_activity` que a outra conexão ficou esperando a trava e só então faz o commit:
+
+- aceite duplo do mesmo convite por duas pessoas: só o primeiro vale, o segundo recebe `invite_used`;
+- editor rebaixado a viewer enquanto cria ou edita a despesa: a escrita espera e é recusada (`not_trip_editor`), nada é gravado;
+- despesa sendo criada enquanto o owner rebaixa o editor: o rebaixamento espera e a despesa fica gravada;
+- duas chamadas de `create_expense` com o mesmo `p_expense_id`: uma despesa só e o mesmo id nas duas; com dados diferentes, a segunda recebe `expense_already_saved`.
+
+Comando: `npm run test:db-local` (Docker Desktop aberto e `npx supabase start`; config em `vitest.local-db.config.ts`, fora do `npm test`). Os 6 cenários passaram em todas as 6 execuções feitas.
 
 ### 1.4 Testes E2E (Playwright)
 
 - **Situação (28/11/2026):** validado. Com Docker Desktop 29.9.3 e Supabase CLI 3.4.0 (`npx supabase start`, migrations aplicadas no banco local), `npm run test:e2e` passou: 7 de 7 (cerca de 40 s). Sem Supabase local, os testes pulam com o motivo.
-- **Observado:** num dos testes de viagens o vite registrou `[Gato a Bordo] trips:list Error: Falha ao buscar viagens` sem o teste falhar (provável busca cortada na troca de página); não investigado.
+- **Observado:** em algumas execuções o vite registra `trips:list` ou `trips:my-role` "Falha ao buscar…" sem o teste falhar. Aparece no fim de um teste, quando o Playwright fecha a página com uma busca em andamento; não se repetiu em três execuções seguidas e não afeta o usuário.
 - **Módulo:** Qualidade (todos os fluxos).
 - **Prioridade:** alta. A estratégia de testes do `CLAUDE.md` exige E2E.
 - **O que cobre:**
@@ -97,18 +90,13 @@ Concluído em 28/11/2026. Ver o item 4.9.
 
 ### 1.6 Arquivos órfãos no Storage
 
-- **Descrição:** ao apagar uma viagem, a capa continua no bucket `trip-covers`. No Diário, órfãos sem limpeza automática são um risco aceito.
-- **Módulo:** Banco (Storage).
-- **Prioridade:** baixa.
-- **Dependências:**
-  - Edge Function ou job com `service_role`, sempre fora do frontend.
-  - Decisão de infraestrutura sobre onde roda.
-- **Origem:**
-  - `docs/banco.md`: "Capas órfãs" e "Diário" (risco aceito).
-  - `docs/arquivo/HISTORICO-CONVERSA.md`, seção 3.
-- **Concluído quando:**
-  - Apagar uma viagem remove a pasta `<trip_id>/` de `trip-covers` (e de `trip-journal`, se incluída), sem depender do navegador.
-  - Há teste ou conferência no projeto real registrada.
+- **Estado (29/11/2026):** implementado e testado localmente. **Falta o usuário** publicar a função `delete-trip` (passo abaixo) e o frontend.
+- **O que mudou:** a tela "Editar viagem" ganhou "Excluir viagem" (só o dono, confirmando com o nome da viagem). O app chama a Edge Function `supabase/functions/delete-trip`, que apaga a viagem **com o token do usuário** (a RLS `trips_delete_owner` exige owner; senão, 404) e depois apaga as pastas `<trip_id>/` de `trip-covers` e `trip-journal` com `service_role`, no servidor. A limpeza fica em `supabase/functions/_shared/trip-files.ts`, a mesma do `delete-account`.
+- **Ordem:** a função responde assim que a viagem some e apaga os arquivos depois da resposta (`EdgeRuntime.waitUntil`), para a tela não esperar o Storage. 404 só vira "já não existe ou só o dono pode excluí-la" quando o corpo é `trip_not_found`; outro 404 (função não publicada) é erro genérico.
+- **Revisão (code-reviewer, 29/11/2026):** nada Crítico nem Alto. Corrigidos os Médios (404 do gateway confundido com "não é dono", espera pela limpeza do Storage antes de responder, falta de teste de `deleteTrip`) e os Baixos de foco, Unicode na confirmação, saída sem JSON do `supabase status` e detecção da função servida. Ficaram: código repetido entre as duas funções e entre as telas de exclusão, e CORS `*` (auth por Bearer).
+- **Risco aceito:** a política de DELETE direto em `trips` continua (os testes de cascade a usam). Um owner que apague a viagem pela API, sem o app, deixa os arquivos; ninguém os lê, porque as políticas do Storage exigem ser membro.
+- **Testes:** `supabase/tests/delete-trip-function.test.ts` (regras do handler), `src/pages/trip-edit-page.test.tsx` (dono, editor, confirmação, 404) e `supabase/local-tests/delete-trip-function.test.ts` (função servida no Supabase local: o editor recebe 404; a dona apaga a viagem e a capa some do Storage).
+- **Passo do usuário:** `npx supabase functions deploy delete-trip`; no painel (Edge Functions › delete-trip), "Verify JWT" ligado. Depois, publicar o frontend.
 
 ### 1.7 Bundle principal acima de 500 kB
 
@@ -220,14 +208,13 @@ Concluído em 28/11/2026: o usuário mostrou Realtime → Settings com "Allow pu
 
 ### 3.3 Autorização do servidor Realtime real
 
-- **Descrição:** os testes usam um stub de `realtime`. O documento diz que o comportamento real do servidor ainda precisa ser conferido.
-  - O caso positivo foi testado no navegador em 26/11/2026: duas abas, mudança em cerca de 1,5 s.
-  - Os casos negativos não foram conferidos: anon, não membro e ex-membro não podem receber.
-- **Módulo:** Tempo real.
-- **Prioridade:** alta.
-- **Dependências:** Supabase local (Docker) ou o projeto real com dois usuários de teste.
-- **Origem:** `docs/tempo-real.md`, "Testes" e "Risco residual".
-- **Concluído quando:** está registrado que um não membro e um anon não recebem broadcasts de `trip:<id>`, com data e método.
+**Concluído em 29/11/2026, no Supabase local.** `supabase/local-tests/realtime-auth.test.ts` usa o `supabase-js` de verdade, com login pelo Auth local e o broadcast disparado pelo trigger, no canal privado `trip:<id>`:
+
+- a dona e um membro entram (`SUBSCRIBED`) e recebem o aviso de `trips`;
+- um não membro e um anon não entram e não recebem nada;
+- o membro removido, ainda conectado, recebe o aviso (sem dados) da própria remoção, que faz o app recarregar e sair do canal (3.4); ao entrar de novo, é recusado e não recebe mais nada.
+
+Comando: `npm run test:db-local`. O projeto ligado não foi testado assim; ele usa a mesma migration e o mesmo servidor Realtime.
 
 ### 3.4 Membro removido sai do canal
 
@@ -247,12 +234,7 @@ Concluído em 27/11/2026. Ver o item 4.6.
 
 ### 3.8 Mensagem de `too_many_cover_uploads` vinda do Storage
 
-- **Descrição:** o erro é levantado dentro da política do Storage, e o Storage API pode não repassar o `message`. O cliente trata a falha de upload de forma genérica.
-- **Módulo:** Viagens (capa).
-- **Prioridade:** baixa.
-- **Dependências:** projeto real ou Supabase local.
-- **Origem:** `docs/banco.md`, "Endurecimento de segurança".
-- **Concluído quando:** está registrado se o código chega ao cliente. Se não chegar, a mensagem genérica foi aceita no documento.
+**Concluído em 29/11/2026.** No Supabase local (`supabase/local-tests/storage-limits.test.ts`), a 21ª capa é recusada e o Storage devolve só `database error, code: P0001`, sem o texto da exceção. Na política do `trip-covers`, P0001 só sai desse limite (as outras recusas são de RLS), então `uploadCover` passou a reconhecer esse formato e mostra "Capas demais enviadas…" (teste em `trips-api.test.ts` com os dois formatos).
 
 ### 3.9 Despesa idempotente: validar no projeto real
 

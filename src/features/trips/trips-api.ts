@@ -1,3 +1,5 @@
+import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
+
 import { assertComplete } from '@/lib/incomplete-data'
 import { reportError } from '@/lib/report-error'
 import { sanitizeImage, type SanitizeFailureReason } from '@/lib/sanitize-image'
@@ -231,6 +233,48 @@ export async function createTrip(
     : { ok: true, tripId, coverUploadFailed: true, coverFailure }
 }
 
+export type DeleteTripResult =
+  { ok: true } | { ok: false; reason: 'not_owner' | 'network' | 'server' }
+
+/**
+ * Exclui a viagem pela Edge Function `delete-trip`: ela apaga com o token do usuário (a RLS
+ * exige owner) e depois limpa as pastas da viagem no Storage. `trip_not_found` = não é owner ou
+ * a viagem já não existe. Outro 404 (ex.: função não publicada no gateway) conta como `server`.
+ */
+export async function deleteTrip(
+  client: TripbookClient,
+  tripId: string,
+): Promise<DeleteTripResult> {
+  try {
+    const { error } = await client.functions.invoke('delete-trip', { body: { trip_id: tripId } })
+    if (!error) return { ok: true }
+    const context: unknown = error instanceof FunctionsHttpError ? error.context : null
+    const status = context instanceof Response ? context.status : null
+    if (status === 404 && context instanceof Response && (await isTripNotFound(context))) {
+      return { ok: false, reason: 'not_owner' }
+    }
+    reportError(error, 'trips:delete')
+    return { ok: false, reason: error instanceof FunctionsFetchError ? 'network' : 'server' }
+  } catch (error) {
+    reportError(error, 'trips:delete')
+    return { ok: false, reason: 'network' }
+  }
+}
+
+async function isTripNotFound(response: Response): Promise<boolean> {
+  try {
+    const body: unknown = await response.clone().json()
+    return (
+      typeof body === 'object' &&
+      body !== null &&
+      'error' in body &&
+      body.error === 'trip_not_found'
+    )
+  } catch {
+    return false
+  }
+}
+
 /** Papel do usuário na viagem, ou `null` se não é membro. */
 export async function fetchMyTripRole(
   client: TripbookClient,
@@ -357,6 +401,16 @@ async function removeCoverObject(client: TripbookClient, path: string): Promise<
   }
 }
 
+/**
+ * O limite de 20 capas é levantado dentro da política do bucket. O Storage API não repassa o texto:
+ * o cliente recebe "database error, code: P0001" (conferido no Supabase local em 29/11/2026,
+ * `supabase/local-tests/storage-limits.test.ts`). Na política da capa, P0001 só sai desse limite;
+ * as outras recusas são de RLS.
+ */
+function isTooManyCoverUploads(message: string): boolean {
+  return message.includes('too_many_cover_uploads') || /\bcode: P0001\b/.test(message)
+}
+
 /** 23505 na chave primária de `trips`: o id já foi gravado (reenvio da mesma criação). */
 function isTripPkeyConflict(error: { code?: string; message?: string }): boolean {
   return error.code === '23505' && (error.message ?? '').includes('trips_pkey')
@@ -382,9 +436,7 @@ async function uploadCover(
     const upload = await bucket.upload(path, cover, { contentType: cover.type, upsert: false })
     if (upload.error) {
       reportError(upload.error, 'trips:cover-upload')
-      return upload.error.message.includes('too_many_cover_uploads')
-        ? 'too_many_cover_uploads'
-        : 'failed'
+      return isTooManyCoverUploads(upload.error.message) ? 'too_many_cover_uploads' : 'failed'
     }
   } catch (error) {
     reportError(error, 'trips:cover-upload')

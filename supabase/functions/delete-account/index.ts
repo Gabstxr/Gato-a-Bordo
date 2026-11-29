@@ -6,13 +6,8 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
+import { removeTripFiles } from '../_shared/trip-files.ts'
 import { handleDeleteAccount, type PasswordCheck } from './handler.ts'
-
-const BUCKETS_BY_DEPTH = [
-  { bucket: 'trip-covers', depth: 1 }, // <trip_id>/<arquivo>
-  { bucket: 'trip-journal', depth: 2 }, // <trip_id>/<entry_id>/<arquivo>
-] as const
-const PAGE_SIZE = 100
 
 function env(name: string): string {
   const value = Deno.env.get(name)
@@ -25,27 +20,6 @@ const anonKey = env('SUPABASE_ANON_KEY')
 const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY')
 const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } }
 const admin = createClient(url, serviceKey, clientOptions)
-
-/** Caminhos de todos os arquivos sob `prefix`, descendo `depth` níveis de pasta. */
-async function listFiles(bucket: string, prefix: string, depth: number): Promise<string[]> {
-  const paths: string[] = []
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await admin.storage
-      .from(bucket)
-      .list(prefix, { limit: PAGE_SIZE, offset })
-    if (error) throw error
-    for (const item of data) {
-      const path = `${prefix}/${item.name}`
-      // Pasta: id null na Storage API.
-      if (item.id === null) {
-        if (depth > 1) paths.push(...(await listFiles(bucket, path, depth - 1)))
-      } else {
-        paths.push(path)
-      }
-    }
-    if (data.length < PAGE_SIZE) return paths
-  }
-}
 
 Deno.serve((request) =>
   handleDeleteAccount(request, {
@@ -82,15 +56,7 @@ Deno.serve((request) =>
       if (error) throw error
       return data.map((row) => row.id as string)
     },
-    async removeTripFiles(tripId) {
-      for (const { bucket, depth } of BUCKETS_BY_DEPTH) {
-        const paths = await listFiles(bucket, tripId, depth)
-        for (let i = 0; i < paths.length; i += PAGE_SIZE) {
-          const { error } = await admin.storage.from(bucket).remove(paths.slice(i, i + PAGE_SIZE))
-          if (error) throw error
-        }
-      }
-    },
+    removeTripFiles: (tripId) => removeTripFiles(admin, tripId),
     logError(context, error) {
       const message = error instanceof Error ? error.message : String(error)
       console.error(`delete-account ${context}: ${message}`)

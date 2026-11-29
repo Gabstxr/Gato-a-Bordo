@@ -6,6 +6,7 @@ import { ErrorState } from '@/components/error-state'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/use-auth'
+import { DeleteTripSection } from '@/features/trips/delete-trip-section'
 import { TripForm, type TripFormSubmitResult } from '@/features/trips/trip-form'
 import {
   TRIP_CURRENCIES,
@@ -15,6 +16,7 @@ import {
 import { useTripOutlet } from '@/features/trips/trip-outlet-context'
 import {
   coverRejectedMessage,
+  deleteTrip,
   UPDATE_TRIP_MESSAGES,
   updateTrip,
   type CoverChange,
@@ -132,15 +134,27 @@ export function TripEditPage() {
     )
   } else {
     body = (
-      <TripForm
-        key={trip.id}
-        defaultValues={defaultValues}
-        currentCover={trip.cover}
-        submitLabel="Salvar mudanças"
-        pendingLabel="Salvando…"
-        currencyHint="A moeda só muda enquanto não houver despesas nem pagamentos."
-        onSubmit={handleSubmit}
-      />
+      <>
+        <TripForm
+          key={trip.id}
+          defaultValues={defaultValues}
+          currentCover={trip.cover}
+          submitLabel="Salvar mudanças"
+          pendingLabel="Salvando…"
+          currencyHint="A moeda só muda enquanto não houver despesas nem pagamentos."
+          onSubmit={handleSubmit}
+        />
+        {role.data === 'owner' && client ? (
+          <DeleteTripSection
+            tripTitle={trip.title}
+            onDelete={() => deleteTrip(client, trip.id)}
+            onDeleted={() => {
+              notifyTripsChanged()
+              void navigate('/viagens', { replace: true })
+            }}
+          />
+        ) : null}
+      </>
     )
   }
 

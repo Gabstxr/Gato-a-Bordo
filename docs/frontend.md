@@ -29,7 +29,7 @@ Regras do app que valem para várias telas. Visual e componentes: [design-system
 
 ## Editar viagem
 
-- `/viagens/:id/editar` usa o `TripForm` com `defaultValues`, `currentCover` e textos próprios; `onSubmit` recebe `(values, cover, removeCover)`. O papel vem de `useMyTripRole` (owner/editor editam; a RLS confere de novo). `updateTrip` grava os campos e troca a capa: arquivo novo vai para um nome novo (`cover-<timestamp>`) e o antigo só é apagado depois de ligado o novo. `TripCover` do Storage guarda o `path` para isso. Trocar a moeda com despesa ou pagamento volta `currency_locked`.
+- `/viagens/:id/editar` usa o `TripForm` com `defaultValues`, `currentCover` e textos próprios; `onSubmit` recebe `(values, cover, removeCover)`. O papel vem de `useMyTripRole` (owner/editor editam; a RLS confere de novo). `updateTrip` grava os campos e troca a capa: arquivo novo vai para um nome novo (`cover-<timestamp>`) e o antigo só é apagado depois de ligado o novo. `TripCover` do Storage guarda o `path` para isso. Trocar a moeda com despesa ou pagamento volta `currency_locked`. Só para o owner, a mesma tela tem "Excluir viagem" (`DeleteTripSection`, confirma pelo nome): chama a Edge Function `delete-trip` (`deleteTrip` em `trips-api.ts`; 404 = não é mais owner) e volta para `/viagens`.
 
 ## Roteiro (ordem dos itens)
 
