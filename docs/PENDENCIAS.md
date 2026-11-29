@@ -13,7 +13,7 @@
 - **Abertos:**
   - Pendências confirmadas: 1.3, 1.4, 1.6, 1.8, 1.9, 1.10 (excluir conta). Fechados em 28/11/2026: 1.2 (item 4.10), 1.5 (item 4.9), 1.7 (item 4.11) e 1.11 (item 4.14).
   - Decisões do produto: nenhuma aberta. 2.1, 2.3 e 2.6 a 2.10 decididas em 28/11/2026 (item 4.12); 2.9 e 2.10 (senha) implementadas (item 4.13).
-  - Verificações: 3.2 a 3.4 e 3.8 (3.1 e 3.5 concluídos em 28/11/2026).
+  - Verificações: 3.2, 3.3 e 3.8 (3.1, 3.4 e 3.5 concluídos em 28/11/2026).
 - **Fechados nesta data:**
   - 1.1, implementado e validado.
   - 2.2, 2.4 e 2.5, decididos.
@@ -216,14 +216,7 @@ Concluído em 28/11/2026: o usuário mostrou Realtime → Settings com "Allow pu
 
 ### 3.4 Membro removido sai do canal
 
-- **Descrição:** o servidor só confere a política ao entrar no canal e ao renovar o token. Então o cliente deve sair do canal quando perde o acesso.
-  - O código assina só com `useTrip` em `ready` (`src/pages/trip-layout.tsx:30`), o que sugere a saída quando a viagem deixa de carregar.
-  - Não foi encontrado teste desse caso.
-- **Módulo:** Tempo real (frontend).
-- **Prioridade:** média.
-- **Dependências:** nenhuma.
-- **Origem:** `docs/tempo-real.md`, "Risco residual".
-- **Concluído quando:** um teste mostra que, quando o usuário é removido da viagem aberta, o canal é removido (`removeChannel`) e não volta a assinar.
+**Concluído em 28/11/2026.** `src/pages/trip-layout-realtime.test.tsx` monta o `TripLayout` com o Realtime falso: o broadcast de `trip_members` recarrega a viagem, ela volta vazia (RLS), a tela sai da viagem, o canal é removido e renovar o token não reabre. Mutação conferida: passando o id da rota direto a `useTripRealtime`, o teste falha. O servidor real continua no item 3.3.
 
 ### 3.5 Restrição da chave do Google Maps
 
