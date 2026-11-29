@@ -463,4 +463,4 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 - Exemplo do título trocado para "Ex.: Passeio de barco ao pôr do sol".
 - **Lugares:** painel no topo com "N de M lugares visitados", barra de progresso, "Adicionar lugar" e os filtros. Cada lugar virou um cartão, com o marcador de visitado (44px) à esquerda, nome e categoria no meio e as ações à direita. Os grupos têm título serifado com a contagem ao lado.
 - Evidência: `npm test` com 1892 testes passando (123 arquivos); `tsc -b` e `oxlint` sem erros. A migration foi aplicada só no Supabase local (`supabase migration up`), e o fluxo foi conferido no navegador contra ele.
-- **Falta (usuário):** aplicar `20261207000001` no projeto ligado (`npx supabase db push`) **antes** de publicar o frontend. O app passa a pedir a coluna `kind_label`, e sem ela o Roteiro não carrega.
+- **Migration aplicada no projeto ligado em 29/11/2026** (`npx supabase db push --remote`, só `20261207000001` pendente no `--dry-run`). Conferido com `supabase db query --remote --read-only`: a coluna `kind_label` e o check `itinerary_items_kind_label_valid` existem. O frontend já pode ser publicado.
