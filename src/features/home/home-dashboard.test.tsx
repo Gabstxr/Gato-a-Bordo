@@ -78,7 +78,7 @@ describe('HomeDashboard', () => {
   it('próxima viagem: título com os dias que faltam', async () => {
     renderDashboard({ trips: [tripRow('2026-12-11')], name: 'Ana' })
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Faltam 12 dias para Lisboa' }),
+      await screen.findByRole('heading', { level: 2, name: 'Viagem se aproximando' }),
     ).toBeInTheDocument()
   })
 

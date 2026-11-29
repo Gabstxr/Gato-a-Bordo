@@ -4,18 +4,23 @@ import type { Trip } from './types'
 
 export type NextTripHeadline = { eyebrow: string; title: string }
 
+/** Até quantos dias antes a viagem conta como "se aproximando". */
+const APPROACHING_DAYS = 30
+
 /**
- * Título da seção da próxima viagem no Início: deixa claro quanto falta (ou que já começou),
- * em vez de um "Próxima viagem" que serviria para qualquer uma. `today` em `YYYY-MM-DD`.
+ * Título da seção da próxima viagem no Início: "Viagem se aproximando", com quanto falta no
+ * rótulo de cima. O destino fica no cartão logo abaixo. `today` em `YYYY-MM-DD`.
  */
 export function nextTripHeadline(trip: Trip, today: string): NextTripHeadline {
   const until = daysBetween(today, trip.startDate)
-  const place = trip.destination
-  if (until === null) return { eyebrow: 'Próxima viagem', title: place }
+  if (until === null) return { eyebrow: 'Agenda', title: 'Sua próxima viagem' }
   if (until > 1) {
-    return { eyebrow: 'Contagem regressiva', title: `Faltam ${String(until)} dias para ${place}` }
+    return {
+      eyebrow: `Faltam ${String(until)} dias`,
+      title: until <= APPROACHING_DAYS ? 'Viagem se aproximando' : 'Próxima viagem',
+    }
   }
-  if (until === 1) return { eyebrow: 'Contagem regressiva', title: `Amanhã você vai para ${place}` }
-  if (until === 0) return { eyebrow: 'É hoje', title: `Boa viagem para ${place}` }
-  return { eyebrow: 'Em viagem', title: `Você está em ${place}` }
+  if (until === 1) return { eyebrow: 'É amanhã', title: 'Viagem se aproximando' }
+  if (until === 0) return { eyebrow: 'É hoje', title: 'Boa viagem!' }
+  return { eyebrow: 'Agora', title: 'Você está viajando' }
 }

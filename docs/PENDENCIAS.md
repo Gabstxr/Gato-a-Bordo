@@ -449,6 +449,13 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 
 - Pedido do produto. Na sidebar, "Caderno de viagens" ficou colado ao logotipo (o `min-h-11` da marca já dava o respiro).
 - O Início logado saúda pelo primeiro nome do perfil ("Boa noite, Ana."); sem perfil, só a saudação.
-- A seção da próxima viagem diz quanto falta: "Faltam 12 dias para Lisboa", "Amanhã você vai para Lisboa", "Boa viagem para Lisboa" (no dia) e "Você está em Lisboa" (em andamento). Usa `nextTripHeadline` (`src/features/trips/next-trip-headline.ts`). Ao lado do cartão aparece o `gato-janela-aviao`.
+- A seção da próxima viagem diz quanto falta, sem repetir o destino (que já está no cartão). Até 30 dias, o título é "Viagem se aproximando", com "Faltam 12 dias" ou "É amanhã" no rótulo. Com mais de 30 dias, o título é "Próxima viagem", com a contagem. No dia, o título é "Boa viagem!". Em andamento, é "Você está viajando". Usa `nextTripHeadline` (`src/features/trips/next-trip-headline.ts`).
+- Um gato à direita da saudação: `gato-dormindo-mala` à noite, `gato-janela-aviao` de dia. O estado vazio do Início logado ficou só com o ícone (um gato por tela).
 - A pré-visualização de exemplo ficou só para visitantes. Saíram o cartão e o índice dos cadernos do Início logado, além da seção de exemplo de Viagens. Também saíram os textos "No exemplo…" das abas de `/viagens/exemplo`.
 - Testes: `next-trip-headline.test.ts` e `home-dashboard.test.tsx`.
+
+### 4.17 Página Conta e confirmação ao sair (29/11/2026)
+
+- Pedido do produto. A Conta virou blocos: um cartão de perfil (iniciais, nome e e-mail), "Preferências" (Aparência) e "Segurança" (Senha e Sair). Cada ajuste é uma linha, com título e explicação à esquerda e o controle à direita. "Excluir conta" ficou num quadro com borda de alerta.
+- "Sair" abre o `ConfirmDialog` ("Sair da sua conta?", "Sim, sair"). Se o servidor recusar, o diálogo continua aberto com o aviso.
+- Testes em `src/pages/account-page.test.tsx`: Cancelar não sai, confirmar sai, e a falha mantém o diálogo.

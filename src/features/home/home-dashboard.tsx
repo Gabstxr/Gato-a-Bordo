@@ -31,18 +31,28 @@ export function HomeDashboard({ now }: HomeDashboardProps) {
   const auth = useAuth()
   return (
     <>
-      <section aria-labelledby="home-title" className="pt-8 sm:pt-12 lg:pt-16">
-        <p className="font-mono text-sm tracking-wide text-muted-foreground">
-          {formatLongDay(now)}
-        </p>
-        {auth.status === 'signed-in' ? (
-          <NamedGreeting now={now} client={auth.client} userId={auth.user.id} />
-        ) : (
-          <Greeting text={`${getGreeting(now)}.`} />
-        )}
-        <p className="mt-5 max-w-xl font-serif text-xl leading-snug text-muted-foreground italic sm:text-2xl">
-          Seu caderno de viagens, aberto na próxima página.
-        </p>
+      <section
+        aria-labelledby="home-title"
+        className="flex items-end justify-between gap-6 pt-8 sm:pt-12 lg:pt-16"
+      >
+        <div className="min-w-0">
+          <p className="font-mono text-sm tracking-wide text-muted-foreground">
+            {formatLongDay(now)}
+          </p>
+          {auth.status === 'signed-in' ? (
+            <NamedGreeting now={now} client={auth.client} userId={auth.user.id} />
+          ) : (
+            <Greeting text={`${getGreeting(now)}.`} />
+          )}
+          <p className="mt-5 max-w-xl font-serif text-xl leading-snug text-muted-foreground italic sm:text-2xl">
+            Seu caderno de viagens, aberto na próxima página.
+          </p>
+        </div>
+        {/* O único gato da tela: à noite ele dorme na mala; de dia, olha pela janela do avião. */}
+        <Illustration
+          name={getGreeting(now) === 'Boa noite' ? 'gato-dormindo-mala' : 'gato-janela-aviao'}
+          className="w-20 shrink-0 text-foreground/80 sm:w-32 lg:w-40"
+        />
       </section>
 
       <NextTripSection today={toDateOnly(now)} />
@@ -138,22 +148,14 @@ function NextTripSection({ today }: { today: string }) {
           <ErrorState title="Não conseguimos carregar suas viagens" error={error} onRetry={retry} />
         ) : nextTrip ? (
           <div className="grid gap-12">
-            {/* O gato olhando pela janela do avião: a viagem está chegando. Único da tela. */}
-            <div className="flex max-w-xl items-end gap-4 sm:gap-8">
-              <div className="max-w-md min-w-0 flex-1">
-                <TripCard trip={nextTrip} priority today={today} />
-              </div>
-              <Illustration
-                name="gato-janela-aviao"
-                className="w-16 shrink-0 text-foreground/80 sm:w-28"
-              />
+            <div className="max-w-md">
+              <TripCard trip={nextTrip} priority today={today} />
             </div>
             <TripCollection trips={trips.filter((trip) => trip.id !== nextTrip.id)} />
           </div>
         ) : (
           <EmptyState
             icon={Compass}
-            illustration={trips.length === 0 ? 'gato-chapeu-mala' : undefined}
             headingLevel="h3"
             title="Nenhuma viagem marcada por enquanto"
             description={<p>Sua próxima viagem aparece aqui.</p>}
