@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   BedDouble,
@@ -47,6 +48,8 @@ type ItineraryItemCardProps = {
   /** Lugar salvo ligado ao item (já resolvido pela lista). */
   place: PlaceView | undefined
   canEdit: boolean
+  /** O horário se sobrepõe ao de outro item do mesmo dia. */
+  conflict: boolean
   isFirst: boolean
   isLast: boolean
   /** Reordenação do dia em andamento: os botões de mover ficam inertes. */
@@ -92,6 +95,7 @@ export function ItineraryItemCard({
   item,
   place,
   canEdit,
+  conflict,
   isFirst,
   isLast,
   moveBlocked,
@@ -158,7 +162,14 @@ export function ItineraryItemCard({
                 aria-hidden="true"
                 className="mt-1.5 size-4 shrink-0 text-muted-foreground"
               />
-              <span className="sr-only">{ITINERARY_KIND_LABELS[item.kind]}</span>
+              {item.kindLabel !== null ? (
+                // Tipo criado pelo grupo: o ícone de "Outro" não diz o nome, então ele aparece.
+                <span className="mt-1.5 font-mono text-xs leading-4 text-muted-foreground">
+                  {item.kindLabel}
+                </span>
+              ) : (
+                <span className="sr-only">{ITINERARY_KIND_LABELS[item.kind]}</span>
+              )}
             </div>
 
             {canEdit ? (
@@ -198,6 +209,13 @@ export function ItineraryItemCard({
               </div>
             ) : null}
           </div>
+
+          {conflict ? (
+            <p className="flex items-center gap-1.5 text-sm text-secondary-foreground">
+              <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-terracotta" />
+              Horário bate com outro item deste dia
+            </p>
+          ) : null}
 
           {place || item.locationText || item.bookingRef ? (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0 text-sm text-muted-foreground">

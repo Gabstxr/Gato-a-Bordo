@@ -452,3 +452,15 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 - Pedido do produto. A Conta virou blocos: um cartão de perfil (iniciais, nome e e-mail), "Preferências" (Aparência) e "Segurança" (Senha e Sair). Cada ajuste é uma linha, com título e explicação à esquerda e o controle à direita. "Excluir conta" ficou num quadro com borda de alerta.
 - "Sair" abre o `ConfirmDialog` ("Sair da sua conta?", "Sim, sair"). Se o servidor recusar, o diálogo continua aberto com o aviso.
 - Testes em `src/pages/account-page.test.tsx`: Cancelar não sai, confirmar sai, e a falha mantém o diálogo.
+
+### 4.18 Roteiro, Lugares e entrada no Início (29/11/2026)
+
+- Pedido do produto. Depois de entrar, o app abre no Início (`DEFAULT_AFTER_SIGN_IN = '/'` em `src/lib/safe-redirect.ts`), e não mais em Viagens. Convite pendente e `?next=` continuam valendo.
+- **Lugar novo sem sair do roteiro:** "Criar lugar novo" no formulário do item abre um modal (`QuickPlaceForm`: busca, nome, categoria e endereço). O lugar é salvo em Lugares e já fica escolhido no item. Antes, o botão levava para a aba Lugares.
+- **Horário:** `TimeInput` (`src/components/time-input.tsx`) mostra o relógio no fim do campo, como os outros ícones, e abre o seletor ao clicar em qualquer parte (`showPicker`).
+- **Conflito de horário:** dois itens no mesmo dia com horários que se cruzam geram aviso no formulário ("Este horário bate com …"), sem impedir de salvar. Na lista, o cartão mostra "Horário bate com outro item deste dia". Intervalos `[início, fim)`: encostar não conta, sem fim vale 1 minuto, fim menor que o início vai até o dia seguinte. Regra em `src/features/itinerary/data/itinerary-conflicts.ts`.
+- **Tipo de atividade criado pelo grupo:** o select de Tipo tem "Novo tipo…" (pede um nome de até 40 caracteres) e um grupo "Criados nesta viagem" com os nomes já usados. Grava `kind = 'other'` e `kind_label` (migration `20261207000001_itinerary_custom_kind.sql`). No cartão, o nome aparece ao lado do ícone.
+- Exemplo do título trocado para "Ex.: Passeio de barco ao pôr do sol".
+- **Lugares:** painel no topo com "N de M lugares visitados", barra de progresso, "Adicionar lugar" e os filtros. Cada lugar virou um cartão, com o marcador de visitado (44px) à esquerda, nome e categoria no meio e as ações à direita. Os grupos têm título serifado com a contagem ao lado.
+- Evidência: `npm test` com 1892 testes passando (123 arquivos); `tsc -b` e `oxlint` sem erros. A migration foi aplicada só no Supabase local (`supabase migration up`), e o fluxo foi conferido no navegador contra ele.
+- **Falta (usuário):** aplicar `20261207000001` no projeto ligado (`npx supabase db push`) **antes** de publicar o frontend. O app passa a pedir a coluna `kind_label`, e sem ela o Roteiro não carrega.

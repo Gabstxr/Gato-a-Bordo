@@ -1,4 +1,5 @@
 import { Route } from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 
 import { BackLink } from '@/components/back-link'
@@ -13,6 +14,10 @@ import {
   updateItineraryItem,
 } from '@/features/itinerary/data/itinerary-api'
 import { planDayOrder } from '@/features/itinerary/data/itinerary-reorder'
+import { createPlace } from '@/features/places/data/places-api'
+import { placeErrorMessage } from '@/features/places/data/places-errors'
+import { toPlaceInput, type PlaceFormValues } from '@/features/places/ui/place-form-schema'
+import { getPointsOfInterestService, type PointsOfInterestService } from '@/lib/google-places'
 import { reportError } from '@/lib/report-error'
 import {
   buildTripDays,
@@ -25,10 +30,12 @@ import type { TripbookClient } from '@/lib/supabase'
 
 import {
   ItineraryItemForm,
+  type CreatePlaceResult,
   type DayOption,
   type ItinerarySubmitResult,
 } from './itinerary-item-form'
 import {
+  customKindsOf,
   emptyItineraryValues,
   toItineraryInput,
   valuesFromItem,
@@ -42,8 +49,12 @@ type ItineraryScreenProps = {
   /** `YYYY-MM-DD` */
   endDate: string
   isExample: boolean
+  /** Destino da viagem: contexto da busca no Google ao criar um lugar. */
+  destination?: string | undefined
   /** Sem `itemId`, cria; com ele, edita. */
   itemId?: string | undefined
+  /** Serviço de busca. `undefined` = padrão (Google, ou `null` sem chave); testes injetam um mock. */
+  points?: PointsOfInterestService | null
 }
 
 /** Estados de página (exemplo, sem backend, carregando, erro, permissão) e o formulário. */
@@ -52,7 +63,9 @@ export function ItineraryScreen({
   startDate,
   endDate,
   isExample,
+  destination,
   itemId,
+  points,
 }: ItineraryScreenProps) {
   const auth = useAuth()
 
@@ -75,6 +88,8 @@ export function ItineraryScreen({
       startDate={startDate}
       endDate={endDate}
       itemId={itemId}
+      destination={destination}
+      points={points}
     />
   )
 }
@@ -86,6 +101,8 @@ type ContentProps = {
   startDate: string
   endDate: string
   itemId: string | undefined
+  destination: string | undefined
+  points: PointsOfInterestService | null | undefined
 }
 
 function ItineraryScreenContent({
@@ -95,8 +112,14 @@ function ItineraryScreenContent({
   startDate,
   endDate,
   itemId,
+  destination,
+  points: pointsProp,
 }: ContentProps) {
   const itinerary = useTripItinerary(client, userId, tripId)
+  // `undefined` = padrão; `null` = sem busca. Resolvido uma vez por montagem.
+  const [points] = useState<PointsOfInterestService | null>(() =>
+    pointsProp === undefined ? getPointsOfInterestService() : pointsProp,
+  )
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const backTo = `/viagens/${tripId}/roteiro`
@@ -191,12 +214,24 @@ function ItineraryScreenContent({
     return { ok: true }
   }
 
+  async function addPlace(values: PlaceFormValues): Promise<CreatePlaceResult> {
+    const input = toPlaceInput(values)
+    const result = await createPlace(client, tripId, input)
+    if (!result.ok) return { ok: false, message: placeErrorMessage(result.reason, result.code) }
+    return { ok: true, place: { id: result.id, name: input.name } }
+  }
+
   return (
     <ItineraryItemForm
       initialValues={item ? valuesFromItem(item) : emptyItineraryValues(defaultDay)}
       dayOptions={dayOptions}
       places={places}
-      newPlaceTo={`/viagens/${tripId}/lugares/novo`}
+      customKinds={customKindsOf(items)}
+      otherItems={items}
+      itemId={item?.id ?? null}
+      onCreatePlace={addPlace}
+      points={points}
+      destination={destination}
       submitLabel={item ? 'Salvar alterações' : 'Adicionar ao roteiro'}
       submittingLabel={item ? 'Salvando…' : 'Adicionando…'}
       cancelTo={backTo}

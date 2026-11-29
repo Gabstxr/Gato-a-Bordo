@@ -1,7 +1,7 @@
 /** Parâmetro de busca que guarda o destino depois do login. */
 export const REDIRECT_PARAM = 'para'
 
-export const DEFAULT_AFTER_SIGN_IN = '/viagens'
+export const DEFAULT_AFTER_SIGN_IN = '/'
 
 /** Barra ou barra invertida codificadas (`%2F`, `%5C`). */
 const ENCODED_SLASH = /%(2f|5c)/i

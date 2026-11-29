@@ -33,6 +33,8 @@ import { toDateOnly } from '@/lib/dates'
 import type { TripbookClient } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
+import { conflictingIds } from '@/features/itinerary/data/itinerary-conflicts'
+
 import { ItineraryItemCard } from './itinerary-item-card'
 import { moveButtonId } from './move-button-id'
 import { useOpenDays } from './use-open-days'
@@ -84,6 +86,7 @@ type ItemHandlers = {
 }
 
 function DayItems({ group, handlers }: { group: DayGroup; handlers: ItemHandlers }) {
+  const conflicts = conflictingIds(group.items)
   return (
     <ul className="mt-2">
       {group.items.map((item, index) => (
@@ -92,6 +95,7 @@ function DayItems({ group, handlers }: { group: DayGroup; handlers: ItemHandlers
           item={item}
           place={item.placeId === null ? undefined : handlers.placesById.get(item.placeId)}
           canEdit={handlers.canEdit}
+          conflict={conflicts.has(item.id)}
           isFirst={index === 0}
           isLast={index === group.items.length - 1}
           moveBlocked={handlers.moveBlocked}

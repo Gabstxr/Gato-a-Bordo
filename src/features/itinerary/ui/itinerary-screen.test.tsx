@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,6 +25,7 @@ const EXISTING = {
   ends_at_time: '10:00:00',
   title: 'Museu',
   kind: 'activity',
+  kind_label: null,
   place_id: null,
   location_text: 'Rua A',
   booking_ref: null,
@@ -82,6 +83,7 @@ function renderScreen(
       endDate="2026-11-18"
       isExample={false}
       itemId={itemId}
+      points={null}
     />
   )
   const router = createMemoryRouter(
@@ -132,12 +134,59 @@ describe('ItineraryScreen: novo item', () => {
     expect(await screen.findByLabelText('Dia')).toHaveValue('2026-11-16')
   })
 
-  it('oferece o link "Salvar um lugar novo" para a aba Lugares', async () => {
-    renderScreen(baseRoutes())
-    expect(await screen.findByRole('link', { name: 'Salvar um lugar novo' })).toHaveAttribute(
-      'href',
-      `/viagens/${TRIP_ID}/lugares/novo`,
+  it('"Criar lugar novo" abre um modal, salva o lugar e já o escolhe no item', async () => {
+    const user = userEvent.setup()
+    const { fetch, router } = renderScreen([
+      ...baseRoutes(),
+      { method: 'POST', path: PATH.places, respond: { status: 201, body: [{ id: 'p9' }] } },
+    ])
+    await user.click(await screen.findByRole('button', { name: 'Criar lugar novo' }))
+    const dialog = screen.getByRole('dialog', { name: 'Lugar novo' })
+    expect(dialog).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Nome'), 'Feira da Ladra')
+    await user.click(screen.getByRole('button', { name: 'Salvar lugar' }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(bodyOf(fetch, `POST ${PATH.places}`)).toMatchObject({
+      trip_id: TRIP_ID,
+      name: 'Feira da Ladra',
+    })
+    const select = screen.getByLabelText(/Lugar salvo/)
+    expect(select).toHaveValue('p9')
+    expect(screen.getByRole('option', { name: 'Feira da Ladra' })).toBeInTheDocument()
+    // Continua no formulário do item (nada foi enviado ao roteiro).
+    expect(router.state.location.pathname).toBe(`${LIST_PATH}/novo`)
+    expect(calledRoutes(fetch)).not.toContain(`POST ${PATH.items}`)
+  })
+
+  it('horário que bate com outro item do dia mostra aviso, sem impedir de salvar', async () => {
+    const user = userEvent.setup()
+    renderScreen(baseRoutes(), { search: '?dia=2026-11-17' })
+    const start = await screen.findByLabelText(/Início/)
+    await user.type(start, '09:30')
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Este horário bate com “Museu” (09:00–10:00).',
     )
+    expect(screen.getByRole('button', { name: 'Adicionar ao roteiro' })).toBeEnabled()
+
+    fireEvent.change(start, { target: { value: '10:00' } })
+    await waitFor(() => {
+      expect(screen.queryByText(/Este horário bate com/)).not.toBeInTheDocument()
+    })
+  })
+
+  it('modal de lugar: sem nome não envia; Cancelar fecha sem criar', async () => {
+    const user = userEvent.setup()
+    const { fetch } = renderScreen(baseRoutes())
+    await user.click(await screen.findByRole('button', { name: 'Criar lugar novo' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar lugar' }))
+    expect(await screen.findByText('Digite o nome do lugar.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(calledRoutes(fetch)).not.toContain(`POST ${PATH.places}`)
   })
 
   it('cria só com título e dia; o corpo não tem position, created_by, id nem datas', async () => {
@@ -162,12 +211,59 @@ describe('ItineraryScreen: novo item', () => {
       day: '2026-11-17',
       title: 'Voo para Lisboa',
       kind: 'transport',
+      kind_label: null,
       starts_at_time: null,
       ends_at_time: null,
       place_id: null,
       location_text: null,
       booking_ref: null,
       notes: null,
+    })
+  })
+
+  it('"Novo tipo…" pede o nome e grava kind other com kind_label', async () => {
+    const user = userEvent.setup()
+    const { fetch } = renderScreen([
+      ...baseRoutes(),
+      { method: 'POST', path: PATH.items, respond: { status: 201, body: [{ id: 'novo' }] } },
+    ])
+    await user.type(await screen.findByLabelText('Título'), 'Show no Coliseu')
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'Novo tipo…')
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
+    expect(await screen.findByText('Dê um nome ao tipo novo.')).toBeInTheDocument()
+    expect(calledRoutes(fetch)).not.toContain(`POST ${PATH.items}`)
+
+    await user.type(screen.getByLabelText(/Nome do tipo novo/), '  Show ')
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
+    await waitFor(() => {
+      expect(calledRoutes(fetch)).toContain(`POST ${PATH.items}`)
+    })
+    expect(bodyOf(fetch, `POST ${PATH.items}`)).toMatchObject({ kind: 'other', kind_label: 'Show' })
+  })
+
+  it('tipos já criados na viagem aparecem no select e podem ser reusados', async () => {
+    const user = userEvent.setup()
+    const { fetch } = renderScreen([
+      {
+        method: 'GET',
+        path: PATH.items,
+        respond: { status: 200, body: [{ ...EXISTING, kind: 'other', kind_label: 'Mergulho' }] },
+      },
+      ...baseRoutes().slice(1),
+      { method: 'POST', path: PATH.items, respond: { status: 201, body: [{ id: 'novo' }] } },
+    ])
+    await user.type(await screen.findByLabelText('Título'), 'Mergulho na costa')
+    const group = screen.getByRole('group', { name: 'Criados nesta viagem' })
+    expect(group).toHaveTextContent('Mergulho')
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'Mergulho')
+    expect(screen.queryByLabelText(/Nome do tipo novo/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
+    await waitFor(() => {
+      expect(calledRoutes(fetch)).toContain(`POST ${PATH.items}`)
+    })
+    expect(bodyOf(fetch, `POST ${PATH.items}`)).toMatchObject({
+      kind: 'other',
+      kind_label: 'Mergulho',
     })
   })
 
@@ -419,6 +515,7 @@ describe('ItineraryScreen: editar item', () => {
       day: '2026-11-18',
       title: 'Museu',
       kind: 'activity',
+      kind_label: null,
       starts_at_time: '09:00',
       ends_at_time: '10:00',
       place_id: null,

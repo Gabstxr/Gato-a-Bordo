@@ -24,6 +24,7 @@ export function TripEditItineraryItemPage() {
           tripId={trip.id}
           startDate={trip.startDate}
           endDate={trip.endDate}
+          destination={trip.destination}
           isExample={isExample}
           itemId={itemId ?? ''}
         />

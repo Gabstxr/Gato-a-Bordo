@@ -201,6 +201,7 @@ export type Database = {
           ends_at_time: string | null
           id: string
           kind: string
+          kind_label: string | null
           location_text: string | null
           notes: string | null
           place_id: string | null
@@ -218,6 +219,7 @@ export type Database = {
           ends_at_time?: string | null
           id?: string
           kind?: string
+          kind_label?: string | null
           location_text?: string | null
           notes?: string | null
           place_id?: string | null
@@ -235,6 +237,7 @@ export type Database = {
           ends_at_time?: string | null
           id?: string
           kind?: string
+          kind_label?: string | null
           location_text?: string | null
           notes?: string | null
           place_id?: string | null

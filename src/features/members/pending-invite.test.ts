@@ -92,10 +92,10 @@ describe('resolvePostAuthDestination', () => {
   })
 
   it('sem para e sem convite: destino padrão', () => {
-    expect(resolvePostAuthDestination(null)).toBe('/viagens')
+    expect(resolvePostAuthDestination(null)).toBe('/')
   })
 
   it('para inseguro cai no padrão', () => {
-    expect(resolvePostAuthDestination('//evil.com')).toBe('/viagens')
+    expect(resolvePostAuthDestination('//evil.com')).toBe('/')
   })
 })

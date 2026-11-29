@@ -11,7 +11,7 @@ import type { ItineraryKind } from './itinerary-kinds'
 import { mapItineraryRow, type ItineraryItemView } from './itinerary-mapper'
 
 export const ITINERARY_SELECT =
-  'id,trip_id,day,starts_at_time,ends_at_time,title,kind,place_id,location_text,booking_ref,notes,position,created_at'
+  'id,trip_id,day,starts_at_time,ends_at_time,title,kind,kind_label,place_id,location_text,booking_ref,notes,position,created_at'
 
 // ---------------------------------------------------------------------------------------------
 // Leitura
@@ -68,6 +68,8 @@ export interface ItineraryInput {
   day: string
   title: string
   kind: ItineraryKind
+  /** Tipo personalizado; só vale com `kind = 'other'`. */
+  kindLabel: string | null
   /** `HH:MM` ou `null`. */
   startsAt: string | null
   /** `HH:MM` ou `null`; só com `startsAt`. */
@@ -95,6 +97,8 @@ function toColumns(input: ItineraryInput) {
     day: input.day,
     title: input.title.trim(),
     kind: input.kind,
+    // O banco só aceita o nome com kind = 'other'.
+    kind_label: input.kind === 'other' ? input.kindLabel : null,
     starts_at_time: input.startsAt,
     // O fim só existe com início (constraint do banco).
     ends_at_time: input.startsAt === null ? null : input.endsAt,

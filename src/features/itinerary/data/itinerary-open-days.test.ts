@@ -13,6 +13,7 @@ function group(day: string, count: number): DayGroup {
     endsAt: null,
     title: 'Item',
     kind: 'activity',
+    kindLabel: null,
     placeId: null,
     locationText: null,
     bookingRef: null,

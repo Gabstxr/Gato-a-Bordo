@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   emptyItineraryValues,
+  NEW_KIND,
+  customKindValue,
+  customKindsOf,
   itineraryFormSchema,
   toItineraryInput,
   type ItineraryFormValues,
@@ -82,6 +85,7 @@ describe('toItineraryInput', () => {
       day: '2026-11-16',
       title: 'Voo',
       kind: 'activity',
+      kindLabel: null,
       startsAt: null,
       endsAt: null,
       placeId: null,
@@ -101,8 +105,42 @@ describe('toItineraryInput', () => {
     expect(toItineraryInput(values({ locationText: 'Rua X' })).locationText).toBe('Rua X')
   })
 
+  it('tipo novo e tipo já criado viram kind other com o nome', () => {
+    expect(toItineraryInput(values({ kind: NEW_KIND, newKind: 'Show' }))).toMatchObject({
+      kind: 'other',
+      kindLabel: 'Show',
+    })
+    expect(toItineraryInput(values({ kind: customKindValue('Mergulho') }))).toMatchObject({
+      kind: 'other',
+      kindLabel: 'Mergulho',
+    })
+    expect(toItineraryInput(values({ kind: 'meal', newKind: 'sobrou' })).kindLabel).toBeNull()
+  })
+
   it('sem início, o fim também vai como null', () => {
     expect(toItineraryInput(values({ startsAt: '', endsAt: '10:00' })).endsAt).toBeNull()
     expect(toItineraryInput(values({ startsAt: '09:00', endsAt: '10:00' })).endsAt).toBe('10:00')
+  })
+})
+
+describe('tipo personalizado', () => {
+  it('"Novo tipo…" exige nome de até 40 caracteres; tipo desconhecido é recusado', () => {
+    expect(messages(values({ kind: NEW_KIND, newKind: '  ' }))).toHaveLength(1)
+    expect(messages(values({ kind: NEW_KIND, newKind: 'x'.repeat(41) }))).toHaveLength(1)
+    expect(messages(values({ kind: NEW_KIND, newKind: 'x'.repeat(40) }))).toEqual([])
+    expect(messages(values({ kind: 'custom:' }))).toHaveLength(1)
+    expect(messages(values({ kind: 'qualquer' }))).toHaveLength(1)
+  })
+
+  it('customKindsOf junta os nomes sem repetir (ignorando maiúsculas) e em ordem', () => {
+    expect(
+      customKindsOf([
+        { kindLabel: 'show' },
+        { kindLabel: null },
+        { kindLabel: 'Ópera' },
+        { kindLabel: 'Show' },
+        { kindLabel: 'Bar' },
+      ]),
+    ).toEqual(['Bar', 'Ópera', 'show'])
   })
 })

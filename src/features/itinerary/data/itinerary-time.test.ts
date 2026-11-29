@@ -20,6 +20,7 @@ function view(id: string, startsAt: string | null, position: number, day = '2026
     ends_at_time: null,
     title: id,
     kind: 'activity',
+    kind_label: null,
     place_id: null,
     location_text: null,
     booking_ref: null,

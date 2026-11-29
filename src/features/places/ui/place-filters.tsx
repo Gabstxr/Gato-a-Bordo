@@ -16,10 +16,10 @@ type PlaceFiltersBarProps = {
   onChange: (filters: PlaceFilters) => void
 }
 
-/** Filtros simples: visitado ou não (botões alternáveis) e categoria (select nativo). */
+/** Filtros numa linha: visitado ou não (botões alternáveis) e categoria (select nativo). */
 export function PlaceFiltersBar({ filters, onChange }: PlaceFiltersBarProps) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div role="group" aria-label="Mostrar lugares" className="flex flex-wrap gap-2">
         {VISIT_OPTIONS.map((option) => {
           const active = filters.visit === option.value
@@ -43,10 +43,13 @@ export function PlaceFiltersBar({ filters, onChange }: PlaceFiltersBarProps) {
           )
         })}
       </div>
-      <div className="flex flex-col gap-2 sm:w-56">
-        <Label htmlFor="lugares-categoria">Categoria</Label>
+      <div className="flex items-center gap-3">
+        <Label htmlFor="lugares-categoria" className="shrink-0 text-muted-foreground">
+          Categoria
+        </Label>
         <NativeSelect
           id="lugares-categoria"
+          className="sm:w-52"
           value={filters.category}
           onChange={(event) => {
             const value = event.target.value

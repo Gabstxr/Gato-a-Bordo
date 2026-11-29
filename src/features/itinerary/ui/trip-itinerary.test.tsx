@@ -38,6 +38,7 @@ function row(overrides: Record<string, unknown> & { id: string; title: string })
     starts_at_time: null,
     ends_at_time: null,
     kind: 'activity',
+    kind_label: null,
     place_id: null,
     location_text: null,
     booking_ref: null,

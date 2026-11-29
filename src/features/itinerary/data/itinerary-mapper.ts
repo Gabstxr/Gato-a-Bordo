@@ -12,6 +12,7 @@ export type ItineraryRow = Pick<
   | 'ends_at_time'
   | 'title'
   | 'kind'
+  | 'kind_label'
   | 'place_id'
   | 'location_text'
   | 'booking_ref'
@@ -32,6 +33,8 @@ export interface ItineraryItemView {
   endsAt: string | null
   title: string
   kind: ItineraryKind
+  /** Nome de tipo escolhido pelo grupo (só com `kind = 'other'`); `null` = o tipo fixo. */
+  kindLabel: string | null
   placeId: string | null
   locationText: string | null
   bookingRef: string | null
@@ -61,6 +64,7 @@ export function mapItineraryRow(row: ItineraryRow): ItineraryItemView {
     title: row.title,
     // O banco restringe os valores; um tipo futuro desconhecido cai em "Outro".
     kind: isItineraryKind(row.kind) ? row.kind : 'other',
+    kindLabel: row.kind_label,
     placeId: row.place_id,
     locationText: row.location_text,
     bookingRef: row.booking_ref,

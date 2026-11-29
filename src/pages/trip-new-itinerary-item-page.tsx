@@ -21,6 +21,7 @@ export function TripNewItineraryItemPage() {
           tripId={trip.id}
           startDate={trip.startDate}
           endDate={trip.endDate}
+          destination={trip.destination}
           isExample={isExample}
         />
       </div>

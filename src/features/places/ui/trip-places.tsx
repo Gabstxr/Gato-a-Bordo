@@ -180,23 +180,38 @@ function TripPlacesContent({ client, userId, tripId }: ContentProps) {
     <div className="space-y-8">
       {status}
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-muted-foreground">
-          {all.length === 1 ? '1 lugar' : `${String(all.length)} lugares`}
-          {' · '}
-          {visitedCount === 1 ? '1 visitado' : `${String(visitedCount)} visitados`}
-        </p>
-        {canEdit ? (
-          <Button asChild>
-            <Link to="novo">
-              <Plus aria-hidden="true" />
-              Adicionar lugar
-            </Link>
-          </Button>
-        ) : null}
+      <div className="shadow-paper rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="font-serif text-2xl leading-tight">
+              {String(visitedCount)} de {String(all.length)}{' '}
+              <span className="font-sans text-base text-muted-foreground">
+                {all.length === 1 ? 'lugar visitado' : 'lugares visitados'}
+              </span>
+            </p>
+            <div
+              aria-hidden="true"
+              className="mt-2 h-1.5 w-48 max-w-full overflow-hidden rounded-full bg-muted"
+            >
+              <div
+                className="h-full rounded-full bg-lagoon transition-[width] motion-reduce:transition-none"
+                style={{ width: `${String(Math.round((visitedCount / all.length) * 100))}%` }}
+              />
+            </div>
+          </div>
+          {canEdit ? (
+            <Button asChild>
+              <Link to="novo">
+                <Plus aria-hidden="true" />
+                Adicionar lugar
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+        <div className="mt-4 border-t border-border pt-4">
+          <PlaceFiltersBar filters={filters} onChange={setFilters} />
+        </div>
       </div>
-
-      <PlaceFiltersBar filters={filters} onChange={setFilters} />
 
       {actionError ? <FormAlert>{actionError}</FormAlert> : null}
 
@@ -221,10 +236,18 @@ function TripPlacesContent({ client, userId, tripId }: ContentProps) {
               key={group.area ?? '__outros__'}
               aria-labelledby={`lugares-grupo-${String(index)}`}
             >
-              <h3 id={`lugares-grupo-${String(index)}`} className="eyebrow">
-                {group.label}
-              </h3>
-              <ul className="mt-2 border-t border-foreground/15">
+              <div className="flex items-baseline gap-3 border-b border-foreground/15 pb-2">
+                <h3
+                  id={`lugares-grupo-${String(index)}`}
+                  className="font-serif text-2xl leading-tight font-normal"
+                >
+                  {group.label}
+                </h3>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {group.places.length === 1 ? '1 lugar' : `${String(group.places.length)} lugares`}
+                </span>
+              </div>
+              <ul className="mt-4 space-y-3">
                 {group.places.map((place) => (
                   <PlaceCard
                     key={place.id}
