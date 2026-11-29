@@ -40,7 +40,10 @@ function readAnonKey(): string {
       timeout: 60_000,
       encoding: 'utf8',
     })
-    const status: unknown = JSON.parse(output)
+    // O CLI pode escrever avisos ("Stopped services: ...") antes do JSON.
+    const start = output.indexOf('{')
+    if (start < 0) throw new Error('`npx supabase status` não devolveu JSON')
+    const status: unknown = JSON.parse(output.slice(start))
     if (
       typeof status === 'object' &&
       status !== null &&

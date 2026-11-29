@@ -20,5 +20,5 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["supabase/tests"]
+  "include": ["supabase/tests", "supabase/local-tests"]
 }

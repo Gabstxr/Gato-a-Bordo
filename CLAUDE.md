@@ -50,19 +50,20 @@ design/              # ilustrações originais e SVGs (fonte de src/components/i
 
 ## Comandos
 
-| Script         | Comando                                                                                      |
-| -------------- | -------------------------------------------------------------------------------------------- |
-| `dev`          | `vite` (http://localhost:5173)                                                               |
-| `build`        | `tsc -b && vite build`                                                                       |
-| `typecheck`    | `tsc -b`                                                                                     |
-| `lint`         | `oxlint`                                                                                     |
-| `format`       | `prettier --write .`                                                                         |
-| `format:check` | `prettier --check .`                                                                         |
-| `preview`      | `vite preview`                                                                               |
-| `test`         | `vitest run` (frontend + banco em PGlite)                                                    |
-| `test:watch`   | `vitest`                                                                                     |
-| `test:e2e`     | `playwright test` (E2E; exige Supabase local, senão pula)                                    |
-| `db:types`     | `supabase gen types typescript --local > src/types/database.ts` (Supabase CLI + banco local) |
+| Script          | Comando                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `dev`           | `vite` (http://localhost:5173)                                                               |
+| `build`         | `tsc -b && vite build`                                                                       |
+| `typecheck`     | `tsc -b`                                                                                     |
+| `lint`          | `oxlint`                                                                                     |
+| `format`        | `prettier --write .`                                                                         |
+| `format:check`  | `prettier --check .`                                                                         |
+| `preview`       | `vite preview`                                                                               |
+| `test`          | `vitest run` (frontend + banco em PGlite)                                                    |
+| `test:watch`    | `vitest`                                                                                     |
+| `test:e2e`      | `playwright test` (E2E; exige Supabase local, senão pula)                                    |
+| `test:db-local` | `vitest run --config vitest.local-db.config.ts` (concorrência e Realtime no Supabase local)  |
+| `db:types`      | `supabase gen types typescript --local > src/types/database.ts` (Supabase CLI + banco local) |
 
 Quem usa cada script (hooks, skills, agentes): `docs/AI-TEAM.md`.
 

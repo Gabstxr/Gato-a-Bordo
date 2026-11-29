@@ -18,8 +18,8 @@ Modelo de dados, migrations por área, limites e erros estáveis, e como conecta
 
 **Pendências de produto no banco:**
 
-- **Capas órfãs:** ao apagar uma viagem, a capa continua no Storage. A limpeza precisa de Edge Function ou job com `service_role`.
-- **Concorrência real no aceite:** o PGlite tem uma conexão só; o `FOR UPDATE` do `accept_trip_invite` precisa de um teste com duas conexões no Postgres local do Supabase CLI.
+- **Arquivos ao apagar viagem:** o app apaga a viagem pela Edge Function `delete-trip` (token do usuário, RLS de owner), que depois apaga as pastas `<trip_id>/` de `trip-covers` e `trip-journal` com `service_role` (`supabase/functions/_shared/trip-files.ts`, também usado pelo `delete-account`). DELETE direto pela API (sem o app) ainda deixa os arquivos: risco aceito, ninguém os lê.
+- **Concorrência real no aceite:** o PGlite tem uma conexão só; o `FOR UPDATE` do `accept_trip_invite` é testado com duas conexões no Postgres local do Supabase CLI (`supabase/local-tests/concurrency.test.ts`, `npm run test:db-local`): o segundo aceite espera e recebe `invite_used`.
 - **Tipos gerados:** `src/types/database.ts` vem do `supabase gen types` (gerado do projeto ligado em 28/11/2026). Único ajuste manual: em `get_trip_invite`, os campos da viagem são `string | null` (vêm nulos para convite inválido de não membro), mas o `gen types` marca como não nulos. Ao regenerar, reaplique o ajuste e os comentários do topo do arquivo, e rode `npx prettier --write src/types/database.ts`. Sem Docker, gere do remoto (comando remoto: pedir autorização): `npx supabase gen types --lang typescript --remote --schema public > src/types/database.ts`.
 
 **Criação de viagem idempotente (`20261205000001_idempotent_create_trip.sql`, aplicada no projeto ligado em 28/11/2026):**
@@ -87,7 +87,7 @@ Limites e erros novos (todos `P0001`, `message` estável; triggers `SECURITY DEF
 | `too_many_households`          | 50 núcleos por viagem                                                                            |
 | `too_many_cover_uploads`       | 20 objetos por pasta no bucket `trip-covers` (INSERT e UPDATE/mover; o próprio objeto não conta) |
 
-- `too_many_cover_uploads` é levantado dentro da política do Storage; o Storage API pode não repassar o `message`. O cliente trata a falha de upload genericamente e traduz o código se ele vier.
+- `too_many_cover_uploads` é levantado dentro da política do Storage, e o Storage API não repassa o `message`: o cliente recebe `database error, code: P0001` (conferido no Supabase local em 29/11/2026, `supabase/local-tests/storage-limits.test.ts`). Como P0001 só sai desse limite nas políticas do `trip-covers`, `uploadCover` trata esse formato como `too_many_cover_uploads`.
 - `trip_members_guard_joint_household` agora filtra por `trip_id` (defesa em profundidade, sem mudança de comportamento).
 - `handle_new_user`: sem `display_name`/`full_name`/`name` nos metadados, o nome é `Viajante` (antes era a parte do e-mail). Perfis existentes não mudam.
 - `profiles.avatar_url`: o app não grava a coluna; o UPDATE dela foi revogado de `authenticated` (42501 `permission denied`). Quando houver avatar, criar o caminho de escrita (bucket próprio ou CHECK restrito ao host do Storage).

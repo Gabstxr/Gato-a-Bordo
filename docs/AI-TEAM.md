@@ -82,18 +82,19 @@ Testes completos ficam nas skills e na regra "após alterações relevantes" do 
 
 ## Quem usa cada script
 
-| Script         | Usado por                                                |
-| -------------- | -------------------------------------------------------- |
-| `dev`          | desenvolvimento                                          |
-| `build`        | release-check                                            |
-| `typecheck`    | hook Stop, release-check                                 |
-| `lint`         | hook Stop, release-check                                 |
-| `format`       | habilita o hook de formatação                            |
-| `format:check` | release-check                                            |
-| `preview`      | validação do build                                       |
-| `test`         | skills, qa-engineer                                      |
-| `test:watch`   | desenvolvimento                                          |
-| `test:e2e`     | qa-engineer (exige Supabase local; sem ele, pula)        |
-| `db:types`     | backend-engineer (exige o Supabase CLI e um banco local) |
+| Script          | Usado por                                                |
+| --------------- | -------------------------------------------------------- |
+| `dev`           | desenvolvimento                                          |
+| `build`         | release-check                                            |
+| `typecheck`     | hook Stop, release-check                                 |
+| `lint`          | hook Stop, release-check                                 |
+| `format`        | habilita o hook de formatação                            |
+| `format:check`  | release-check                                            |
+| `preview`       | validação do build                                       |
+| `test`          | skills, qa-engineer                                      |
+| `test:watch`    | desenvolvimento                                          |
+| `test:e2e`      | qa-engineer (exige Supabase local; sem ele, pula)        |
+| `test:db-local` | backend-engineer, qa-engineer (exige Supabase local)     |
+| `db:types`      | backend-engineer (exige o Supabase CLI e um banco local) |
 
 Os hooks só executam scripts que existem; os marcados _(a criar)_ são ignorados até serem adicionados.
