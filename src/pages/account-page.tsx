@@ -1,7 +1,8 @@
 import { KeyRound, LogOut, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ErrorState } from '@/components/error-state'
 import { FormAlert } from '@/components/form-alert'
 import { FormField } from '@/components/form-field'
@@ -32,24 +33,27 @@ const APPEARANCE_OPTIONS: readonly { value: ThemePreference; label: string }[] =
 function AppearanceSetting() {
   const { preference, setPreference } = useTheme()
   return (
-    <div className="mt-8 max-w-xs">
-      <Label htmlFor="appearance">Aparência</Label>
-      <NativeSelect
-        id="appearance"
-        className="mt-2"
-        value={preference}
-        onChange={(event) => {
-          const { value } = event.target
-          if (isThemePreference(value)) setPreference(value)
-        }}
-      >
-        {APPEARANCE_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </NativeSelect>
-    </div>
+    <SettingRow
+      title={<Label htmlFor="appearance">Aparência</Label>}
+      description="Claro, escuro ou o mesmo do seu aparelho."
+      control={
+        <NativeSelect
+          id="appearance"
+          className="sm:w-48"
+          value={preference}
+          onChange={(event) => {
+            const { value } = event.target
+            if (isThemePreference(value)) setPreference(value)
+          }}
+        >
+          {APPEARANCE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </NativeSelect>
+      }
+    />
   )
 }
 
@@ -63,17 +67,29 @@ function PasswordSetting({
   const [saved, setSaved] = useState(false)
 
   return (
-    <section aria-labelledby="account-password-title" className="mt-10 max-w-md">
-      <h2 id="account-password-title" className="eyebrow font-sans">
-        Senha
-      </h2>
-      {saved ? (
-        <p role="status" className="mt-3 text-[0.9375rem]">
-          Senha alterada.
-        </p>
-      ) : null}
+    <SettingRow
+      title="Senha"
+      description={
+        saved ? <p role="status">Senha alterada.</p> : <p>Para trocar, pedimos a senha atual.</p>
+      }
+      control={
+        open ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setSaved(false)
+              setOpen(true)
+            }}
+          >
+            <KeyRound aria-hidden="true" />
+            Alterar senha
+          </Button>
+        )
+      }
+    >
       {open ? (
-        <div className="mt-4">
+        <div className="mt-5 max-w-md">
           <PasswordChangeForm
             requireCurrent
             submitLabel="Salvar senha nova"
@@ -99,21 +115,8 @@ function PasswordSetting({
             Cancelar
           </Button>
         </div>
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-3"
-          onClick={() => {
-            setSaved(false)
-            setOpen(true)
-          }}
-        >
-          <KeyRound aria-hidden="true" />
-          Alterar senha
-        </Button>
-      )}
-    </section>
+      ) : null}
+    </SettingRow>
   )
 }
 
@@ -162,16 +165,16 @@ function DeleteAccountSetting({
   return (
     <section
       aria-labelledby="account-delete-title"
-      className="mt-12 max-w-md border-t border-border pt-8"
+      className="mt-12 rounded-xl border border-destructive/40 p-5 sm:p-6"
     >
       <h2 id="account-delete-title" className="eyebrow font-sans">
         Excluir conta
       </h2>
-      <p className="mt-3 text-[0.9375rem] leading-relaxed">
+      <p className="mt-3 max-w-md text-[0.9375rem] leading-relaxed">
         Seu login e seus dados pessoais são apagados, e não dá para desfazer.
       </p>
       {open ? (
-        <form noValidate onSubmit={handleSubmit} className="mt-4 flex flex-col gap-5">
+        <form noValidate onSubmit={handleSubmit} className="mt-4 flex max-w-md flex-col gap-5">
           <ul className="list-disc space-y-1 pl-5 text-[0.9375rem] leading-relaxed">
             <li>Viagens só suas são apagadas, com despesas, lugares, roteiro, diário e fotos.</li>
             <li>
@@ -265,6 +268,14 @@ type AccountDetailsProps = {
   onDeleteAccount: (currentPassword: string) => Promise<AuthActionResult>
 }
 
+/** Iniciais do nome (primeira e última palavra), para o selo do perfil. */
+function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const first = words[0]?.[0] ?? ''
+  const last = words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : ''
+  return (first + last).toUpperCase()
+}
+
 function AccountDetails({
   client,
   userId,
@@ -274,68 +285,159 @@ function AccountDetails({
   onDeleteAccount,
 }: AccountDetailsProps) {
   const { status, profile, retry } = useProfile(client, userId)
-  const [signingOut, setSigningOut] = useState(false)
-  const [signOutFailed, setSignOutFailed] = useState(false)
+  const name = profile?.displayName ?? null
 
-  async function handleSignOut() {
+  return (
+    <div className="max-w-2xl">
+      <section aria-labelledby="account-details-title" aria-busy={status === 'loading'}>
+        <h2 id="account-details-title" className="sr-only">
+          Seus dados
+        </h2>
+        {status === 'error' ? (
+          <ErrorState title="Não conseguimos carregar seu perfil" onRetry={retry} />
+        ) : (
+          <div className="flex items-center gap-5 rounded-xl border border-border bg-card p-5 sm:p-6">
+            <span
+              aria-hidden="true"
+              className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-soft font-serif text-2xl text-primary-ink sm:size-16"
+            >
+              {name ? initialsOf(name) : null}
+            </span>
+            <dl className="min-w-0">
+              <dt className="sr-only">Nome de exibição</dt>
+              <dd className="font-serif text-2xl leading-tight sm:text-[1.75rem]">
+                {status === 'loading' ? (
+                  <>
+                    <span className="sr-only">Carregando…</span>
+                    <Skeleton aria-hidden="true" className="h-7 w-44" />
+                  </>
+                ) : (
+                  (name ?? 'Sem nome de exibição')
+                )}
+              </dd>
+              <dt className="sr-only">E-mail</dt>
+              <dd className="mt-1 font-mono text-sm break-all text-muted-foreground">{email}</dd>
+            </dl>
+          </div>
+        )}
+      </section>
+
+      <SettingsGroup id="account-preferences-title" title="Preferências">
+        <AppearanceSetting />
+      </SettingsGroup>
+
+      <SettingsGroup id="account-security-title" title="Segurança">
+        <PasswordSetting onChangePassword={onChangePassword} />
+        <SignOutSetting onSignOut={onSignOut} />
+      </SettingsGroup>
+
+      <DeleteAccountSetting onDeleteAccount={onDeleteAccount} />
+    </div>
+  )
+}
+
+/** Grupo de ajustes: rótulo e linhas separadas por fios. */
+function SettingsGroup({
+  id,
+  title,
+  children,
+}: {
+  id: string
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <section aria-labelledby={id} className="mt-12">
+      <h2 id={id} className="eyebrow font-sans">
+        {title}
+      </h2>
+      <div className="mt-3 divide-y divide-border border-y border-border">{children}</div>
+    </section>
+  )
+}
+
+/** Linha de ajuste: título e explicação à esquerda, controle à direita (embaixo no celular). */
+function SettingRow({
+  title,
+  titleId,
+  description,
+  control,
+  children,
+}: {
+  title: ReactNode
+  titleId?: string
+  description: ReactNode
+  control?: ReactNode
+  /** Conteúdo que abre embaixo da linha (ex.: formulário). */
+  children?: ReactNode
+}) {
+  return (
+    <div className="py-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div className="min-w-0">
+          <h3 id={titleId} className="font-sans text-base font-medium">
+            {title}
+          </h3>
+          <div className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</div>
+        </div>
+        {control ? <div className="shrink-0">{control}</div> : null}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+/** Sair: pede confirmação antes de encerrar a sessão neste aparelho. */
+function SignOutSetting({ onSignOut }: { onSignOut: () => Promise<boolean> }) {
+  const [confirming, setConfirming] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  async function handleConfirm() {
     setSigningOut(true)
-    setSignOutFailed(false)
+    setFailed(false)
     const ok = await onSignOut()
     // Com sucesso, a sessão some e a rota protegida leva à página de entrada.
     if (!ok) {
-      setSignOutFailed(true)
+      setFailed(true)
       setSigningOut(false)
     }
   }
 
   return (
-    <section
-      aria-labelledby="account-details-title"
-      aria-busy={status === 'loading'}
-      className="max-w-xl"
+    <SettingRow
+      title="Sair"
+      description="Encerra a sessão neste aparelho. Para voltar, entre com e-mail e senha."
+      control={
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setFailed(false)
+            setConfirming(true)
+          }}
+        >
+          <LogOut aria-hidden="true" />
+          Sair
+        </Button>
+      }
     >
-      <h2 id="account-details-title" className="eyebrow font-sans">
-        Seus dados
-      </h2>
-
-      {status === 'error' ? (
-        <ErrorState className="mt-4" title="Não conseguimos carregar seu perfil" onRetry={retry} />
-      ) : (
-        <dl className="mt-4 border-t border-foreground/15">
-          <div className="border-b border-border py-4">
-            <dt className="text-xs text-muted-foreground">Nome de exibição</dt>
-            <dd className="mt-1 font-serif text-lg">
-              {status === 'loading' ? (
-                <>
-                  <span className="sr-only">Carregando…</span>
-                  <Skeleton aria-hidden="true" className="h-6 w-40" />
-                </>
-              ) : (
-                (profile?.displayName ?? 'Sem nome de exibição')
-              )}
-            </dd>
-          </div>
-          <div className="border-b border-border py-4">
-            <dt className="text-xs text-muted-foreground">E-mail</dt>
-            <dd className="mt-1 font-serif text-lg break-all">{email}</dd>
-          </div>
-        </dl>
-      )}
-
-      <AppearanceSetting />
-
-      <PasswordSetting onChangePassword={onChangePassword} />
-
-      {signOutFailed ? (
-        <FormAlert className="mt-6">Não conseguimos sair agora. Tente de novo.</FormAlert>
+      {confirming ? (
+        <ConfirmDialog
+          title="Sair da sua conta?"
+          description={
+            <p>Você vai sair neste aparelho. Para voltar, entre de novo com e-mail e senha.</p>
+          }
+          confirmLabel="Sim, sair"
+          pending={signingOut}
+          error={failed ? 'Não conseguimos sair agora. Tente de novo.' : null}
+          onConfirm={() => void handleConfirm()}
+          onClose={() => {
+            setConfirming(false)
+            setFailed(false)
+          }}
+        />
       ) : null}
-
-      <Button variant="outline" className="mt-8" onClick={handleSignOut} disabled={signingOut}>
-        <LogOut aria-hidden="true" />
-        {signingOut ? 'Saindo…' : 'Sair'}
-      </Button>
-
-      <DeleteAccountSetting onDeleteAccount={onDeleteAccount} />
-    </section>
+    </SettingRow>
   )
 }

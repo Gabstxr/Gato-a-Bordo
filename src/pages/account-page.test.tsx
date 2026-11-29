@@ -128,3 +128,28 @@ describe('HomePage: aviso de conta excluída', () => {
     expect(screen.queryByText('Sua conta foi excluída.')).not.toBeInTheDocument()
   })
 })
+
+describe('AccountPage: sair', () => {
+  it('pede confirmação; Cancelar não sai', async () => {
+    const auth = renderAccount(async () => ({ ok: true }))
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(screen.getByRole('dialog', { name: 'Sair da sua conta?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(auth.signOut).not.toHaveBeenCalled()
+  })
+
+  it('confirma e sai; se o servidor recusar, avisa e mantém o diálogo', async () => {
+    const auth = renderAccount(async () => ({ ok: true }))
+    vi.mocked(auth.signOut).mockResolvedValueOnce(false)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    await user.click(screen.getByRole('button', { name: 'Sim, sair' }))
+    expect(auth.signOut).toHaveBeenCalledTimes(1)
+    expect(
+      await screen.findByText('Não conseguimos sair agora. Tente de novo.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Sair da sua conta?' })).toBeInTheDocument()
+  })
+})
