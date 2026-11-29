@@ -1,0 +1,30 @@
+/**
+ * Backend dos E2E: sempre o Supabase LOCAL (`npx supabase start`), nunca o projeto real.
+ *
+ * `E2E_SUPABASE_URL` e `E2E_SUPABASE_ANON_KEY` trocam os padrões (ver `npx supabase status`).
+ * A anon key padrão é a chave de demonstração que o Supabase CLI usa em toda instalação local:
+ * pública, assinada com o JWT secret de exemplo e sem valor fora da máquina. Uma URL que não seja
+ * localhost interrompe o Playwright antes de qualquer teste.
+ */
+const DEFAULT_URL = 'http://127.0.0.1:54321'
+const DEFAULT_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWQREV-x-4pRowQ5w'
+
+const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
+
+function readLocalUrl(): string {
+  const url = process.env.E2E_SUPABASE_URL ?? DEFAULT_URL
+  const { hostname } = new URL(url)
+  if (!LOCAL_HOSTS.has(hostname)) {
+    throw new Error(
+      `E2E_SUPABASE_URL aponta para "${hostname}". Os E2E só rodam contra o Supabase local (127.0.0.1 ou localhost).`,
+    )
+  }
+  return url
+}
+
+export const LOCAL_SUPABASE_URL = readLocalUrl()
+export const LOCAL_SUPABASE_ANON_KEY = process.env.E2E_SUPABASE_ANON_KEY ?? DEFAULT_ANON_KEY
+
+/** Variável que o global setup preenche quando o Supabase local não responde. */
+export const SKIP_REASON_ENV = 'E2E_SKIP_REASON'

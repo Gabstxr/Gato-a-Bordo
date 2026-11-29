@@ -14,7 +14,7 @@ O **Gato a Bordo** (antes "Tripbook") é um app web para planejar e acompanhar v
 - **UI:** Tailwind CSS v4 (sem `tailwind.config`; tokens em `src/index.css` via `@theme`) + componentes no padrão shadcn/ui (`components.json`), ícones lucide-react. Fontes DM Serif Display (títulos, só peso 400 normal e itálico), DM Sans (texto, variável) e DM Mono (dados e metadados; 400 e 500), self-hosted via `@fontsource`; uso em `docs/design-system.md`.
 - **Formulários:** React Hook Form + Zod 4 (`@hookform/resolvers`).
 - **Backend:** Supabase via `@supabase/supabase-js` (Auth com PKCE, PostgreSQL com RLS, Storage, Realtime por broadcast privado). Cliente em `src/lib/supabase.ts`, criado só quando as variáveis existem (`isSupabaseConfigured`).
-- **Testes:** Vitest 5 + Testing Library (jsdom); PGlite (Postgres 18 em WASM) com stub de `auth`/`storage`/`realtime` em `supabase/tests`. E2E com Playwright ainda não instalado (`test:e2e`).
+- **Testes:** Vitest 5 + Testing Library (jsdom); PGlite (Postgres 18 em WASM) com stub de `auth`/`storage`/`realtime` em `supabase/tests`. E2E com Playwright em `e2e/`, contra o Supabase local (como rodar: `docs/PENDENCIAS.md`, item 1.4).
 - **Qualidade:** oxlint (`.oxlintrc.json`) + Prettier com `prettier-plugin-tailwindcss`.
 
 ## Estrutura do projeto
@@ -61,7 +61,7 @@ design/              # ilustrações originais e SVGs (fonte de src/components/i
 | `preview`      | `vite preview`                                                                               |
 | `test`         | `vitest run` (frontend + banco em PGlite)                                                    |
 | `test:watch`   | `vitest`                                                                                     |
-| `test:e2e`     | _(a criar)_ Playwright                                                                       |
+| `test:e2e`     | `playwright test` (E2E; exige Supabase local, senão pula)                                    |
 | `db:types`     | `supabase gen types typescript --local > src/types/database.ts` (Supabase CLI + banco local) |
 
 Quem usa cada script (hooks, skills, agentes): `docs/AI-TEAM.md`.
@@ -71,7 +71,7 @@ Quem usa cada script (hooks, skills, agentes): `docs/AI-TEAM.md`.
 - **Unidade:** regras puras, principalmente divisão de despesas, arredondamento de centavos e orçamento. Cobertura obrigatória para lógica financeira.
 - **Integração:** componentes com formulários e hooks de dados (Supabase mockado ou local).
 - **RLS:** testes SQL ou de integração com dois ou mais usuários (membro, não membro, viewer).
-- **E2E (quando houver):** cadastro/login, criar viagem, convidar, registrar e dividir despesa.
+- **E2E (`e2e/`):** cadastro/login, criar e editar viagem, convidar, registrar e dividir despesa.
 - Nenhuma tarefa é declarada concluída sem os comandos executados e o resultado real.
 
 ## Regras de segurança
