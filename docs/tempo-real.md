@@ -20,7 +20,7 @@ Broadcast com Authorization (canais privados), não `postgres_changes`. O banco 
 - **Aplicar** (exige autorização do usuário): `npx supabase db push --remote`. Já aplicada no projeto ligado em 26/11/2026; vale para um projeto novo.
 - **Conferência depois do push** (projeto ligado: as checagens da migration passaram; o passo 1 é do usuário no painel):
   1. No painel, em Realtime → Settings, desligar "Allow public access" para exigir canais privados. **Feito:** o usuário mostrou o painel em 28/11/2026 com "Allow public access to channels" desligado e o Realtime ligado.
-  2. Conferir as políticas e as tabelas da publicação:
+  2. Conferir as políticas e as tabelas da publicação. **Feito em 29/11/2026** (`npx supabase db query --remote --read-only`): só a política do Tripbook e a publicação vazia (`docs/PENDENCIAS.md`, item 3.2).
      ```sql
      select policyname, permissive, cmd, roles, qual
      from pg_policies where schemaname = 'realtime' and tablename = 'messages';

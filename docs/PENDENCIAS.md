@@ -195,17 +195,10 @@ Concluído em 28/11/2026: o usuário mostrou Realtime → Settings com "Allow pu
 
 ### 3.2 Políticas e publicação do Realtime no projeto ligado
 
-- **Descrição:** é o passo 2 da conferência depois do push. Rodar as duas consultas de `docs/tempo-real.md`:
-  - só a política do Tripbook deve ser permissiva de SELECT em `realtime.messages`;
-  - a publicação `supabase_realtime` não deve ter `expenses` nem `settlements`.
+**Concluído em 29/11/2026.** As duas consultas de `docs/tempo-real.md` rodaram no projeto ligado, com autorização do usuário, via `npx supabase db query --remote --read-only` (transação só de leitura).
 
-  O documento diz que as checagens da migration passaram, mas não registra a saída dessas consultas.
-
-- **Módulo:** Tempo real (segurança).
-- **Prioridade:** alta.
-- **Dependências:** acesso ao banco remoto, com autorização explícita do usuário (`psql` exige confirmação).
-- **Origem:** `docs/tempo-real.md`, "Conferência depois do push", passo 2.
-- **Concluído quando:** a saída das duas consultas está registrada e bate com o esperado.
+- **`pg_policies` de `realtime.messages`:** uma única política, `tripbook: trip members receive trip broadcasts` (PERMISSIVE, SELECT, `{authenticated}`, só `extension = 'broadcast'` em tópico `trip:<id>` de `private.my_trip_ids()`). Não há outra política permissiva.
+- **`pg_publication_tables` de `supabase_realtime`:** nenhuma tabela. Não há `expenses` nem `settlements`; o app usa só broadcast por trigger.
 
 ### 3.3 Autorização do servidor Realtime real
 
