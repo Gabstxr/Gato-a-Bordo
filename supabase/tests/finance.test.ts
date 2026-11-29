@@ -1364,16 +1364,20 @@ describe('remoção de membro com movimentação financeira (decisão: impedir)'
     }
   })
 
-  it('PENDÊNCIA: excluir a conta de quem tem movimentação também é bloqueado', async () => {
+  it('excluir a conta de quem tem movimentação mantém a linha de membro (ver delete-account.test.ts)', async () => {
     const { owner, viewer, trip } = await setup()
     await createExpense(owner, trip, {
       paid_by: owner,
       amount_cents: 1000,
       splits: [{ user_id: viewer, amount_cents: 1000 }],
     })
-    await expect(db.query('delete from auth.users where id = $1', [viewer])).rejects.toMatchObject(
-      MEMBER_HAS_FINANCE,
-    )
+    await db.query('delete from auth.users where id = $1', [viewer])
+    expect(
+      await superSelect(
+        'select role from public.trip_members where trip_id = $1 and user_id = $2',
+        [trip, viewer],
+      ),
+    ).toEqual([{ role: 'viewer' }])
   })
 
   it('superuser também não deixa paid_by órfão (FK composta deferred)', async () => {

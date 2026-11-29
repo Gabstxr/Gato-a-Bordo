@@ -149,18 +149,25 @@ describe('profiles: escrita direta', () => {
 })
 
 describe('exclusão de usuários (auth.users)', () => {
-  it('PENDÊNCIA M3: apagar usuário que criou viagem falha por created_by ON DELETE RESTRICT', async () => {
+  it('apagar usuário que criou viagem só dele apaga a viagem e o perfil (ver delete-account.test.ts)', async () => {
     const creator = await signUp(db, 'creator')
     const trip = await createTrip(db, creator)
 
-    await expect(db.query('delete from auth.users where id = $1', [creator])).rejects.toMatchObject(
-      RESTRICT_VIOLATION,
-    )
-    // Nada foi apagado.
+    await db.query('delete from auth.users where id = $1', [creator])
+
     expect(
       await superSelect('select 1 from public.profiles where id = $1', [creator]),
-    ).toHaveLength(1)
-    expect(await superSelect('select 1 from public.trips where id = $1', [trip])).toHaveLength(1)
+    ).toHaveLength(0)
+    expect(await superSelect('select 1 from public.trips where id = $1', [trip])).toHaveLength(0)
+  })
+
+  it('created_by de trips continua RESTRICT: o perfil não some com viagem criada', async () => {
+    const creator = await signUp(db, 'creator')
+    await createTrip(db, creator)
+
+    await expect(
+      db.query('delete from public.profiles where id = $1', [creator]),
+    ).rejects.toMatchObject(RESTRICT_VIOLATION)
   })
 
   it('apagar usuário que só é membro remove a linha de trip_members em cascata', async () => {
