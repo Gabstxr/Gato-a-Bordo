@@ -32,7 +32,7 @@ Modelo de dados, migrations por área, limites e erros estáveis, e como conecta
 
 ## Excluir conta (`supabase/migrations/20261206000001_delete_account.sql` e `supabase/functions/delete-account`)
 
-Decisão 2.1 (LGPD), item 1.10 de `docs/PENDENCIAS.md`. **Escolha:** manter `profiles` anonimizado em vez de trocar as FKs de despesas, partes e acertos. Os `RESTRICT`/NO ACTION continuam, e o histórico financeiro segue com o mesmo id, então os saldos dos outros não mudam.
+Decisão 2.1 (LGPD), item 1.10 de `docs/PENDENCIAS.md`. Migration aplicada no projeto ligado e função publicada em 29/11/2026. **Escolha:** manter `profiles` anonimizado em vez de trocar as FKs de despesas, partes e acertos. Os `RESTRICT`/NO ACTION continuam, e o histórico financeiro segue com o mesmo id, então os saldos dos outros não mudam.
 
 - **Fluxo:** a tela Conta chama a Edge Function `delete-account` (`client.functions.invoke`) com a senha atual. A função pega o usuário do JWT (`auth.getUser(token)`, nunca do corpo), confere a senha (`signInWithPassword` com a anon key) e apaga **só esse** usuário com a Admin API (`service_role`, só dentro da função). Respostas: 200 `{ deleted: true }`, 400 `invalid_request`, 401 `not_authenticated`, 403 `wrong_password`, 405, 429 `too_many_attempts` (limite do Auth), 500 `server_error`. Regra em `handler.ts` (testada no Vitest); `index.ts` só liga ao Supabase (Deno).
 - **Trigger `on_auth_user_deleted`** (`public.handle_deleted_user`, `SECURITY DEFINER`, `search_path = ''`, sem EXECUTE para anon/authenticated) faz o resto na mesma transação do DELETE em `auth.users` (vale também para exclusão pelo painel). Não há RPC: a autorização (o próprio usuário) fica na função, e o trigger roda em contexto de servidor.
