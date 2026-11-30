@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertTriangle, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 
 import { FormAlert } from '@/components/form-alert'
 import { FormField } from '@/components/form-field'
 import { Modal } from '@/components/modal'
-import { TimeInput } from '@/components/time-input'
+import { TimeField } from '@/components/time-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -25,16 +25,18 @@ import type { PlaceView } from '@/features/places/data/place-mapper'
 import type { PlaceSubmitResult } from '@/features/places/ui/place-form'
 import type { PlaceFormValues } from '@/features/places/ui/place-form-schema'
 import { QuickPlaceForm } from '@/features/places/ui/quick-place-form'
+import { NewKindForm } from '@/features/itinerary/ui/new-kind-form'
 import type { PointsOfInterestService } from '@/lib/google-places'
+import { scrollToFirstError } from '@/lib/scroll-to-error'
 
 import {
   ITINERARY_BOOKING_REF_MAX,
   ITINERARY_LOCATION_MAX,
   ITINERARY_NOTES_MAX,
-  ITINERARY_KIND_LABEL_MAX,
   ITINERARY_TITLE_MAX,
   NEW_KIND,
   customKindValue,
+  customKindsOf,
   itineraryFormSchema,
   type ItineraryFormValues,
 } from './itinerary-form-schema'
@@ -99,6 +101,14 @@ export function ItineraryItemForm({
   // Lugares criados aqui aparecem no select antes de a lista da viagem recarregar.
   const [createdPlaces, setCreatedPlaces] = useState<PlaceOption[]>([])
   const pickPlaceIdRef = useRef<string | null>(null)
+  const kindSelectRef = useRef<HTMLSelectElement | null>(null)
+  const [creatingKind, setCreatingKind] = useState(false)
+  // Tipos criados aqui, antes de existir um item salvo com eles.
+  const [createdKinds, setCreatedKinds] = useState<string[]>([])
+  const pickKindRef = useRef<string | null>(null)
+  const kindOptions = customKindsOf(
+    [...customKinds, ...createdKinds].map((kindLabel) => ({ kindLabel })),
+  )
   const placeOptions = [
     ...places,
     ...createdPlaces.filter((created) => !places.some((place) => place.id === created.id)),
@@ -109,10 +119,12 @@ export function ItineraryItemForm({
     handleSubmit,
     control,
     setValue,
+    getValues,
     clearErrors,
     formState: { errors, isSubmitting, isSubmitted },
   } = useForm<ItineraryFormValues>({
     resolver: zodResolver(itineraryFormSchema),
+    shouldFocusError: false,
     defaultValues: initialValues,
   })
   const placeId = useWatch({ control, name: 'placeId' })
@@ -130,16 +142,48 @@ export function ItineraryItemForm({
     otherItems,
   )
 
+  // Duração que o fim mantém quando o início muda, como no Google Agenda: 10:00–11:00 com o
+  // início indo para 12:00 vira 12:00–13:00. Só a mudança do fim (ou um atalho) a redefine;
+  // `null` = sem fim, o início muda sozinho.
+  const keptDurationRef = useRef(durationMinutes(initialValues.startsAt, initialValues.endsAt))
+
+  function changeStart(value: string, onChange: (value: string) => void) {
+    onChange(value)
+    const kept = keptDurationRef.current
+    if (kept === null) return
+    const end = addMinutesToTime(value, kept)
+    if (end) setValue('endsAt', end.time, { shouldDirty: true, shouldValidate: isSubmitted })
+  }
+
+  function changeEnd(value: string, onChange: (value: string) => void) {
+    onChange(value)
+    keptDurationRef.current = durationMinutes(getValues('startsAt'), value)
+  }
+
   function applyDuration(minutes: number) {
     const end = addMinutesToTime(startsAt, minutes)
     if (!end) return
+    keptDurationRef.current = minutes
     setValue('endsAt', end.time, { shouldDirty: true, shouldValidate: isSubmitted })
   }
 
   function clearTimes() {
+    keptDurationRef.current = null
     setValue('startsAt', '', { shouldDirty: true })
     setValue('endsAt', '', { shouldDirty: true })
     clearErrors(['startsAt', 'endsAt'])
+  }
+
+  // Título vazio ganha o nome do lugar escolhido. Se a pessoa não mexeu nele depois, trocar ou
+  // tirar o lugar acompanha; título escrito à mão nunca é trocado.
+  const suggestedTitleRef = useRef<string | null>(null)
+
+  function suggestTitle(placeName: string | null) {
+    const title = getValues('title')
+    const untouched = title.trim() === '' || title === suggestedTitleRef.current
+    if (!untouched) return
+    suggestedTitleRef.current = placeName
+    setValue('title', placeName ?? '', { shouldDirty: true, shouldValidate: isSubmitted })
   }
 
   useEffect(() => {
@@ -159,17 +203,51 @@ export function ItineraryItemForm({
     if (!result.ok) return result
     setCreatedPlaces((current) => [...current, result.place])
     pickPlaceIdRef.current = result.place.id
+    suggestTitle(result.place.name)
     setCreatingPlace(false)
     return { ok: true }
   }
 
   const placeField = register('placeId')
+  const kindField = register('kind')
 
-  const submit = handleSubmit(async (values) => {
-    setFormError(null)
-    const result = await onSubmit(values)
-    if (!result.ok) setFormError(result.message)
-  })
+  // Mesmo caso do lugar: o tipo novo só pode ser escolhido depois que a opção dele existir.
+  useEffect(() => {
+    const value = pickKindRef.current
+    if (value === null) return
+    pickKindRef.current = null
+    setValue('kind', value, { shouldDirty: true, shouldValidate: isSubmitted })
+  }, [createdKinds, setValue, isSubmitted])
+
+  /** Nome igual a um tipo que já existe (fixo ou criado), sem diferenciar maiúsculas, reusa ele. */
+  function createKind(label: string) {
+    setCreatingKind(false)
+    const key = label.toLocaleLowerCase('pt-BR')
+    const fixed = ITINERARY_KINDS.find(
+      (option) => ITINERARY_KIND_LABELS[option].toLocaleLowerCase('pt-BR') === key,
+    )
+    const existing = kindOptions.find((option) => option.toLocaleLowerCase('pt-BR') === key)
+    if (fixed !== undefined || existing !== undefined) {
+      setValue('kind', fixed ?? customKindValue(existing ?? label), {
+        shouldDirty: true,
+        shouldValidate: isSubmitted,
+      })
+      return
+    }
+    pickKindRef.current = customKindValue(label)
+    setCreatedKinds((current) => [...current, label])
+  }
+
+  const submit = handleSubmit(
+    async (values) => {
+      setFormError(null)
+      const result = await onSubmit(values)
+      if (!result.ok) setFormError(result.message)
+    },
+    (errors, event) => {
+      scrollToFirstError(errors, event)
+    },
+  )
 
   return (
     <>
@@ -189,15 +267,31 @@ export function ItineraryItemForm({
         <div className="grid gap-6 sm:grid-cols-2">
           <FormField id="roteiro-tipo" label="Tipo" error={errors.kind?.message}>
             {(field) => (
-              <NativeSelect {...field} {...register('kind')}>
+              <NativeSelect
+                {...field}
+                {...kindField}
+                ref={(node) => {
+                  kindSelectRef.current = node
+                  kindField.ref(node)
+                }}
+                onChange={(event) => {
+                  if (event.target.value === NEW_KIND) {
+                    // "Novo tipo…" abre o modal; o select continua no tipo de antes até criar.
+                    event.target.value = kind
+                    setCreatingKind(true)
+                    return
+                  }
+                  void kindField.onChange(event)
+                }}
+              >
                 {ITINERARY_KINDS.map((fixed) => (
                   <option key={fixed} value={fixed}>
                     {ITINERARY_KIND_LABELS[fixed]}
                   </option>
                 ))}
-                {customKinds.length > 0 ? (
+                {kindOptions.length > 0 ? (
                   <optgroup label="Criados nesta viagem">
-                    {customKinds.map((label) => (
+                    {kindOptions.map((label) => (
                       <option key={label} value={customKindValue(label)}>
                         {label}
                       </option>
@@ -222,28 +316,24 @@ export function ItineraryItemForm({
           </FormField>
         </div>
 
-        {kind === NEW_KIND ? (
-          <FormField
-            id="roteiro-tipo-novo"
-            label="Nome do tipo novo"
-            hint="Fica disponível para os outros itens desta viagem. Ex.: Show, Mergulho."
-            error={errors.newKind?.message}
-          >
-            {(field) => (
-              <Input
-                {...field}
-                {...register('newKind')}
-                maxLength={ITINERARY_KIND_LABEL_MAX}
-                autoComplete="off"
-              />
-            )}
-          </FormField>
-        ) : null}
-
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-x-4 gap-y-2">
             <FormField id="roteiro-inicio" label="Início" optional error={errors.startsAt?.message}>
-              {(field) => <TimeInput {...field} {...register('startsAt')} />}
+              {(field) => (
+                <Controller
+                  control={control}
+                  name="startsAt"
+                  render={({ field: time }) => (
+                    <TimeField
+                      {...field}
+                      {...time}
+                      onChange={(value) => {
+                        changeStart(value, time.onChange)
+                      }}
+                    />
+                  )}
+                />
+              )}
             </FormField>
 
             <FormField
@@ -255,7 +345,26 @@ export function ItineraryItemForm({
                 nextDay ? 'O fim é antes do início: termina no dia seguinte (+1 dia).' : undefined
               }
             >
-              {(field) => <TimeInput {...field} {...register('endsAt')} />}
+              {(field) => (
+                <Controller
+                  control={control}
+                  name="endsAt"
+                  render={({ field: time }) => (
+                    <TimeField
+                      {...field}
+                      {...time}
+                      onChange={(value) => {
+                        changeEnd(value, time.onChange)
+                      }}
+                      listAfter={startOrNull ?? undefined}
+                      optionHint={(option) => {
+                        const minutes = durationMinutes(startOrNull, option)
+                        return minutes === null ? undefined : formatDuration(minutes)
+                      }}
+                    />
+                  )}
+                />
+              )}
             </FormField>
           </div>
 
@@ -348,6 +457,11 @@ export function ItineraryItemForm({
                 placeSelectRef.current = node
                 placeField.ref(node)
               }}
+              onChange={(event) => {
+                void placeField.onChange(event)
+                const chosen = placeOptions.find((place) => place.id === event.target.value)
+                suggestTitle(chosen?.name ?? null)
+              }}
             >
               <option value="">Nenhum</option>
               {placeOptions.map((place) => (
@@ -419,6 +533,24 @@ export function ItineraryItemForm({
           </Button>
         </div>
       </form>
+
+      {creatingKind ? (
+        <Modal
+          title="Tipo novo"
+          size="sm"
+          returnFocusTo={() => kindSelectRef.current}
+          onClose={() => {
+            setCreatingKind(false)
+          }}
+        >
+          <NewKindForm
+            onSubmit={createKind}
+            onCancel={() => {
+              setCreatingKind(false)
+            }}
+          />
+        </Modal>
+      ) : null}
 
       {creatingPlace ? (
         <Modal

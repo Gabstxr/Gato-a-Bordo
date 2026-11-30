@@ -12,7 +12,7 @@ export const ITINERARY_BOOKING_REF_MAX = 120
 export const ITINERARY_NOTES_MAX = 2000
 export const ITINERARY_KIND_LABEL_MAX = 40
 
-/** Valor do select de tipo para "Novo tipo…". */
+/** Valor do select de tipo para "Novo tipo…" (abre o modal; nunca fica gravado no formulário). */
 export const NEW_KIND = '__novo__'
 /** Prefixo do valor do select para um tipo personalizado já usado (`custom:Show`). */
 const CUSTOM_PREFIX = 'custom:'
@@ -20,6 +20,14 @@ const CUSTOM_PREFIX = 'custom:'
 /** Valor do select para um tipo personalizado já usado na viagem. */
 export function customKindValue(label: string): string {
   return CUSTOM_PREFIX + label
+}
+
+/** Nome do tipo em `custom:<nome>`; `null` se não for um nome válido para o banco. */
+function customLabelOf(value: string): string | null {
+  if (!value.startsWith(CUSTOM_PREFIX)) return null
+  const label = value.slice(CUSTOM_PREFIX.length)
+  const valid = label !== '' && label === label.trim() && label.length <= ITINERARY_KIND_LABEL_MAX
+  return valid ? label : null
 }
 
 /** Tipos personalizados já usados nos itens, sem repetir (ignora maiúsculas), em ordem alfabética. */
@@ -47,18 +55,10 @@ export const itineraryFormSchema = z
       .trim()
       .min(1, 'Digite o título.')
       .max(ITINERARY_TITLE_MAX, `O título pode ter até ${String(ITINERARY_TITLE_MAX)} caracteres.`),
-    /** Tipo fixo, `custom:<nome>` ou `NEW_KIND`. */
-    kind: z
-      .string()
-      .refine(
-        (value) =>
-          isItineraryKind(value) ||
-          value === NEW_KIND ||
-          (value.startsWith(CUSTOM_PREFIX) && value.length > CUSTOM_PREFIX.length),
-        { message: 'Escolha um tipo da lista.' },
-      ),
-    /** Nome do tipo novo (só com `kind = NEW_KIND`). */
-    newKind: z.string().trim(),
+    /** Tipo fixo ou `custom:<nome>` (nome já aparado, de 1 a 40 caracteres). */
+    kind: z.string().refine((value) => isItineraryKind(value) || customLabelOf(value) !== null, {
+      message: 'Escolha um tipo da lista.',
+    }),
     day: z.string().refine((value) => parseDateOnly(value) !== null, {
       message: 'Escolha o dia.',
     }),
@@ -88,17 +88,6 @@ export const itineraryFormSchema = z
         `As observações podem ter até ${String(ITINERARY_NOTES_MAX)} caracteres.`,
       ),
   })
-  .refine((values) => values.kind !== NEW_KIND || values.newKind !== '', {
-    message: 'Dê um nome ao tipo novo.',
-    path: ['newKind'],
-  })
-  .refine(
-    (values) => values.kind !== NEW_KIND || values.newKind.length <= ITINERARY_KIND_LABEL_MAX,
-    {
-      message: `O nome do tipo pode ter até ${String(ITINERARY_KIND_LABEL_MAX)} caracteres.`,
-      path: ['newKind'],
-    },
-  )
   .refine((values) => values.endsAt === '' || values.startsAt !== '', {
     message: 'Escolha o início antes do fim.',
     path: ['endsAt'],
@@ -114,7 +103,6 @@ export function emptyItineraryValues(day: string): ItineraryFormValues {
   return {
     title: '',
     kind: 'activity',
-    newKind: '',
     day,
     startsAt: '',
     endsAt: '',
@@ -129,7 +117,6 @@ export function valuesFromItem(item: ItineraryItemView): ItineraryFormValues {
   return {
     title: item.title,
     kind: item.kindLabel ? customKindValue(item.kindLabel) : item.kind,
-    newKind: '',
     day: item.day,
     startsAt: item.startsAt ?? '',
     endsAt: item.endsAt ?? '',
@@ -148,12 +135,7 @@ export function toItineraryInput(values: ItineraryFormValues): ItineraryInput {
   const orNull = (text: string) => (text === '' ? null : text)
   const placeId = orNull(values.placeId)
   const startsAt = orNull(values.startsAt)
-  const custom =
-    values.kind === NEW_KIND
-      ? values.newKind
-      : values.kind.startsWith(CUSTOM_PREFIX)
-        ? values.kind.slice(CUSTOM_PREFIX.length)
-        : null
+  const custom = customLabelOf(values.kind)
   return {
     day: values.day,
     title: values.title,

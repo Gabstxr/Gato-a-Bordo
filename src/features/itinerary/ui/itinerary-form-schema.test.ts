@@ -105,16 +105,12 @@ describe('toItineraryInput', () => {
     expect(toItineraryInput(values({ locationText: 'Rua X' })).locationText).toBe('Rua X')
   })
 
-  it('tipo novo e tipo já criado viram kind other com o nome', () => {
-    expect(toItineraryInput(values({ kind: NEW_KIND, newKind: 'Show' }))).toMatchObject({
-      kind: 'other',
-      kindLabel: 'Show',
-    })
+  it('tipo criado vira kind other com o nome; tipo fixo vai sem nome', () => {
     expect(toItineraryInput(values({ kind: customKindValue('Mergulho') }))).toMatchObject({
       kind: 'other',
       kindLabel: 'Mergulho',
     })
-    expect(toItineraryInput(values({ kind: 'meal', newKind: 'sobrou' })).kindLabel).toBeNull()
+    expect(toItineraryInput(values({ kind: 'meal' })).kindLabel).toBeNull()
   })
 
   it('sem início, o fim também vai como null', () => {
@@ -124,10 +120,11 @@ describe('toItineraryInput', () => {
 })
 
 describe('tipo personalizado', () => {
-  it('"Novo tipo…" exige nome de até 40 caracteres; tipo desconhecido é recusado', () => {
-    expect(messages(values({ kind: NEW_KIND, newKind: '  ' }))).toHaveLength(1)
-    expect(messages(values({ kind: NEW_KIND, newKind: 'x'.repeat(41) }))).toHaveLength(1)
-    expect(messages(values({ kind: NEW_KIND, newKind: 'x'.repeat(40) }))).toEqual([])
+  it('tipo criado: nome de 1 a 40 caracteres, sem espaços nas pontas; o resto é recusado', () => {
+    expect(messages(values({ kind: customKindValue('x'.repeat(40)) }))).toEqual([])
+    expect(messages(values({ kind: customKindValue('x'.repeat(41)) }))).toHaveLength(1)
+    expect(messages(values({ kind: customKindValue(' Show') }))).toHaveLength(1)
+    expect(messages(values({ kind: NEW_KIND }))).toHaveLength(1)
     expect(messages(values({ kind: 'custom:' }))).toHaveLength(1)
     expect(messages(values({ kind: 'qualquer' }))).toHaveLength(1)
   })

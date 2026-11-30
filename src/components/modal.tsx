@@ -1,6 +1,8 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 
+import { cn } from '@/lib/utils'
+
 type ModalProps = {
   title: string
   /** Linha curta abaixo do título (ex.: tipo do grupo). */
@@ -11,16 +13,25 @@ type ModalProps = {
    * item apagado). Sem isso, o foco cairia no `body`.
    */
   returnFocusTo?: () => HTMLElement | null
+  /** `sm` para formulários de um campo só. */
+  size?: 'default' | 'sm'
   onClose: () => void
 }
 
 /**
  * Modal centralizado sobre `<dialog>` nativo (`showModal`): foco preso e fundo inerte
  * pelo navegador, Esc e clique fora fecham. Monte-o só enquanto estiver aberto. O foco inicial
- * vai para "Fechar" e, ao fechar, volta a quem abriu (ou a `returnFocusTo`). Para confirmações
+ * vai para o elemento com `data-autofocus` (se houver) ou para "Fechar" e, ao fechar, volta a quem abriu (ou a `returnFocusTo`). Para confirmações
  * simples, use `ConfirmDialog`.
  */
-export function Modal({ title, subtitle, children, returnFocusTo, onClose }: ModalProps) {
+export function Modal({
+  title,
+  subtitle,
+  children,
+  returnFocusTo,
+  size = 'default',
+  onClose,
+}: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const returnFocusRef = useRef(returnFocusTo)
@@ -38,7 +49,10 @@ export function Modal({ title, subtitle, children, returnFocusTo, onClose }: Mod
     const active = document.activeElement
     const opener = active instanceof HTMLElement && active !== document.body ? active : null
     if (!dialog.open) dialog.showModal()
-    closeRef.current?.focus()
+    // Um campo marcado com `data-autofocus` recebe o foco; sem ele, "Fechar".
+    const preferred = dialog.querySelector('[data-autofocus]')
+    if (preferred instanceof HTMLElement) preferred.focus()
+    else closeRef.current?.focus()
     return () => {
       if (dialog.open) dialog.close()
       const target = opener?.isConnected ? opener : (returnFocusRef.current?.() ?? null)
@@ -64,7 +78,10 @@ export function Modal({ title, subtitle, children, returnFocusTo, onClose }: Mod
         pressedOnBackdrop.current = false
         if (fromBackdrop && event.target === event.currentTarget) onClose()
       }}
-      className="m-auto max-h-[calc(100dvh-2.5rem)] w-[calc(100%-2.5rem)] max-w-lg rounded-lg border border-border bg-card p-0 text-card-foreground shadow-lg outline-none backdrop:bg-scrim/60"
+      className={cn(
+        'm-auto max-h-[calc(100dvh-2.5rem)] w-[calc(100%-2.5rem)] rounded-lg border border-border bg-card p-0 text-card-foreground shadow-lg outline-none backdrop:bg-scrim/60',
+        size === 'sm' ? 'max-w-sm' : 'max-w-lg',
+      )}
     >
       <div className="flex max-h-[calc(100dvh-2.5rem)] flex-col">
         <header className="flex items-start gap-3 border-b border-border px-6 py-5">

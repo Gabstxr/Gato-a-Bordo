@@ -8,6 +8,7 @@ import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { scrollToFirstError } from '@/lib/scroll-to-error'
 import { getUnsplashService, type UnsplashService } from '@/lib/unsplash'
 
 import { CoverPicker } from './cover-picker'
@@ -72,6 +73,7 @@ export function TripForm({
     formState: { errors, isSubmitting },
   } = useForm<TripFormInput, unknown, TripFormValues>({
     resolver: zodResolver(tripFormSchema),
+    shouldFocusError: false,
     defaultValues,
   })
 
@@ -79,18 +81,23 @@ export function TripForm({
   const { field: startDate } = useController({ name: 'startDate', control })
   const { field: endDate } = useController({ name: 'endDate', control })
 
-  const submit = handleSubmit(async (values) => {
-    setFormError(null)
-    setCoverError(null)
-    const result = await onSubmit(values, cover, removeCover && cover === null)
-    if (!result.ok) {
-      if (result.field === 'cover') setCoverError(result.message)
-      else setFormError(result.message)
-      return
-    }
-    // Diretriz do Unsplash: registra a "descarga" só da foto efetivamente usada, após salvar.
-    if (cover?.kind === 'unsplash') void unsplash?.trackDownload(cover.photo)
-  })
+  const submit = handleSubmit(
+    async (values) => {
+      setFormError(null)
+      setCoverError(null)
+      const result = await onSubmit(values, cover, removeCover && cover === null)
+      if (!result.ok) {
+        if (result.field === 'cover') setCoverError(result.message)
+        else setFormError(result.message)
+        return
+      }
+      // Diretriz do Unsplash: registra a "descarga" só da foto efetivamente usada, após salvar.
+      if (cover?.kind === 'unsplash') void unsplash?.trackDownload(cover.photo)
+    },
+    (errors, event) => {
+      scrollToFirstError(errors, event)
+    },
+  )
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-6">

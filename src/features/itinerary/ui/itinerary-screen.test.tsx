@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -221,24 +221,54 @@ describe('ItineraryScreen: novo item', () => {
     })
   })
 
-  it('"Novo tipo…" pede o nome e grava kind other com kind_label', async () => {
+  it('"Novo tipo…" abre um modal pequeno; o tipo criado já fica escolhido e é gravado', async () => {
     const user = userEvent.setup()
     const { fetch } = renderScreen([
       ...baseRoutes(),
       { method: 'POST', path: PATH.items, respond: { status: 201, body: [{ id: 'novo' }] } },
     ])
     await user.type(await screen.findByLabelText('Título'), 'Show no Coliseu')
-    await user.selectOptions(screen.getByLabelText('Tipo'), 'Novo tipo…')
-    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
-    expect(await screen.findByText('Dê um nome ao tipo novo.')).toBeInTheDocument()
+    const select = screen.getByLabelText<HTMLSelectElement>('Tipo')
+    await user.selectOptions(select, 'Novo tipo…')
+    const dialog = await screen.findByRole('dialog', { name: 'Tipo novo' })
+    // O select não fica em "Novo tipo…" enquanto o modal está aberto.
+    expect(select).toHaveValue('activity')
+    expect(within(dialog).getByLabelText('Nome do tipo')).toHaveFocus()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Criar tipo' }))
+    expect(within(dialog).getByText('Dê um nome ao tipo.')).toBeInTheDocument()
+
+    await user.type(within(dialog).getByLabelText('Nome do tipo'), '  Show ')
+    await user.click(within(dialog).getByRole('button', { name: 'Criar tipo' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(select).toHaveValue('custom:Show')
     expect(calledRoutes(fetch)).not.toContain(`POST ${PATH.items}`)
 
-    await user.type(screen.getByLabelText(/Nome do tipo novo/), '  Show ')
     await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
     await waitFor(() => {
       expect(calledRoutes(fetch)).toContain(`POST ${PATH.items}`)
     })
     expect(bodyOf(fetch, `POST ${PATH.items}`)).toMatchObject({ kind: 'other', kind_label: 'Show' })
+  })
+
+  it('modal de tipo: Cancelar mantém o tipo; nome igual a um tipo fixo escolhe o fixo', async () => {
+    const user = userEvent.setup()
+    renderScreen(baseRoutes())
+    const select = await screen.findByLabelText<HTMLSelectElement>('Tipo')
+    await user.selectOptions(select, 'transport')
+    await user.selectOptions(select, 'Novo tipo…')
+    await user.click(await screen.findByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(select).toHaveValue('transport')
+
+    await user.selectOptions(select, 'Novo tipo…')
+    const dialog = await screen.findByRole('dialog', { name: 'Tipo novo' })
+    await user.type(within(dialog).getByLabelText('Nome do tipo'), 'refeição')
+    await user.click(within(dialog).getByRole('button', { name: 'Criar tipo' }))
+    expect(select).toHaveValue('meal')
+    expect(within(select).queryByRole('group')).not.toBeInTheDocument()
   })
 
   it('tipos já criados na viagem aparecem no select e podem ser reusados', async () => {
@@ -256,7 +286,6 @@ describe('ItineraryScreen: novo item', () => {
     const group = screen.getByRole('group', { name: 'Criados nesta viagem' })
     expect(group).toHaveTextContent('Mergulho')
     await user.selectOptions(screen.getByLabelText('Tipo'), 'Mergulho')
-    expect(screen.queryByLabelText(/Nome do tipo novo/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
     await waitFor(() => {
       expect(calledRoutes(fetch)).toContain(`POST ${PATH.items}`)
@@ -324,6 +353,28 @@ describe('ItineraryScreen: novo item', () => {
     expect(await screen.findByText('O fim precisa ser diferente do início.')).toBeInTheDocument()
     expect(screen.getByLabelText(/Fim/)).toHaveAttribute('aria-invalid', 'true')
     expect(calledRoutes(fetch)).not.toContain(`POST ${PATH.items}`)
+  })
+
+  it('mudar o início leva o fim junto, mantendo a duração; mudar o fim muda a duração', async () => {
+    const user = userEvent.setup()
+    renderScreen(baseRoutes())
+    const start = await screen.findByLabelText(/Início/)
+    const end = screen.getByLabelText(/Fim/)
+    await user.type(start, '10:00')
+    await user.type(end, '11:00')
+
+    await user.clear(start)
+    await user.type(start, '12:00')
+    expect(end).toHaveValue('13:00')
+    expect(screen.getByText('Duração: 1 h')).toBeInTheDocument()
+
+    await user.clear(end)
+    await user.type(end, '14:30')
+    await user.clear(start)
+    await user.type(start, '9')
+    await user.tab()
+    expect(start).toHaveValue('09:00')
+    expect(end).toHaveValue('11:30')
   })
 
   it('atalhos de duração só aparecem com início e preenchem o fim', async () => {
@@ -438,6 +489,33 @@ describe('ItineraryScreen: novo item', () => {
     await user.click(await screen.findByRole('button', { name: 'Adicionar ao roteiro' }))
     expect(await screen.findByText('Digite o título.')).toBeInTheDocument()
     expect(calledRoutes(fetch)).not.toContain(`POST ${PATH.items}`)
+    // O primeiro campo com erro recebe o foco (e a tela rola até ele).
+    expect(screen.getByLabelText('Título')).toHaveFocus()
+  })
+
+  it('erro só no fim leva o foco ao fim, não ao topo', async () => {
+    const user = userEvent.setup()
+    renderScreen(baseRoutes())
+    await user.type(await screen.findByLabelText('Título'), 'Museu')
+    await user.type(screen.getByLabelText(/Fim/), '10:00')
+    await user.click(screen.getByRole('button', { name: 'Adicionar ao roteiro' }))
+    expect(await screen.findByText('Escolha o início antes do fim.')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Fim/)).toHaveFocus()
+  })
+
+  it('lugar escolhido com título vazio vira o título; trocar acompanha, título digitado fica', async () => {
+    const user = userEvent.setup()
+    renderScreen(baseRoutes())
+    const title = await screen.findByLabelText('Título')
+    const place = screen.getByLabelText(/Lugar salvo/)
+    await user.selectOptions(place, 'p1')
+    expect(title).toHaveValue('Pastelaria Central')
+    await user.selectOptions(place, '')
+    expect(title).toHaveValue('')
+
+    await user.type(title, 'Lanche')
+    await user.selectOptions(place, 'p1')
+    expect(title).toHaveValue('Lanche')
   })
 
   it('escolher um lugar salvo esconde o endereço e manda location_text null', async () => {

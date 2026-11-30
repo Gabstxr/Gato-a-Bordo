@@ -31,6 +31,10 @@ Regras do app que valem para várias telas. Visual e componentes: [design-system
 
 - `/viagens/:id/editar` usa o `TripForm` com `defaultValues`, `currentCover` e textos próprios; `onSubmit` recebe `(values, cover, removeCover)`. O papel vem de `useMyTripRole` (owner/editor editam; a RLS confere de novo). `updateTrip` grava os campos e troca a capa: arquivo novo vai para um nome novo (`cover-<timestamp>`) e o antigo só é apagado depois de ligado o novo. `TripCover` do Storage guarda o `path` para isso. Trocar a moeda com despesa ou pagamento volta `currency_locked`. Só para o owner, a mesma tela tem "Excluir viagem" (`DeleteTripSection`, confirma pelo nome): chama a Edge Function `delete-trip` (`deleteTrip` em `trips-api.ts`; 404 = não é mais owner) e volta para `/viagens`.
 
+## Erro ao enviar formulário
+
+- `scrollToFirstError` (`src/lib/scroll-to-error.ts`), usado como `onInvalid` do `handleSubmit` junto com `shouldFocusError: false`: acha o primeiro campo com erro na ordem do formulário (pelo `name`, inclusive aninhado; sem `name`, pelo `aria-invalid` depois de renderizar), foca sem rolar e rola suave até o centro, para não ficar sob a barra fixa. Em uso no Roteiro, Lugar, Diário e Viagem.
+
 ## Roteiro (ordem dos itens)
 
 - Roteiro: ao criar ou mudar dia/horário, só o item salvo é encaixado na ordem cronológica (`planDayOrder`); "Ordenar por horário" ordena o dia inteiro.

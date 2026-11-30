@@ -12,6 +12,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { PLACE_CATEGORIES, PLACE_CATEGORY_LABELS } from '@/features/places/data/place-categories'
 import type { PointOfInterestDetails, PointsOfInterestService } from '@/lib/google-places'
+import { scrollToFirstError } from '@/lib/scroll-to-error'
 
 import {
   PLACE_ADDRESS_MAX,
@@ -66,6 +67,7 @@ export function PlaceForm({
     formState: { errors, isSubmitting, dirtyFields },
   } = useForm<PlaceFormValues>({
     resolver: zodResolver(placeFormSchema),
+    shouldFocusError: false,
     defaultValues: initialValues,
   })
   const googlePlaceId = useWatch({ control, name: 'googlePlaceId' })
@@ -93,11 +95,16 @@ export function PlaceForm({
     setValue('lng', null, options)
   }
 
-  const submit = handleSubmit(async (values) => {
-    setFormError(null)
-    const result = await onSubmit(values, { categoryChanged: dirtyFields.category === true })
-    if (!result.ok) setFormError(result.message)
-  })
+  const submit = handleSubmit(
+    async (values) => {
+      setFormError(null)
+      const result = await onSubmit(values, { categoryChanged: dirtyFields.category === true })
+      if (!result.ok) setFormError(result.message)
+    },
+    (errors, event) => {
+      scrollToFirstError(errors, event)
+    },
+  )
 
   return (
     <form noValidate onSubmit={submit} aria-busy={isSubmitting} className="flex flex-col gap-6">

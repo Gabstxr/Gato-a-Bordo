@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { imagesFromClipboard } from '@/lib/clipboard-images'
+import { scrollToFirstError } from '@/lib/scroll-to-error'
 
 import {
   createJournalFormSchema,
@@ -75,6 +76,7 @@ export function JournalEntryForm({
     formState: { errors, isSubmitting },
   } = useForm<JournalFormValues>({
     resolver: zodResolver(schema),
+    shouldFocusError: false,
     defaultValues: initialValues,
   })
   const bodyLength = useWatch({ control, name: 'body' }).length
@@ -107,21 +109,26 @@ export function JournalEntryForm({
     groupRef.current?.focus()
   }
 
-  const submit = handleSubmit(async (values) => {
-    setFormError(null)
-    try {
-      const result = await onSubmit(values, {
-        files: selection.picked.map((photo) => photo.file),
-        removedPaths,
-        onProgress: (done, total) => {
-          setProgress({ done, total })
-        },
-      })
-      if (!result.ok) setFormError(result.message)
-    } finally {
-      setProgress(null)
-    }
-  })
+  const submit = handleSubmit(
+    async (values) => {
+      setFormError(null)
+      try {
+        const result = await onSubmit(values, {
+          files: selection.picked.map((photo) => photo.file),
+          removedPaths,
+          onProgress: (done, total) => {
+            setProgress({ done, total })
+          },
+        })
+        if (!result.ok) setFormError(result.message)
+      } finally {
+        setProgress(null)
+      }
+    },
+    (errors, event) => {
+      scrollToFirstError(errors, event)
+    },
+  )
 
   const savingLabel =
     progress === null || progress.total === 0
