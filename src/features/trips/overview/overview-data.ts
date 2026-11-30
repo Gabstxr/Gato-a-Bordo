@@ -77,7 +77,7 @@ export interface ItineraryOverview {
   allDays: DayGroup[]
 }
 
-export const OVERVIEW_DAY_LIMIT = 7
+export const OVERVIEW_DAY_LIMIT = 3
 export const OVERVIEW_ITEMS_PER_DAY = 2
 
 /** Resumo do roteiro por dia; itens fora das datas da viagem ficam de fora. */
@@ -103,7 +103,14 @@ export function summarizeItinerary(
 // ---------------------------------------------------------------------------------------------
 
 export type OverviewTip =
-  | { kind: 'empty-day'; day: string; number: number }
+  | {
+      kind: 'empty-day'
+      /** O primeiro dia vazio (o botão leva a ele). */
+      day: string
+      number: number
+      /** Quantos dias, de hoje em diante, estão sem nada planejado. */
+      count: number
+    }
   | { kind: 'pending'; count: number; awaitingMe: number }
   | { kind: 'budget'; percent: number; over: boolean }
 
@@ -128,11 +135,12 @@ export interface TipInput {
  */
 export function pickOverviewTip(input: TipInput): OverviewTip | null {
   if (input.days === undefined) return null
-  const emptyDay = !input.canEdit
-    ? undefined
-    : input.days?.find((group) => group.items.length === 0 && group.day >= input.today)
-  if (emptyDay && emptyDay.number !== null) {
-    return { kind: 'empty-day', day: emptyDay.day, number: emptyDay.number }
+  const emptyDays = input.canEdit
+    ? (input.days?.filter((group) => group.items.length === 0 && group.day >= input.today) ?? [])
+    : []
+  const [first] = emptyDays
+  if (first && first.number !== null) {
+    return { kind: 'empty-day', day: first.day, number: first.number, count: emptyDays.length }
   }
 
   if (input.pending === undefined) return null

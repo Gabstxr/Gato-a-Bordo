@@ -129,7 +129,7 @@ describe('pickOverviewTip', () => {
         pending: [pendingSettlement('s', 'ana')],
         totalSpentCents: 99_000,
       }),
-    ).toEqual({ kind: 'empty-day', day: '2027-07-02', number: 2 })
+    ).toEqual({ kind: 'empty-day', day: '2027-07-02', number: 2, count: 9 })
   })
 
   it('quem só lê não recebe a dica de planejar o dia', () => {

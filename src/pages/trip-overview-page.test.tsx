@@ -337,8 +337,8 @@ describe('TripOverviewPage: blocos', () => {
     const panel = screen.getByRole('region', { name: 'Roteiro dia a dia' })
     expect(await within(panel).findByText('Café')).toBeInTheDocument()
     expect(within(panel).getByText('Conflito de horário')).toBeInTheDocument()
-    expect(within(panel).getAllByText('Nada planejado')).toHaveLength(6)
-    expect(within(panel).getByText('+3 dias')).toBeInTheDocument()
+    expect(within(panel).getAllByText('Nada planejado')).toHaveLength(2)
+    expect(within(panel).getByText('+7 dias')).toBeInTheDocument()
     expect(within(panel).getByRole('link', { name: 'Ver roteiro' })).toHaveAttribute(
       'href',
       `/viagens/${TRIP_ID}/roteiro`,
@@ -369,7 +369,7 @@ describe('TripOverviewPage: estados', () => {
     expect(await screen.findByText('Nenhuma despesa registrada ainda.')).toBeInTheDocument()
     expect(await screen.findByText('Nenhum lugar salvo ainda.')).toBeInTheDocument()
     expect(screen.getByText('Tudo acertado por enquanto.')).toBeInTheDocument()
-    expect(screen.getAllByText('Nada planejado')).toHaveLength(7)
+    expect(screen.getAllByText('Nada planejado')).toHaveLength(3)
   })
 
   it('erro: os blocos do financeiro e do roteiro mostram o erro com nova tentativa', async () => {
@@ -390,11 +390,18 @@ describe('TripOverviewPage: dica', () => {
       trip: { ...TRIP, budgetCents: 90_000 },
     })
     const tip = await screen.findByRole('complementary', { name: 'Dica' })
-    expect(tip).toHaveTextContent(/Dia 2 · .* ainda não tem nada planejado\./)
+    expect(tip).toHaveTextContent(/9 dias ainda não têm nada planejado, a começar pelo Dia 2 · /)
     expect(within(tip).getByRole('link', { name: 'Planejar no roteiro' })).toHaveAttribute(
       'href',
       `/viagens/${TRIP_ID}/roteiro#dia-2027-07-02`,
     )
+  })
+
+  it('com um só dia vazio, a dica fala dele', async () => {
+    setToday('2027-07-01')
+    renderOverview(setupFetch({ items: ok(FULL_ITINERARY.slice(0, 9)) }))
+    const tip = await screen.findByRole('complementary', { name: 'Dica' })
+    expect(tip).toHaveTextContent(/^Dica\s*Dia 10 · .* ainda não tem nada planejado\.Planejar/)
   })
 
   it('quem só lê não recebe a dica de planejar o dia', async () => {

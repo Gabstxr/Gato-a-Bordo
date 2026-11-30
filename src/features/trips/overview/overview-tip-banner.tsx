@@ -16,7 +16,10 @@ function describeTip(tip: OverviewTip): TipView {
   switch (tip.kind) {
     case 'empty-day':
       return {
-        text: `${formatDayHeading(tip.day, tip.number)} ainda não tem nada planejado.`,
+        text:
+          tip.count === 1
+            ? `${formatDayHeading(tip.day, tip.number)} ainda não tem nada planejado.`
+            : `${String(tip.count)} dias ainda não têm nada planejado, a começar pelo ${formatDayHeading(tip.day, tip.number)}.`,
         action: 'Planejar no roteiro',
         to: { pathname: 'roteiro', hash: `dia-${tip.day}` },
       }
