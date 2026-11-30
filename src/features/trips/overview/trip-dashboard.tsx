@@ -149,7 +149,7 @@ function DashboardView({
   itinerary,
 }: DashboardViewProps) {
   const itineraryOverview = mapLoadable(itinerary, (data) =>
-    summarizeItinerary(data.items, trip.startDate, trip.endDate),
+    summarizeItinerary(data.items, trip.startDate, trip.endDate, today),
   )
   const places = mapLoadable(itinerary, (data): readonly PlaceView[] => data.places)
 

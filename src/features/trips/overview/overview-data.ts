@@ -69,7 +69,7 @@ export interface DaySummary {
 }
 
 export interface ItineraryOverview {
-  /** Os primeiros dias da viagem. */
+  /** Os dias em destaque: os primeiros da viagem ou, durante ela, hoje e amanhã. */
   days: DaySummary[]
   /** Dias da viagem que não couberam no resumo. */
   moreDays: number
@@ -77,17 +77,26 @@ export interface ItineraryOverview {
   allDays: DayGroup[]
 }
 
-export const OVERVIEW_DAY_LIMIT = 3
+export const OVERVIEW_DAY_LIMIT = 2
 export const OVERVIEW_ITEMS_PER_DAY = 2
 
-/** Resumo do roteiro por dia; itens fora das datas da viagem ficam de fora. */
+/**
+ * Resumo do roteiro por dia; itens fora das datas da viagem ficam de fora. Antes e depois da
+ * viagem mostra os primeiros dias; durante, a partir de hoje (no último dia, o anterior e hoje,
+ * para manter a quantidade). `today` em `YYYY-MM-DD`.
+ */
 export function summarizeItinerary(
   items: readonly ItineraryItemView[],
   start: string,
   end: string,
+  today: string,
 ): ItineraryOverview {
   const { days } = groupItinerary(items, start, end)
-  const summaries = days.slice(0, OVERVIEW_DAY_LIMIT).map((group): DaySummary => ({
+  const todayIndex = days.findIndex((group) => group.day === today)
+  const first =
+    todayIndex < 0 ? 0 : Math.max(0, Math.min(todayIndex, days.length - OVERVIEW_DAY_LIMIT))
+  const shown = days.slice(first, first + OVERVIEW_DAY_LIMIT)
+  const summaries = shown.map((group): DaySummary => ({
     day: group.day,
     // `groupItinerary` numera todos os dias da viagem; o 0 nunca acontece.
     number: group.number ?? 0,
@@ -95,7 +104,7 @@ export function summarizeItinerary(
     moreItems: Math.max(0, group.items.length - OVERVIEW_ITEMS_PER_DAY),
     hasConflict: conflictingIds(group.items).size > 0,
   }))
-  return { days: summaries, moreDays: Math.max(0, days.length - OVERVIEW_DAY_LIMIT), allDays: days }
+  return { days: summaries, moreDays: days.length - shown.length, allDays: days }
 }
 
 // ---------------------------------------------------------------------------------------------

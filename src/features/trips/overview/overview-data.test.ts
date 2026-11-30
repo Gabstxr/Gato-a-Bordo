@@ -93,16 +93,27 @@ describe('summarizeItinerary', () => {
       item({ id: 'd', day: '2027-07-02' }),
       item({ id: 'fora', day: '2027-08-01' }),
     ]
-    const result = summarizeItinerary(items, TRIP.startDate, TRIP.endDate)
+    const result = summarizeItinerary(items, TRIP.startDate, TRIP.endDate, '2027-06-01')
     expect(result.days).toHaveLength(OVERVIEW_DAY_LIMIT)
     expect(result.moreDays).toBe(10 - OVERVIEW_DAY_LIMIT)
     expect(result.allDays).toHaveLength(10)
-    const [first, second, third] = result.days
+    const [first, second] = result.days
     expect(first?.items.map((entry) => entry.id)).toEqual(['a', 'b'])
     expect(first?.moreItems).toBe(1)
     expect(first?.hasConflict).toBe(true)
     expect(second?.hasConflict).toBe(false)
-    expect(third?.items).toEqual([])
+  })
+
+  it('antes e depois da viagem, os primeiros dias; durante, a partir de hoje', () => {
+    const shownDays = (today: string) =>
+      summarizeItinerary([], TRIP.startDate, TRIP.endDate, today).days.map((day) => day.number)
+    expect(shownDays('2027-06-01')).toEqual([1, 2])
+    expect(shownDays('2027-07-04')).toEqual([4, 5])
+    expect(shownDays('2027-07-10')).toEqual([9, 10])
+    expect(shownDays('2027-08-01')).toEqual([1, 2])
+    expect(summarizeItinerary([], TRIP.startDate, TRIP.startDate, TRIP.startDate)).toMatchObject({
+      moreDays: 0,
+    })
   })
 })
 
@@ -111,6 +122,7 @@ describe('pickOverviewTip', () => {
     [item({ id: 'a', day: '2027-07-01' })],
     TRIP.startDate,
     TRIP.endDate,
+    '2027-07-01',
   ).allDays
   const base: TipInput = {
     today: '2027-07-01',
