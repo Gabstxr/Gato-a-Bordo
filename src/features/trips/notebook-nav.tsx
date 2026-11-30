@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
 import { cn } from '@/lib/utils'
@@ -33,14 +33,26 @@ export function NotebookNav() {
     const left = active.offsetLeft
     const right = left + active.offsetWidth
     if (left < list.scrollLeft || right > list.scrollLeft + list.clientWidth) {
-      list.scrollTo({ left: Math.max(0, left - 16) })
+      // 40px: além dos 2rem esmaecidos na borda.
+      list.scrollTo({ left: Math.max(0, left - 40) })
     }
   }, [current.slug])
+
+  const overflow = useOverflowEdges(listRef)
 
   return (
     <ul
       ref={listRef}
-      className="relative -m-1 flex [scrollbar-width:none] gap-1 overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden"
+      className={cn(
+        'relative -m-1 flex [scrollbar-width:none] gap-1 overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden',
+        overflow.start && overflow.end
+          ? '[mask-image:linear-gradient(to_right,transparent,black_2rem,black_calc(100%-2rem),transparent)]'
+          : overflow.end
+            ? '[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]'
+            : overflow.start
+              ? '[mask-image:linear-gradient(to_left,black_calc(100%-2rem),transparent)]'
+              : undefined,
+      )}
     >
       {TRIP_MODULES.map((module) => {
         const isCurrent = module.slug === current.slug
@@ -65,4 +77,32 @@ export function NotebookNav() {
       })}
     </ul>
   )
+}
+
+/**
+ * Diz se a lista tem mais conteúdo à esquerda (`start`) ou à direita (`end`), para esmaecer a borda
+ * e mostrar que a fileira rola (a barra de rolagem fica escondida).
+ */
+function useOverflowEdges(ref: RefObject<HTMLElement | null>) {
+  const [edges, setEdges] = useState({ start: false, end: false })
+
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const update = () => {
+      const max = element.scrollWidth - element.clientWidth
+      const next = { start: element.scrollLeft > 1, end: element.scrollLeft < max - 1 }
+      setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next))
+    }
+    update()
+    element.addEventListener('scroll', update, { passive: true })
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+    observer?.observe(element)
+    return () => {
+      element.removeEventListener('scroll', update)
+      observer?.disconnect()
+    }
+  }, [ref])
+
+  return edges
 }

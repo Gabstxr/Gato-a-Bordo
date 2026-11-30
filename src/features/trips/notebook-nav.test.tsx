@@ -85,7 +85,8 @@ describe('NotebookNav', () => {
     ]
     try {
       await renderRoute('/viagens/exemplo/pessoas')
-      expect(scrollTo).toHaveBeenCalledWith({ left: 384 })
+      // 40px antes do link: fica fora da borda esmaecida (2rem).
+      expect(scrollTo).toHaveBeenCalledWith({ left: 360 })
     } finally {
       for (const undo of restore) undo()
     }

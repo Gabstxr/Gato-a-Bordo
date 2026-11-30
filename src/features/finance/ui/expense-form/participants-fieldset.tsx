@@ -122,7 +122,7 @@ export function ParticipantsFieldset({
                   <input
                     type="checkbox"
                     {...register(`participants.${member.userId}.included`)}
-                    className="size-5 shrink-0 accent-primary"
+                    className="size-5 shrink-0 accent-primary-ink"
                   />
                   <span className="font-medium">{name}</span>
                 </label>

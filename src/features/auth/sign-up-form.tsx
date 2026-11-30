@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 
 import { FormAlert } from '@/components/form-alert'
 import { FormField } from '@/components/form-field'
+import { PasswordInput } from '@/components/password-input'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -76,12 +77,7 @@ export function SignUpForm({ onSubmit, onNeedsConfirmation }: SignUpFormProps) {
         error={errors.password?.message}
       >
         {(control) => (
-          <Input
-            {...control}
-            {...register('password')}
-            type="password"
-            autoComplete="new-password"
-          />
+          <PasswordInput {...control} {...register('password')} autoComplete="new-password" />
         )}
       </FormField>
 

@@ -356,7 +356,7 @@ function HouseholdPanel({
                       const next = event.currentTarget.checked ? household.id : null
                       void mutation.run(() => onAssign(member.userId, next))
                     }}
-                    className="size-5 shrink-0 accent-primary aria-disabled:opacity-50"
+                    className="size-5 shrink-0 accent-primary-ink aria-disabled:opacity-50"
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block">{member.displayName}</span>

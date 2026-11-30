@@ -90,11 +90,11 @@ export function TripCard({
       stub={
         stub ? (
           <>
-            <span className="font-mono text-[0.625rem] tracking-wider text-muted-foreground uppercase">
+            <span className="font-mono text-[0.6875rem] tracking-wider text-muted-foreground uppercase">
               {stub.top}
             </span>
             <span className="font-serif text-3xl leading-none">{stub.value}</span>
-            <span className="font-mono text-[0.625rem] tracking-wider text-muted-foreground uppercase">
+            <span className="font-mono text-[0.6875rem] tracking-wider text-muted-foreground uppercase">
               {stub.bottom}
             </span>
           </>

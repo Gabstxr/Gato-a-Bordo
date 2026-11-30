@@ -167,13 +167,9 @@ export function SuggestionsSection({
                     className="flex flex-wrap items-center justify-between gap-2"
                   >
                     <p className="flex min-w-0 items-center gap-1.5 text-[0.9375rem]">
-                      <span title={row.from.name} className="truncate font-medium">
-                        {row.from.name}
-                      </span>
+                      <span className="min-w-0 font-medium break-words">{row.from.name}</span>
                       <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-                      <span title={row.to.name} className="truncate font-medium">
-                        {row.to.name}
-                      </span>
+                      <span className="min-w-0 font-medium break-words">{row.to.name}</span>
                     </p>
                     {row.from.me ? (
                       <Badge variant="earth">Você deve</Badge>

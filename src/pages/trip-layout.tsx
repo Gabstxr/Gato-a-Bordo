@@ -96,7 +96,10 @@ export function TripLayout() {
       ) : null}
 
       {/* Barra fixa: cadernos (landmark próprio) e, ao lado, a troca de tema. */}
-      <div className="sticky top-14 z-20 border-b border-border bg-background/95 backdrop-blur-md lg:top-0">
+      <div
+        data-notebook-bar
+        className="sticky top-14 z-20 border-b border-border bg-background/95 backdrop-blur-md lg:top-0"
+      >
         <PageContainer className="flex items-center gap-2 py-2">
           <nav aria-label="Cadernos da viagem" className="min-w-0 flex-1">
             <NotebookNav />
@@ -177,6 +180,7 @@ function TripError({ onRetry }: { onRetry: () => void }) {
 
   return (
     <PageContainer className="py-12">
+      <h1 className="sr-only">Erro ao carregar viagem</h1>
       <ErrorState title="Não conseguimos carregar esta viagem" onRetry={onRetry} />
     </PageContainer>
   )

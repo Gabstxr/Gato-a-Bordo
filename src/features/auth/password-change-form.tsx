@@ -4,8 +4,8 @@ import { useForm } from 'react-hook-form'
 
 import { FormAlert } from '@/components/form-alert'
 import { FormField } from '@/components/form-field'
+import { PasswordInput } from '@/components/password-input'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 
 import type { AuthActionResult } from './auth-context'
 import {
@@ -61,10 +61,9 @@ export function PasswordChangeForm({
       {requireCurrent ? (
         <FormField id="senha-atual" label="Senha atual" error={errors.currentPassword?.message}>
           {(control) => (
-            <Input
+            <PasswordInput
               {...control}
               {...register('currentPassword')}
-              type="password"
               autoComplete="current-password"
             />
           )}
@@ -78,23 +77,13 @@ export function PasswordChangeForm({
         error={errors.password?.message}
       >
         {(control) => (
-          <Input
-            {...control}
-            {...register('password')}
-            type="password"
-            autoComplete="new-password"
-          />
+          <PasswordInput {...control} {...register('password')} autoComplete="new-password" />
         )}
       </FormField>
 
       <FormField id="senha-confirmar" label="Repita a senha nova" error={errors.confirm?.message}>
         {(control) => (
-          <Input
-            {...control}
-            {...register('confirm')}
-            type="password"
-            autoComplete="new-password"
-          />
+          <PasswordInput {...control} {...register('confirm')} autoComplete="new-password" />
         )}
       </FormField>
 

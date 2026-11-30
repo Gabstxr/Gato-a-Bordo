@@ -128,11 +128,7 @@ function DaySection({ group, handlers, open, onToggle }: DaySectionProps) {
   const summaryId = `dia-resumo-${group.day}`
   const bodyId = `dia-corpo-${group.day}`
   return (
-    <section
-      id={`dia-${group.day}`}
-      aria-labelledby={headingId}
-      className="scroll-mt-32 lg:scroll-mt-20"
-    >
+    <section id={`dia-${group.day}`} aria-labelledby={headingId}>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <h3 id={headingId} className="min-w-0 font-serif text-2xl leading-snug">
           <button
@@ -483,11 +479,7 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
             </p>
             <div className="mt-4 space-y-5">
               {outside.map((group) => (
-                <div
-                  key={group.day}
-                  id={`dia-${group.day}`}
-                  className="scroll-mt-32 lg:scroll-mt-20"
-                >
+                <div key={group.day} id={`dia-${group.day}`}>
                   <p className="eyebrow">{formatDayHeading(group.day, null)}</p>
                   <DayItems group={group} handlers={handlers} />
                 </div>

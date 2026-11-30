@@ -87,13 +87,9 @@ export function SettlementsSection({
                     aria-hidden="true"
                     className="flex min-w-0 items-center gap-1.5 text-[0.9375rem]"
                   >
-                    <span title={from.name} className="truncate font-medium">
-                      {from.name}
-                    </span>
+                    <span className="min-w-0 font-medium break-words">{from.name}</span>
                     <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-                    <span title={to.name} className="truncate font-medium">
-                      {to.name}
-                    </span>
+                    <span className="min-w-0 font-medium break-words">{to.name}</span>
                   </p>
                   <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
                     <time dateTime={settlement.paidAt}>{dateLabel(settlement.paidAt)}</time>

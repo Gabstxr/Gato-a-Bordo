@@ -46,7 +46,7 @@ export function HouseholdShortcut({
         onChange={(event) => {
           onToggle(event.target.checked)
         }}
-        className="size-5 shrink-0 accent-primary"
+        className="size-5 shrink-0 accent-primary-ink"
       />
       <span>
         <span className="font-medium">

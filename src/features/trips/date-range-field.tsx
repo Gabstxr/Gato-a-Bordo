@@ -106,10 +106,7 @@ export function DateRangeField({
             className="size-5 shrink-0 text-primary-ink"
             strokeWidth={1.5}
           />
-          <span
-            id={`${id}-resumo`}
-            className={cn('truncate', !summary && 'text-muted-foreground/80')}
-          >
+          <span id={`${id}-resumo`} className={cn('truncate', !summary && 'text-muted-foreground')}>
             {summary ?? 'Escolher ida e volta'}
           </span>
         </button>

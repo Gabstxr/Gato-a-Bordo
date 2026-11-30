@@ -8,6 +8,7 @@ import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { imagesFromClipboard } from '@/lib/clipboard-images'
 import { scrollToFirstError } from '@/lib/scroll-to-error'
 
@@ -73,7 +74,7 @@ export function JournalEntryForm({
     register,
     handleSubmit,
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<JournalFormValues>({
     resolver: zodResolver(schema),
     shouldFocusError: false,
@@ -143,6 +144,10 @@ export function JournalEntryForm({
       aria-busy={busy}
       className="flex flex-col gap-6"
     >
+      <UnsavedChangesGuard
+        when={isDirty || selection.picked.length > 0 || removedPaths.length > 0}
+        submitting={isSubmitting}
+      />
       <FormField
         id="diario-dia"
         label="Dia"

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { PLACE_CATEGORIES, PLACE_CATEGORY_LABELS } from '@/features/places/data/place-categories'
 import type { PointOfInterestDetails, PointsOfInterestService } from '@/lib/google-places'
 import { scrollToFirstError } from '@/lib/scroll-to-error'
@@ -64,7 +65,7 @@ export function PlaceForm({
     handleSubmit,
     setValue,
     control,
-    formState: { errors, isSubmitting, dirtyFields },
+    formState: { errors, isDirty, isSubmitting, dirtyFields },
   } = useForm<PlaceFormValues>({
     resolver: zodResolver(placeFormSchema),
     shouldFocusError: false,
@@ -108,6 +109,7 @@ export function PlaceForm({
 
   return (
     <form noValidate onSubmit={submit} aria-busy={isSubmitting} className="flex flex-col gap-6">
+      <UnsavedChangesGuard when={isDirty} submitting={isSubmitting} />
       {points ? (
         <PlaceSearch
           id="lugar-busca"

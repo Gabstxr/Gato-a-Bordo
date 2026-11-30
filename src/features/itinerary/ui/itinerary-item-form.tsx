@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { findTimeConflicts, type TimedItem } from '@/features/itinerary/data/itinerary-conflicts'
 import { endsNextDay } from '@/features/itinerary/data/itinerary-days'
 import { ITINERARY_KIND_LABELS, ITINERARY_KINDS } from '@/features/itinerary/data/itinerary-kinds'
@@ -121,7 +122,7 @@ export function ItineraryItemForm({
     setValue,
     getValues,
     clearErrors,
-    formState: { errors, isSubmitting, isSubmitted },
+    formState: { errors, isDirty, isSubmitting, isSubmitted },
   } = useForm<ItineraryFormValues>({
     resolver: zodResolver(itineraryFormSchema),
     shouldFocusError: false,
@@ -252,6 +253,7 @@ export function ItineraryItemForm({
   return (
     <>
       <form noValidate onSubmit={submit} aria-busy={isSubmitting} className="flex flex-col gap-6">
+        <UnsavedChangesGuard when={isDirty} submitting={isSubmitting} />
         <FormField id="roteiro-titulo" label="Título" error={errors.title?.message}>
           {(field) => (
             <Input

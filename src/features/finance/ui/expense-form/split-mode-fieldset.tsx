@@ -31,7 +31,7 @@ export function SplitModeFieldset() {
               type="radio"
               value={option.value}
               {...register('splitMode')}
-              className="mt-1 size-4 shrink-0 accent-primary"
+              className="mt-1 size-4 shrink-0 accent-primary-ink"
             />
             <span className="flex flex-col">
               <span className="text-sm font-medium">{option.label}</span>

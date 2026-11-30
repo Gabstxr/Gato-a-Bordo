@@ -8,6 +8,7 @@ import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { SoloTripNotice } from '@/features/finance/ui/solo-trip-notice'
 import type { HouseholdMap } from '@/features/finance'
 import {
@@ -88,7 +89,7 @@ export function ExpenseForm({
     register,
     handleSubmit,
     control,
-    formState: { errors, isSubmitting, submitCount },
+    formState: { errors, isDirty, isSubmitting, submitCount },
   } = form
 
   const raw = useWatch({
@@ -122,6 +123,7 @@ export function ExpenseForm({
   return (
     <FormProvider {...form}>
       <form noValidate onSubmit={submit} aria-busy={isSubmitting} className="flex flex-col gap-6">
+        <UnsavedChangesGuard when={isDirty} submitting={isSubmitting} />
         <FormField
           id="despesa-descricao"
           label="Descrição"

@@ -101,6 +101,8 @@ describe('PlaceScreen: manual (sem o serviço do Google)', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(LIST_PATH)
     })
+    // Salvar não pergunta "Sair sem salvar?", mesmo com o formulário alterado.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(insertBody(fetch)).toEqual(
       expect.objectContaining({
         trip_id: TRIP_ID,
@@ -114,6 +116,18 @@ describe('PlaceScreen: manual (sem o serviço do Google)', () => {
         notes: null,
       }),
     )
+  })
+
+  it('cancelar com alterações pergunta antes de sair', async () => {
+    const user = userEvent.setup()
+    const { router } = renderScreen(baseRoutes())
+    await user.type(await screen.findByLabelText('Nome'), 'Mirante')
+    await user.click(screen.getByRole('link', { name: 'Cancelar' }))
+
+    expect(screen.getByRole('dialog', { name: 'Sair sem salvar?' })).toBeInTheDocument()
+    expect(router.state.location.pathname).not.toBe(LIST_PATH)
+    await user.click(screen.getByRole('button', { name: 'Sair sem salvar' }))
+    expect(router.state.location.pathname).toBe(LIST_PATH)
   })
 
   it('não envia created_by, id nem datas', async () => {

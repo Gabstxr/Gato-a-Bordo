@@ -8,8 +8,8 @@ import { FormAlert } from '@/components/form-alert'
 import { FormField } from '@/components/form-field'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
+import { PasswordInput } from '@/components/password-input'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -194,9 +194,8 @@ function DeleteAccountSetting({
             error={fieldError ?? undefined}
           >
             {(control) => (
-              <Input
+              <PasswordInput
                 {...control}
-                type="password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(event) => {

@@ -16,6 +16,7 @@ import {
 import { financeErrorMessage } from '@/features/finance/data/finance-errors'
 import { useTripFinance } from '@/features/finance/data/use-trip-finance'
 import type { TripbookClient } from '@/lib/supabase'
+import { SKIP_UNSAVED_GUARD } from '@/lib/skip-unsaved-guard'
 
 import { DeleteExpenseSection } from './delete-expense-section'
 import { ExpenseChangedNotice } from './expense-changed-notice'
@@ -186,7 +187,7 @@ function ExpenseScreenContent({ client, userId, trip, expenseId }: ContentProps)
           tripId={trip.id}
           expenseId={expense.id}
           description={expense.description}
-          onDeleted={() => void navigate(backTo, { replace: true })}
+          onDeleted={() => void navigate(backTo, { replace: true, state: SKIP_UNSAVED_GUARD })}
         />
       ) : null}
     </>

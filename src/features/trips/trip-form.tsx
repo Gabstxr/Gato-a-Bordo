@@ -8,6 +8,7 @@ import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { scrollToFirstError } from '@/lib/scroll-to-error'
 import { getUnsplashService, type UnsplashService } from '@/lib/unsplash'
 
@@ -68,9 +69,10 @@ export function TripForm({
   const [removeCover, setRemoveCover] = useState(false)
   const {
     register,
+    reset,
     control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors, isDirty, isSubmitting },
   } = useForm<TripFormInput, unknown, TripFormValues>({
     resolver: zodResolver(tripFormSchema),
     shouldFocusError: false,
@@ -87,8 +89,11 @@ export function TripForm({
       setCoverError(null)
       const result = await onSubmit(values, cover, removeCover && cover === null)
       if (!result.ok) {
-        if (result.field === 'cover') setCoverError(result.message)
-        else setFormError(result.message)
+        if (result.field === 'cover') {
+          // Os campos já foram salvos; só a capa falhou.
+          reset(values)
+          setCoverError(result.message)
+        } else setFormError(result.message)
         return
       }
       // Diretriz do Unsplash: registra a "descarga" só da foto efetivamente usada, após salvar.
@@ -101,6 +106,10 @@ export function TripForm({
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-6">
+      <UnsavedChangesGuard
+        when={isDirty || cover !== null || removeCover}
+        submitting={isSubmitting}
+      />
       {formError ? <FormAlert>{formError}</FormAlert> : null}
 
       <FormField

@@ -27,6 +27,7 @@ import type { CoverChoice, Trip } from '@/features/trips/types'
 import { canEditTrip, useMyTripRole } from '@/features/trips/use-my-trip-role'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { centsToInput } from '@/lib/money'
+import { SKIP_UNSAVED_GUARD } from '@/lib/skip-unsaved-guard'
 
 const UPDATE_ERRORS = {
   network: 'Sem conexão com o servidor. Confira sua internet e tente de novo.',
@@ -150,7 +151,7 @@ export function TripEditPage() {
             onDelete={() => deleteTrip(client, trip.id)}
             onDeleted={() => {
               notifyTripsChanged()
-              void navigate('/viagens', { replace: true })
+              void navigate('/viagens', { replace: true, state: SKIP_UNSAVED_GUARD })
             }}
           />
         ) : null}

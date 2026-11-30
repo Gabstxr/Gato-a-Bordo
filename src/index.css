@@ -202,8 +202,26 @@ html.theme-transition *::after {
   * {
     @apply border-border outline-ring/40;
   }
+  /*
+   * Barras fixas não escondem o foco nem âncoras (WCAG 2.4.11): no mobile, cabeçalho (3,5rem) e
+   * menu inferior; na viagem, também a barra de cadernos (`data-notebook-bar`, ~4rem).
+   */
   html {
     -webkit-tap-highlight-color: transparent;
+    scroll-padding-top: 4rem;
+    scroll-padding-bottom: calc(var(--spacing-bottom-nav) + env(safe-area-inset-bottom) + 0.5rem);
+  }
+  html:has([data-notebook-bar]) {
+    scroll-padding-top: 8rem;
+  }
+  @media (width >= 64rem) {
+    html {
+      scroll-padding-top: 0;
+      scroll-padding-bottom: 0;
+    }
+    html:has([data-notebook-bar]) {
+      scroll-padding-top: 5rem;
+    }
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
@@ -229,6 +247,8 @@ html.theme-transition *::after {
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      /* Sem isto, uma animação infinita (ex.: pulse) é amostrada num ponto aleatório por quadro e pisca. */
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
@@ -238,6 +258,16 @@ html.theme-transition *::after {
   /* Rótulo editorial: pequeno, espaçado, caixa-alta */
   .eyebrow {
     @apply text-[0.6875rem] font-medium tracking-[0.18em] text-terracotta uppercase;
+  }
+  /* Pauta do Diário: linhas de 1,75rem (o `leading-7` do texto), na cor da borda, a partir do topo do bloco. */
+  .paper-ruled {
+    background-color: var(--card);
+    background-image: linear-gradient(
+      to bottom,
+      transparent calc(1.75rem - 1px),
+      var(--border) calc(1.75rem - 1px)
+    );
+    background-size: 100% 1.75rem;
   }
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);
