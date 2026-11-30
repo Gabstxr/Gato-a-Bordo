@@ -21,6 +21,7 @@ import { useTripJournal } from '@/features/journal/data/use-trip-journal'
 import type { TripbookClient } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
+import { JOURNAL_COLLAGE_MAX } from './journal-collage'
 import { JournalEntryCard } from './journal-entry-card'
 import { readJournalWarning } from './journal-notice'
 
@@ -41,8 +42,8 @@ type TripJournalProps = {
 }
 
 /**
- * Aba Diário de uma viagem real: memórias agrupadas por dia (o mais recente primeiro), cada uma
- * num cartão de resumo em grade; o cartão abre a página da memória.
+ * Aba Diário de uma viagem real: cada dia é uma folha pautada de caderno (o mais recente
+ * primeiro), com as memórias escritas uma abaixo da outra; cada memória abre a página dela.
  */
 export function TripJournal({ tripId, startDate, endDate }: TripJournalProps) {
   const auth = useAuth()
@@ -73,8 +74,10 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
   const shownGroups = groups.slice(0, visibleDays)
   const { urls, refresh: refreshPhoto } = useJournalPhotoUrls(
     client,
-    // Na grade só aparece a capa (primeira foto) de cada memória.
-    shownGroups.flatMap((group) => group.entries.flatMap((entry) => entry.photoPaths.slice(0, 1))),
+    // Na folha só aparecem as fotos da colagem de cada memória; as outras ficam na página dela.
+    shownGroups.flatMap((group) =>
+      group.entries.flatMap((entry) => entry.photoPaths.slice(0, JOURNAL_COLLAGE_MAX)),
+    ),
   )
 
   if (journal.status === 'loading') {
@@ -225,7 +228,27 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
           shownGroups.map((group) => {
             const headingId = `diario-dia-${group.day}`
             return (
-              <section key={group.day} aria-labelledby={headingId}>
+              <section
+                key={group.day}
+                aria-labelledby={headingId}
+                className="shadow-paper relative overflow-hidden rounded-sm border border-border bg-card py-7 pr-5 pl-12 sm:pr-8 sm:pl-20"
+              >
+                {/* Folha de caderno: furos e linha de margem, só enfeite. */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-3 z-10 flex flex-col justify-around py-10 sm:left-5"
+                >
+                  {[0, 1, 2].map((hole) => (
+                    <span
+                      key={hole}
+                      className="size-3.5 rounded-full border border-border bg-background shadow-[inset_0_1px_2px_rgb(var(--shadow-color)/0.25)]"
+                    />
+                  ))}
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-9 z-10 w-px bg-terracotta-deco/60 sm:left-14"
+                />
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                   <div>
                     <h3 id={headingId} className="text-2xl leading-tight font-normal sm:text-3xl">
@@ -259,7 +282,7 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
                     </Button>
                   ) : null}
                 </div>
-                <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <ul className="mt-6 space-y-8 divide-y divide-dashed divide-border [&>li:not(:first-child)]:pt-8">
                   {group.entries.map((entry) => (
                     <JournalEntryCard
                       key={entry.id}

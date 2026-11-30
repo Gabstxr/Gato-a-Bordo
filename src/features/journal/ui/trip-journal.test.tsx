@@ -182,17 +182,17 @@ describe('Diário: grade', () => {
     expect(days).toEqual(['Dia 2 · ter., 17 de nov.', 'Dia 1 · seg., 16 de nov.'])
   })
 
-  it('dentro do dia, as memórias seguem a ordem em que foram escritas, numa grade', async () => {
+  it('cada dia é uma folha pautada, com as memórias na ordem em que foram escritas', async () => {
     renderPage(backend().fetch)
     const section = await screen.findByRole('region', { name: /Dia 2/ })
     const titles = within(section)
       .getAllByRole('article')
       .map((article) => article.getAttribute('aria-label'))
     expect(titles).toEqual(['Memória Cedo', 'Memória Alfama', 'Memória Memória de Eu Mesma'])
-    expect(within(section).getByRole('list')).toHaveClass('grid')
+    expect(section.querySelector('.paper-ruled')).not.toBeNull()
   })
 
-  it('o cartão resume: título que leva à memória, trecho do texto e autor; sem ações', async () => {
+  it('a memória traz o título que leva à página, o texto e a assinatura; sem ações', async () => {
     renderPage(backend().fetch)
     const chegada = await card('Memória Chegada')
     expect(within(chegada).getByRole('link', { name: 'Chegada' })).toHaveAttribute(
@@ -201,7 +201,9 @@ describe('Diário: grade', () => {
     )
     expect(within(chegada).getByText('Eu Mesma')).toBeInTheDocument()
     const excerpt = within(chegada).getByText(/Linha 1/)
-    expect(excerpt).toHaveClass('whitespace-pre-line', 'line-clamp-6')
+    expect(excerpt).toHaveClass('whitespace-pre-line')
+    expect(excerpt.className).not.toMatch(/line-clamp/)
+    expect(within(chegada).queryByText(/Continuar lendo/)).toBeNull()
     expect(within(chegada).queryByRole('button')).toBeNull()
     expect(within(chegada).queryByRole('link', { name: /Editar/ })).toBeNull()
   })
@@ -212,7 +214,16 @@ describe('Diário: grade', () => {
     expect(within(untitled).getByRole('link', { name: 'Memória de Eu Mesma' })).toBeInTheDocument()
   })
 
-  it('com fotos: só a primeira é assinada, como capa, e o cartão diz quantas são', async () => {
+  it('texto longo é cortado na folha, com "Continuar lendo"', async () => {
+    renderPage(backend().fetch)
+    const untitled = await card('Memória Memória de Eu Mesma')
+    expect(within(untitled).getByText(LONG_BODY.slice(0, 20), { exact: false })).toHaveClass(
+      'line-clamp-8',
+    )
+    expect(within(untitled).getByText(/Continuar lendo/)).toBeInTheDocument()
+  })
+
+  it('com fotos: a colagem assina as fotos dela e a memória diz quantas são', async () => {
     const api = backend()
     renderPage(api.fetch)
     const alfama = await card('Memória Alfama')
@@ -220,13 +231,13 @@ describe('Diário: grade', () => {
       expect(alfama.querySelector('img')?.getAttribute('src')).toContain(PHOTO_A)
     })
     expect(within(alfama).getByText('2 fotos')).toBeInTheDocument()
-    expect(within(alfama).getByText(/Subimos/)).toHaveClass('line-clamp-3')
+    expect(alfama.querySelectorAll('img')).toHaveLength(2)
     const signCalls = api.calls.filter((call) => call.path === SIGN)
     expect(signCalls).toHaveLength(1)
-    expect(signCalls[0]?.json).toMatchObject({ paths: [PHOTO_A] })
+    expect(signCalls[0]?.json).toMatchObject({ paths: [PHOTO_A, PHOTO_B] })
   })
 
-  it('capa que não pôde ser assinada mostra "Foto indisponível"', async () => {
+  it('foto da colagem que não pôde ser assinada mostra "Foto indisponível"', async () => {
     const api = backend({
       extra: (call) =>
         call.path === SIGN
@@ -235,7 +246,25 @@ describe('Diário: grade', () => {
     })
     renderPage(api.fetch)
     const alfama = await card('Memória Alfama')
-    expect(await within(alfama).findByText('Foto indisponível')).toBeInTheDocument()
+    expect((await within(alfama).findAllByText('Foto indisponível')).length).toBeGreaterThan(0)
+  })
+
+  it('com mais de 3 fotos, a colagem mostra 3 e "+N"; só essas são assinadas', async () => {
+    const paths = [1, 2, 3, 4, 5].map(
+      (n) => `${TRIP_ID}/m5/aaaaaaaa-0000-4000-8000-00000000000${String(n)}.jpg`,
+    )
+    const api = backend({
+      entries: [row({ id: 'm5', day: '2026-11-17', title: 'Muitas', photo_paths: paths })],
+    })
+    renderPage(api.fetch)
+    const entry = await card('Memória Muitas')
+    await waitFor(() => {
+      expect(entry.querySelectorAll('img')).toHaveLength(3)
+    })
+    expect(within(entry).getByText('+2')).toBeInTheDocument()
+    expect(within(entry).getByText('5 fotos')).toBeInTheDocument()
+    const signCalls = api.calls.filter((call) => call.path === SIGN)
+    expect(signCalls.at(-1)?.json).toMatchObject({ paths: paths.slice(0, 3) })
   })
 
   it('filtro "Só as minhas" esconde as memórias dos outros, e "De todos" volta', async () => {

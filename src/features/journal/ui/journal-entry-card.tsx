@@ -1,89 +1,90 @@
-import { ImageOff, Images } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { Skeleton } from '@/components/ui/skeleton'
 import { journalEntryLabel } from '@/features/journal/data/group-journal'
 import type { JournalEntryView } from '@/features/journal/data/journal-mapper'
 import { formatInstant } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
+import { JournalCollage } from './journal-collage'
+
+/** Acima disto o texto é cortado na folha e mostra "Continuar lendo". */
+const LONG_BODY_CHARS = 480
+
 type JournalEntryCardProps = {
   entry: JournalEntryView
   authorName: string
-  /** Só a primeira foto (a capa) é assinada na lista. Ausente = carregando; `null` = indisponível. */
+  /** Fotos da colagem assinadas na lista. Ausente = carregando; `null` = indisponível. */
   urls: ReadonlyMap<string, string | null>
   onPhotoError: (path: string) => void
 }
 
 /**
- * Resumo de uma memória na grade do Diário: a primeira foto como capa, o título, umas linhas do
- * texto e quem escreveu. O cartão inteiro leva à página da memória, com tudo.
+ * Uma memória escrita na folha do dia: colagem de polaroides (à direita no `sm+`, em cima no
+ * celular), título com marca-texto, o texto (cortado se for longo) e a assinatura de quem
+ * escreveu. A memória inteira leva à página dela, com todas as fotos.
  */
 export function JournalEntryCard({ entry, authorName, urls, onPhotoError }: JournalEntryCardProps) {
   const label = journalEntryLabel(entry, authorName)
-  const cover = entry.photoPaths[0]
-  const coverUrl = cover === undefined ? undefined : urls.get(cover)
   const photoCount = entry.photoPaths.length
+  const long = entry.body.length > LONG_BODY_CHARS || entry.body.split('\n').length > 8
 
   return (
     <li>
       <article
         aria-label={`Memória ${label}`}
-        className="group shadow-paper relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[border-color,translate] hover:border-input has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring motion-safe:active:translate-y-px"
+        className="group relative flow-root rounded-sm has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-ring"
       >
-        {cover !== undefined ? (
-          <div className="relative aspect-[4/3] bg-muted">
-            {coverUrl === undefined ? (
-              <Skeleton className="size-full rounded-none" />
-            ) : coverUrl === null ? (
-              <div className="flex size-full flex-col items-center justify-center gap-1 text-xs text-muted-foreground">
-                <ImageOff aria-hidden="true" className="size-5" strokeWidth={1.5} />
-                Foto indisponível
-              </div>
-            ) : (
-              <img
-                src={coverUrl}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                onError={() => {
-                  onPhotoError(cover)
-                }}
-                className="size-full object-cover transition-opacity group-hover:opacity-90"
-              />
-            )}
-            {photoCount > 1 ? (
-              <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-scrim/70 px-2 py-1 font-mono text-xs text-scrim-foreground">
-                <Images aria-hidden="true" className="size-3.5" />
-                {photoCount} fotos
-              </span>
-            ) : null}
-          </div>
+        {photoCount > 0 ? (
+          <JournalCollage
+            paths={entry.photoPaths}
+            urls={urls}
+            onPhotoError={onPhotoError}
+            className="mb-5 w-full max-w-72 sm:float-right sm:mb-3 sm:ml-8 sm:w-56 lg:w-64"
+          />
         ) : null}
 
-        <div className="flex flex-1 flex-col p-4 sm:p-5">
-          <h4 className="font-serif text-xl leading-snug font-normal break-words">
+        {/* Só o texto é pautado: as linhas começam no topo dele e seguem o `leading-7`, então
+            assentam sob cada linha escrita. Vai até as bordas da folha, por cima da margem. */}
+        <div className="paper-ruled -mr-5 -ml-12 pr-5 pl-12 sm:-mr-8 sm:-ml-20 sm:pr-8 sm:pl-20">
+          <h4 className="font-serif text-2xl leading-7 font-normal break-words">
             <Link
               to={entry.id}
-              className="outline-none after:absolute after:inset-0 after:content-['']"
+              className="bg-[linear-gradient(transparent_55%,var(--primary-soft)_55%)] box-decoration-clone px-0.5 outline-none group-hover:bg-[linear-gradient(transparent_40%,var(--primary-soft)_40%)] after:absolute after:inset-0 after:content-['']"
             >
               {label}
             </Link>
           </h4>
           <p
             className={cn(
-              'mt-2 text-[0.9375rem] leading-relaxed break-words whitespace-pre-line text-muted-foreground',
-              // Sem capa, o texto ocupa o lugar da foto.
-              cover === undefined ? 'line-clamp-6' : 'line-clamp-3',
+              'text-[0.9375rem] leading-7 break-words whitespace-pre-line',
+              long && 'line-clamp-8',
             )}
           >
             {entry.body}
           </p>
-          <p className="mt-auto pt-4 font-mono text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">{authorName}</span>
+          {long ? (
+            <p aria-hidden="true" className="text-sm leading-7 font-medium text-primary-ink">
+              Continuar lendo →
+            </p>
+          ) : null}
+          {/* Cada pedaço fica inteiro; a linha só quebra nos " · ". */}
+          <p className="text-right font-mono text-xs leading-7 text-muted-foreground">
+            <span className="font-serif text-lg whitespace-nowrap italic">
+              <span aria-hidden="true">— </span>
+              <span>{authorName}</span>
+            </span>
             {' · '}
-            <time dateTime={entry.createdAt}>{formatInstant(entry.createdAt)}</time>
-            {photoCount === 1 ? <span className="sr-only"> · 1 foto</span> : null}
+            <time dateTime={entry.createdAt} className="whitespace-nowrap">
+              {formatInstant(entry.createdAt)}
+            </time>
+            {photoCount > 0 ? (
+              <>
+                {' · '}
+                <span className="whitespace-nowrap">
+                  {photoCount === 1 ? '1 foto' : `${String(photoCount)} fotos`}
+                </span>
+              </>
+            ) : null}
           </p>
         </div>
       </article>
