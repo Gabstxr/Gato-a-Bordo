@@ -214,13 +214,24 @@ describe('Diário: grade', () => {
     expect(within(untitled).getByRole('link', { name: 'Memória de Eu Mesma' })).toBeInTheDocument()
   })
 
-  it('texto longo é cortado na folha, com "Continuar lendo"', async () => {
+  it('texto longo é cortado na folha e "Continuar lendo" abre o resto ali mesmo', async () => {
+    const user = userEvent.setup()
     renderPage(backend().fetch)
     const untitled = await card('Memória Memória de Eu Mesma')
-    expect(within(untitled).getByText(LONG_BODY.slice(0, 20), { exact: false })).toHaveClass(
-      'line-clamp-8',
-    )
-    expect(within(untitled).getByText(/Continuar lendo/)).toBeInTheDocument()
+    const body = within(untitled).getByText(LONG_BODY.slice(0, 20), { exact: false })
+    expect(body).toHaveClass('line-clamp-8')
+    const toggle = within(untitled).getByRole('button', { name: /Continuar lendo/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveAttribute('aria-controls', body.id)
+
+    await user.click(toggle)
+    expect(body.className).not.toMatch(/line-clamp/)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveTextContent('Mostrar menos')
+    expect(screen.getByRole('region', { name: /Dia 2/ })).toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(body).toHaveClass('line-clamp-8')
   })
 
   it('com fotos: a colagem assina as fotos dela e a memória diz quantas são', async () => {
