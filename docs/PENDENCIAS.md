@@ -470,3 +470,10 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 - **Lugares:** painel no topo com "N de M lugares visitados", barra de progresso, "Adicionar lugar" e os filtros. Cada lugar virou um cartão, com o marcador de visitado (44px) à esquerda, nome e categoria no meio e as ações à direita. Os grupos têm título serifado com a contagem ao lado.
 - Evidência: `npm test` com 1892 testes passando (123 arquivos); `tsc -b` e `oxlint` sem erros. A migration foi aplicada só no Supabase local (`supabase migration up`), e o fluxo foi conferido no navegador contra ele.
 - **Migration aplicada no projeto ligado em 29/11/2026** (`npx supabase db push --remote`, só `20261207000001` pendente no `--dry-run`). Conferido com `supabase db query --remote --read-only`: a coluna `kind_label` e o check `itinerary_items_kind_label_valid` existem. O frontend já pode ser publicado.
+
+### 4.19 Visão geral como painel (30/11/2026)
+
+- Pedido do produto, a partir da referência "Dash de planejamento de viagem", só com dados que o app já tem: Reservas virou "Lugares a visitar" e Mala virou "Acertos". Detalhe em `docs/design-system.md`, "Visão geral (painel)".
+- Saíram o índice dos cadernos e "Sobre a viagem". Entraram cabeçalho com selo de tempo, cinco números, Roteiro dia a dia, Gastos por categoria, Lugares a visitar, Acertos e uma dica automática. Código em `src/features/trips/overview/`. O percentual do orçamento virou `budgetUsage` (`src/features/finance/budget.ts`), usado também pelo Financeiro.
+- Revisão do `code-reviewer`: sem Crítico nem Alto. Corrigidos os Médios (estouro decidido em centavos, dica de dia vazio só para quem edita, fórmula única) e os Baixos de leitor de tela, exemplo com "—" em Pessoas e nome de teste. Ficou como está: o papel é lido três vezes (`useMyTripRole` e os snapshots), e nome e destino repetem o `h1` do `TripLayout`, como pedido no layout aprovado.
+- Evidência: `npm test` com 1964 testes passando (127 arquivos); `typecheck`, `lint` e `format:check` sem erros. Não conferido no navegador.

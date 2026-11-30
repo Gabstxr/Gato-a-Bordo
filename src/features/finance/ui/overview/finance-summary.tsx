@@ -1,6 +1,7 @@
 import { Coins, Wallet, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { budgetUsage } from '@/features/finance/budget'
 import { formatCents } from '@/lib/money'
 
 type FinanceSummaryProps = {
@@ -45,9 +46,10 @@ export function FinanceSummary({
   currency,
   myCostCents,
 }: FinanceSummaryProps) {
-  const hasBudget = budgetCents !== null && budgetCents > 0
-  const over = hasBudget && totalSpentCents > budgetCents
-  const usedPercent = hasBudget ? Math.floor((totalSpentCents / budgetCents) * 100) : 0
+  const usage = budgetUsage(totalSpentCents, budgetCents)
+  const hasBudget = usage !== null && budgetCents !== null
+  const over = usage?.over ?? false
+  const usedPercent = usage?.percent ?? 0
   const percent = Math.min(100, usedPercent)
 
   return (

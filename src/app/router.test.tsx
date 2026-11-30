@@ -191,14 +191,12 @@ describe('app sem backend configurado', () => {
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
   })
 
-  it('os cartões da visão geral levam a página ao topo', async () => {
+  it('os links do painel da visão geral levam a página ao topo', async () => {
     const user = userEvent.setup()
     const router = await renderRoute('/viagens/exemplo')
     const main = screen.getByRole('main')
     vi.mocked(window.scrollTo).mockClear()
-    await user.click(
-      within(within(main).getByRole('heading', { name: 'Diário' })).getByRole('link'),
-    )
+    await user.click(within(main).getByRole('link', { name: 'Ver roteiro' }))
     await waitForRouter(router)
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
   })
