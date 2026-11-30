@@ -1,8 +1,7 @@
 import { NotebookPen, Pencil, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { FormAlert } from '@/components/form-alert'
@@ -12,16 +11,13 @@ import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
 import { useAuth } from '@/features/auth/use-auth'
 import { formatDayHeading } from '@/features/itinerary/data/itinerary-days'
 import {
+  authorNameOf,
   filterJournal,
   groupJournalByDay,
   type JournalAuthorFilter,
 } from '@/features/journal/data/group-journal'
-import { deleteJournalEntry, type JournalFailure } from '@/features/journal/data/journal-api'
-import { journalErrorMessage } from '@/features/journal/data/journal-errors'
-import type { JournalEntryView } from '@/features/journal/data/journal-mapper'
 import { useJournalPhotoUrls } from '@/features/journal/data/use-journal-photo-urls'
 import { useTripJournal } from '@/features/journal/data/use-trip-journal'
-import { useConfirmAction } from '@/hooks/use-confirm-action'
 import type { TripbookClient } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
@@ -44,7 +40,10 @@ type TripJournalProps = {
   endDate: string
 }
 
-/** Aba Diário de uma viagem real: memórias agrupadas por dia, como um caderno. */
+/**
+ * Aba Diário de uma viagem real: memórias agrupadas por dia (o mais recente primeiro), cada uma
+ * num cartão de resumo em grade; o cartão abre a página da memória.
+ */
 export function TripJournal({ tripId, startDate, endDate }: TripJournalProps) {
   const auth = useAuth()
   if (auth.status !== 'signed-in') return <BackendNotConfigured headingLevel="h3" />
@@ -61,54 +60,22 @@ export function TripJournal({ tripId, startDate, endDate }: TripJournalProps) {
 
 type ContentProps = TripJournalProps & { client: TripbookClient; userId: string }
 
-function describeFailure(failure: JournalFailure): string {
-  return journalErrorMessage(failure.reason, failure.code)
-}
-
-/** Nome do autor: membro atual, quem saiu da viagem ou conta apagada. */
-function authorNameOf(entry: JournalEntryView, names: ReadonlyMap<string, string>): string {
-  if (entry.createdBy === null) return 'Conta apagada'
-  return names.get(entry.createdBy) ?? 'Ex-integrante'
-}
-
 function TripJournalContent({ client, userId, tripId, startDate, endDate }: ContentProps) {
   const journal = useTripJournal(client, userId, tripId)
   const [filter, setFilter] = useState<JournalAuthorFilter>('all')
   const [visibleDays, setVisibleDays] = useState(JOURNAL_DAYS_PAGE)
-  const [announcement, setAnnouncement] = useState('')
   const location = useLocation()
   const navigate = useNavigate()
   const warning = readJournalWarning(location.state)
-  const focusAfterReload = useRef(false)
-  const listRef = useRef<HTMLDivElement>(null)
-  const emptyRef = useRef<HTMLDivElement>(null)
-  const { retry } = journal
 
   const entries = journal.status === 'ready' ? journal.data.entries : []
   const groups = groupJournalByDay(filterJournal(entries, filter, userId), startDate, endDate)
   const shownGroups = groups.slice(0, visibleDays)
   const { urls, refresh: refreshPhoto } = useJournalPhotoUrls(
     client,
-    shownGroups.flatMap((group) => group.entries.flatMap((entry) => entry.photoPaths)),
+    // Na grade só aparece a capa (primeira foto) de cada memória.
+    shownGroups.flatMap((group) => group.entries.flatMap((entry) => entry.photoPaths.slice(0, 1))),
   )
-
-  useEffect(() => {
-    // Depois de apagar, o botão que tinha o foco some com a recarga: leva o foco para o que sobrou.
-    if (focusAfterReload.current && journal.status === 'ready') {
-      focusAfterReload.current = false
-      ;(emptyRef.current ?? listRef.current)?.focus()
-    }
-  }, [journal.data, journal.status])
-
-  const remove = useConfirmAction<JournalEntryView, JournalFailure>(async (entry) => {
-    const result = await deleteJournalEntry(client, tripId, entry)
-    if (result.ok) {
-      setAnnouncement('A entrada foi apagada.')
-      focusAfterReload.current = true
-      retry()
-    }
-    return result
-  }, describeFailure)
 
   if (journal.status === 'loading') {
     return (
@@ -135,9 +102,6 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
   const { isMember } = journal
   const status = (
     <>
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
       {warning ? (
         <FormAlert tone="warning">
           <p>{warning}</p>
@@ -161,7 +125,7 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
     return (
       <div className="space-y-8">
         {status}
-        <div ref={emptyRef} tabIndex={-1} className="outline-none">
+        <div>
           <EmptyState
             icon={NotebookPen}
             headingLevel="h3"
@@ -242,7 +206,7 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
         </div>
       </div>
 
-      <div ref={listRef} tabIndex={-1} className="space-y-10 outline-none">
+      <div className="space-y-10">
         {groups.length === 0 ? (
           <div className="border-t border-foreground/15 pt-6">
             <p className="font-serif text-lg">Você ainda não escreveu nada neste diário.</p>
@@ -295,18 +259,14 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
                     </Button>
                   ) : null}
                 </div>
-                <ul className="mt-4 space-y-4">
-                  {group.entries.map((entry, index) => (
+                <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {group.entries.map((entry) => (
                     <JournalEntryCard
                       key={entry.id}
                       entry={entry}
                       authorName={authorNameOf(entry, authorNames)}
-                      featured={index === 0}
-                      canEdit={journal.canEditEntry(entry)}
-                      canDelete={journal.canDeleteEntry(entry)}
                       urls={urls}
                       onPhotoError={refreshPhoto}
-                      onDelete={remove.open}
                     />
                   ))}
                 </ul>
@@ -328,26 +288,6 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
           </Button>
         ) : null}
       </div>
-
-      {remove.target ? (
-        <ConfirmDialog
-          title="Apagar esta entrada?"
-          description={
-            <p>
-              A memória
-              {remove.target.title ? <> &ldquo;{remove.target.title}&rdquo;</> : null} e as fotos
-              dela saem do diário. Isso não pode ser desfeito.
-            </p>
-          }
-          confirmLabel="Sim, apagar"
-          destructive
-          pending={remove.pending}
-          error={remove.error}
-          returnFocusTo={() => listRef.current}
-          onConfirm={() => void remove.confirm()}
-          onClose={remove.close}
-        />
-      ) : null}
     </div>
   )
 }

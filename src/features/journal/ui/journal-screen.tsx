@@ -97,7 +97,9 @@ function JournalScreenContent({
   // O id da criação nasce uma vez: um reenvio depois de timeout usa o mesmo e não duplica.
   const [newEntryId] = useState(() => crypto.randomUUID())
   const [today] = useState(() => new Date())
-  const backTo = `/viagens/${tripId}/diario`
+  const listTo = `/viagens/${tripId}/diario`
+  // Editar volta à página da memória; criar volta à grade.
+  const backTo = entryId === undefined ? listTo : `${listTo}/${entryId}`
 
   // A entrada editada vem de uma busca por id, não da lista (que é limitada).
   const entryResource = useJournalEntry(client, userId, tripId, entryId)
@@ -139,7 +141,7 @@ function JournalScreenContent({
         headingLevel="h3"
         title="Só quem está na viagem escreve"
         description={<p>Você não está nesta viagem, então não pode escrever.</p>}
-        action={<BackLink to={backTo} label="Voltar ao diário" />}
+        action={<BackLink to={listTo} label="Voltar ao diário" />}
       />
     )
   }
@@ -151,7 +153,7 @@ function JournalScreenContent({
         headingLevel="h3"
         title="Entrada não encontrada"
         description={<p>Esta entrada não existe mais ou foi apagada por outra pessoa.</p>}
-        action={<BackLink to={backTo} label="Voltar ao diário" />}
+        action={<BackLink to={listTo} label="Voltar ao diário" />}
       />
     )
   }
@@ -163,14 +165,14 @@ function JournalScreenContent({
         headingLevel="h3"
         title="Só quem escreveu edita a entrada"
         description={<p>Só quem escreveu muda esta memória. Você pode ler no Diário.</p>}
-        action={<BackLink to={backTo} label="Voltar ao diário" />}
+        action={<BackLink to={backTo} label="Voltar à memória" />}
       />
     )
   }
 
   const dayWindow = tripDateWindow(startDate, endDate)
 
-  /** Volta à lista; com fotos que não subiram, leva o aviso junto. */
+  /** Volta à memória (ou à grade); com fotos que não subiram, leva o aviso junto. */
   function leave(failedPhotos: readonly string[], sent: number) {
     void navigate(
       backTo,

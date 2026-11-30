@@ -87,7 +87,7 @@ export function JournalPhotoDialog({
       <div className="flex items-center justify-between gap-3 pb-3">
         <p id={titleId} className="text-sm text-muted-foreground">
           Foto {index + 1} de {total}
-          <span className="sr-only"> da entrada {entryLabel}</span>
+          <span className="sr-only"> da memória {entryLabel}</span>
         </p>
         <Button ref={closeRef} type="button" variant="ghost" size="icon" onClick={onClose}>
           <X aria-hidden="true" />
@@ -100,7 +100,7 @@ export function JournalPhotoDialog({
         onError={() => {
           onPhotoError(photo.path)
         }}
-        alt={`Foto ${String(index + 1)} de ${String(total)} da entrada ${entryLabel}`}
+        alt={`Foto ${String(index + 1)} de ${String(total)} da memória ${entryLabel}`}
         className="mx-auto max-h-[calc(100dvh-10rem)] w-auto max-w-full rounded-md object-contain"
       />
 

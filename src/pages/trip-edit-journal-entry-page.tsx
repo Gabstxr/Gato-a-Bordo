@@ -4,7 +4,7 @@ import { JournalScreen } from '@/features/journal/ui/journal-screen'
 import { useTripOutlet } from '@/features/trips/trip-outlet-context'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 
-/** Editar entrada: `/viagens/:tripId/diario/:entryId`. */
+/** Editar entrada: `/viagens/:tripId/diario/:entryId/editar`. */
 export function TripEditJournalEntryPage() {
   const { trip, isExample } = useTripOutlet()
   const { entryId } = useParams()

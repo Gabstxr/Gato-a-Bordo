@@ -59,3 +59,14 @@ export function groupJournalByDay(
       entries: [...list].sort(compareEntriesInDay),
     }))
 }
+
+/** Nome do autor: membro atual, quem saiu da viagem ou conta apagada. */
+export function authorNameOf(entry: JournalEntryView, names: ReadonlyMap<string, string>): string {
+  if (entry.createdBy === null) return 'Conta apagada'
+  return names.get(entry.createdBy) ?? 'Ex-integrante'
+}
+
+/** Nome da memória: o título ou, sem ele, de quem é. */
+export function journalEntryLabel(entry: JournalEntryView, authorName: string): string {
+  return entry.title ?? `Memória de ${authorName}`
+}

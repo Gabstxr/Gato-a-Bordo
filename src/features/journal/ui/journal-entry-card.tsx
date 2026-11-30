@@ -1,128 +1,91 @@
-import { Pencil, Trash2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { ImageOff, Images } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { journalEntryLabel } from '@/features/journal/data/group-journal'
 import type { JournalEntryView } from '@/features/journal/data/journal-mapper'
 import { formatInstant } from '@/lib/dates'
-
-import { JournalPhotoGrid } from './journal-photo-grid'
-
-/** Textos maiores que isto (ou com muitas linhas) ficam recolhidos, com "Continuar lendo". */
-const JOURNAL_BODY_PREVIEW_CHARS = 600
-const JOURNAL_BODY_PREVIEW_LINES = 8
-
-function isLongJournalBody(body: string): boolean {
-  return (
-    body.length > JOURNAL_BODY_PREVIEW_CHARS || body.split('\n').length > JOURNAL_BODY_PREVIEW_LINES
-  )
-}
+import { cn } from '@/lib/utils'
 
 type JournalEntryCardProps = {
   entry: JournalEntryView
   authorName: string
-  /** Primeira memória do dia: a foto única ganha moldura girada e fita. */
-  featured?: boolean
-  canEdit: boolean
-  canDelete: boolean
+  /** Só a primeira foto (a capa) é assinada na lista. Ausente = carregando; `null` = indisponível. */
   urls: ReadonlyMap<string, string | null>
   onPhotoError: (path: string) => void
-  onDelete: (entry: JournalEntryView) => void
 }
 
-/** Uma memória: título em serifa, autor, texto como citação, fotos e as ações permitidas. */
-export function JournalEntryCard({
-  entry,
-  authorName,
-  featured = false,
-  canEdit,
-  canDelete,
-  urls,
-  onPhotoError,
-  onDelete,
-}: JournalEntryCardProps) {
-  const bodyId = useId()
-  const [expanded, setExpanded] = useState(false)
-  const long = isLongJournalBody(entry.body)
-  const label = entry.title ?? `de ${authorName}`
+/**
+ * Resumo de uma memória na grade do Diário: a primeira foto como capa, o título, umas linhas do
+ * texto e quem escreveu. O cartão inteiro leva à página da memória, com tudo.
+ */
+export function JournalEntryCard({ entry, authorName, urls, onPhotoError }: JournalEntryCardProps) {
+  const label = journalEntryLabel(entry, authorName)
+  const cover = entry.photoPaths[0]
+  const coverUrl = cover === undefined ? undefined : urls.get(cover)
+  const photoCount = entry.photoPaths.length
 
   return (
-    <li className="shadow-paper rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <article aria-label={`Entrada ${label}`}>
-        {entry.title ? (
-          <h4 className="font-serif text-2xl leading-snug font-normal break-words">
-            {entry.title}
-          </h4>
-        ) : null}
-
-        <div className="mt-3 border-l-2 border-terracotta-deco pl-4">
-          <p
-            id={bodyId}
-            className={`text-base leading-relaxed break-words whitespace-pre-line ${
-              long && !expanded ? 'line-clamp-6' : ''
-            }`}
-          >
-            {entry.body}
-          </p>
-          {long ? (
-            <Button
-              type="button"
-              variant="link"
-              size="inline"
-              className="mt-1 min-h-11 text-sm"
-              aria-expanded={expanded}
-              aria-controls={bodyId}
-              onClick={() => {
-                setExpanded((value) => !value)
-              }}
-            >
-              {expanded ? 'Recolher' : 'Continuar lendo'}
-              <span className="sr-only"> a entrada {label}</span>
-            </Button>
-          ) : null}
-        </div>
-
-        <JournalPhotoGrid
-          paths={entry.photoPaths}
-          urls={urls}
-          entryLabel={label}
-          featured={featured}
-          onPhotoError={onPhotoError}
-        />
-
-        <footer className="mt-4 border-t border-dashed border-border pt-3 font-mono text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{authorName}</span>
-          {' · '}
-          <time dateTime={entry.createdAt}>{formatInstant(entry.createdAt)}</time>
-        </footer>
-
-        {canEdit || canDelete ? (
-          <div className="mt-3 flex flex-wrap items-center gap-x-2">
-            {canEdit ? (
-              <Button asChild variant="ghost" className="-ml-3">
-                <Link to={entry.id}>
-                  <Pencil aria-hidden="true" />
-                  Editar
-                  <span className="sr-only"> a entrada {label}</span>
-                </Link>
-              </Button>
-            ) : null}
-            {canDelete ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="text-destructive"
-                onClick={() => {
-                  onDelete(entry)
+    <li>
+      <article
+        aria-label={`Memória ${label}`}
+        className="group shadow-paper relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[border-color,translate] hover:border-input has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring motion-safe:active:translate-y-px"
+      >
+        {cover !== undefined ? (
+          <div className="relative aspect-[4/3] bg-muted">
+            {coverUrl === undefined ? (
+              <Skeleton className="size-full rounded-none" />
+            ) : coverUrl === null ? (
+              <div className="flex size-full flex-col items-center justify-center gap-1 text-xs text-muted-foreground">
+                <ImageOff aria-hidden="true" className="size-5" strokeWidth={1.5} />
+                Foto indisponível
+              </div>
+            ) : (
+              <img
+                src={coverUrl}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                onError={() => {
+                  onPhotoError(cover)
                 }}
-              >
-                <Trash2 aria-hidden="true" />
-                Apagar
-                <span className="sr-only"> a entrada {label}</span>
-              </Button>
+                className="size-full object-cover transition-opacity group-hover:opacity-90"
+              />
+            )}
+            {photoCount > 1 ? (
+              <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-scrim/70 px-2 py-1 font-mono text-xs text-scrim-foreground">
+                <Images aria-hidden="true" className="size-3.5" />
+                {photoCount} fotos
+              </span>
             ) : null}
           </div>
         ) : null}
+
+        <div className="flex flex-1 flex-col p-4 sm:p-5">
+          <h4 className="font-serif text-xl leading-snug font-normal break-words">
+            <Link
+              to={entry.id}
+              className="outline-none after:absolute after:inset-0 after:content-['']"
+            >
+              {label}
+            </Link>
+          </h4>
+          <p
+            className={cn(
+              'mt-2 text-[0.9375rem] leading-relaxed break-words whitespace-pre-line text-muted-foreground',
+              // Sem capa, o texto ocupa o lugar da foto.
+              cover === undefined ? 'line-clamp-6' : 'line-clamp-3',
+            )}
+          >
+            {entry.body}
+          </p>
+          <p className="mt-auto pt-4 font-mono text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">{authorName}</span>
+            {' · '}
+            <time dateTime={entry.createdAt}>{formatInstant(entry.createdAt)}</time>
+            {photoCount === 1 ? <span className="sr-only"> · 1 foto</span> : null}
+          </p>
+        </div>
       </article>
     </li>
   )

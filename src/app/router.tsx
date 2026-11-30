@@ -162,6 +162,12 @@ export const routes: RouteObject[] = [
               {
                 path: 'diario/:entryId',
                 lazy: async () => ({
+                  Component: (await import('@/pages/trip-journal-entry-page')).TripJournalEntryPage,
+                }),
+              },
+              {
+                path: 'diario/:entryId/editar',
+                lazy: async () => ({
                   Component: (await import('@/pages/trip-edit-journal-entry-page'))
                     .TripEditJournalEntryPage,
                 }),

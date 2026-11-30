@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '@/features/auth/auth-context'
 import type { MemberRole } from '@/features/members/roles'
 import type { Trip } from '@/features/trips/types'
+import { TripJournalEntryPage } from '@/pages/trip-journal-entry-page'
 import { TripJournalPage } from '@/pages/trip-journal-page'
 import { fakeAuth, fakeSession, testClient } from '@/test/fake-auth'
 import { scriptedFetch, type ScriptedCall, type ScriptedReply } from '@/test/fake-scripted-fetch'
@@ -15,6 +16,7 @@ const ME = fakeSession().user.id
 const OTHER = '00000000-0000-4000-8000-000000000002'
 const REST = '/rest/v1/journal_entries'
 const OBJECTS = '/storage/v1/object/trip-journal'
+const SIGN = '/storage/v1/object/sign/trip-journal'
 
 const TRIP: Trip = {
   id: TRIP_ID,
@@ -105,7 +107,7 @@ function backend({ role = 'editor', entries = ENTRIES, onList, extra }: Options 
         ],
       }
     }
-    if (call.method === 'POST' && call.path === `/storage/v1/object/sign/trip-journal`) {
+    if (call.method === 'POST' && call.path === SIGN) {
       const paths = (call.json as { paths: string[] }).paths
       return {
         status: 200,
@@ -126,7 +128,8 @@ function backend({ role = 'editor', entries = ENTRIES, onList, extra }: Options 
   })
 }
 
-function renderPage(fetch: typeof globalThis.fetch) {
+/** Abre `path` (relativo à viagem): `diario` é a grade, `diario/:id` a página da memória. */
+function renderPage(fetch: typeof globalThis.fetch, path = 'diario', state?: unknown) {
   const router = createMemoryRouter(
     [
       {
@@ -135,11 +138,12 @@ function renderPage(fetch: typeof globalThis.fetch) {
         children: [
           { path: 'diario', element: <TripJournalPage /> },
           { path: 'diario/nova', element: <p>Nova memória</p> },
-          { path: 'diario/:entryId', element: <p>Editar memória</p> },
+          { path: 'diario/:entryId', element: <TripJournalEntryPage /> },
+          { path: 'diario/:entryId/editar', element: <p>Editar memória</p> },
         ],
       },
     ],
-    { initialEntries: [`/viagens/${TRIP_ID}/diario`] },
+    { initialEntries: [{ pathname: `/viagens/${TRIP_ID}/${path}`, state }] },
   )
   render(
     <AuthContext.Provider value={fakeAuth('signed-in', testClient(fetch))}>
@@ -153,6 +157,13 @@ async function card(name: RegExp | string): Promise<HTMLElement> {
   return screen.findByRole('article', { name })
 }
 
+/** Página de uma memória já carregada (o título é o h2). */
+async function openEntry(fetch: typeof globalThis.fetch, id: string, name: string) {
+  const view = renderPage(fetch, `diario/${id}`)
+  await screen.findByRole('heading', { level: 2, name })
+  return view
+}
+
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -161,7 +172,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('Diário: lista', () => {
+describe('Diário: grade', () => {
   it('mostra o carregando e depois os dias do mais recente ao mais antigo, com "Dia N"', async () => {
     renderPage(backend().fetch)
     expect(screen.getByText('Carregando o diário…')).toBeInTheDocument()
@@ -171,76 +182,84 @@ describe('Diário: lista', () => {
     expect(days).toEqual(['Dia 2 · ter., 17 de nov.', 'Dia 1 · seg., 16 de nov.'])
   })
 
-  it('dentro do dia, as entradas seguem a ordem em que foram escritas', async () => {
+  it('dentro do dia, as memórias seguem a ordem em que foram escritas, numa grade', async () => {
     renderPage(backend().fetch)
     const section = await screen.findByRole('region', { name: /Dia 2/ })
     const titles = within(section)
       .getAllByRole('article')
       .map((article) => article.getAttribute('aria-label'))
-    expect(titles).toEqual(['Entrada Cedo', 'Entrada Alfama', 'Entrada de Eu Mesma'])
+    expect(titles).toEqual(['Memória Cedo', 'Memória Alfama', 'Memória Memória de Eu Mesma'])
+    expect(within(section).getByRole('list')).toHaveClass('grid')
   })
 
-  it('mostra título em serifa, autor e o texto com quebras de linha preservadas', async () => {
+  it('o cartão resume: título que leva à memória, trecho do texto e autor; sem ações', async () => {
     renderPage(backend().fetch)
-    const chegada = await card('Entrada Chegada')
-    expect(within(chegada).getByRole('heading', { level: 4, name: 'Chegada' })).toBeInTheDocument()
+    const chegada = await card('Memória Chegada')
+    expect(within(chegada).getByRole('link', { name: 'Chegada' })).toHaveAttribute(
+      'href',
+      `/viagens/${TRIP_ID}/diario/e1`,
+    )
     expect(within(chegada).getByText('Eu Mesma')).toBeInTheDocument()
-    const body = within(chegada).getByText(/Linha 1/)
-    expect(body).toHaveClass('whitespace-pre-line')
-    expect(body.textContent).toBe('Linha 1\nLinha 2')
-
-    const alfama = await card('Entrada Alfama')
-    expect(within(alfama).getByText('Beto')).toBeInTheDocument()
+    const excerpt = within(chegada).getByText(/Linha 1/)
+    expect(excerpt).toHaveClass('whitespace-pre-line', 'line-clamp-6')
+    expect(within(chegada).queryByRole('button')).toBeNull()
+    expect(within(chegada).queryByRole('link', { name: /Editar/ })).toBeNull()
   })
 
-  it('entrada sem título não tem cabeçalho', async () => {
+  it('memória sem título leva o nome de quem escreveu', async () => {
     renderPage(backend().fetch)
-    const untitled = await card('Entrada de Eu Mesma')
-    expect(within(untitled).queryByRole('heading')).not.toBeInTheDocument()
+    const untitled = await card('Memória Memória de Eu Mesma')
+    expect(within(untitled).getByRole('link', { name: 'Memória de Eu Mesma' })).toBeInTheDocument()
   })
 
-  it('texto longo fica recolhido com "Continuar lendo" e expande (aria-expanded)', async () => {
+  it('com fotos: só a primeira é assinada, como capa, e o cartão diz quantas são', async () => {
+    const api = backend()
+    renderPage(api.fetch)
+    const alfama = await card('Memória Alfama')
+    await waitFor(() => {
+      expect(alfama.querySelector('img')?.getAttribute('src')).toContain(PHOTO_A)
+    })
+    expect(within(alfama).getByText('2 fotos')).toBeInTheDocument()
+    expect(within(alfama).getByText(/Subimos/)).toHaveClass('line-clamp-3')
+    const signCalls = api.calls.filter((call) => call.path === SIGN)
+    expect(signCalls).toHaveLength(1)
+    expect(signCalls[0]?.json).toMatchObject({ paths: [PHOTO_A] })
+  })
+
+  it('capa que não pôde ser assinada mostra "Foto indisponível"', async () => {
+    const api = backend({
+      extra: (call) =>
+        call.path === SIGN
+          ? { status: 200, body: [{ error: 'x', path: PHOTO_A, signedURL: null }] }
+          : undefined,
+    })
+    renderPage(api.fetch)
+    const alfama = await card('Memória Alfama')
+    expect(await within(alfama).findByText('Foto indisponível')).toBeInTheDocument()
+  })
+
+  it('filtro "Só as minhas" esconde as memórias dos outros, e "De todos" volta', async () => {
     const user = userEvent.setup()
     renderPage(backend().fetch)
-    const untitled = await card('Entrada de Eu Mesma')
-    const toggle = within(untitled).getByRole('button', { name: /Continuar lendo/ })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(within(untitled).getByText(/Caminhamos/)).toHaveClass('line-clamp-6')
-
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(toggle).toHaveTextContent('Recolher')
-    expect(within(untitled).getByText(/Caminhamos/)).not.toHaveClass('line-clamp-6')
-  })
-
-  it('texto curto não tem "Continuar lendo"', async () => {
-    renderPage(backend().fetch)
-    const chegada = await card('Entrada Chegada')
-    expect(within(chegada).queryByRole('button', { name: /Continuar lendo/ })).toBeNull()
-  })
-
-  it('filtro "Só as minhas" esconde as entradas dos outros, e "De todos" volta', async () => {
-    const user = userEvent.setup()
-    renderPage(backend().fetch)
-    await card('Entrada Alfama')
+    await card('Memória Alfama')
     expect(screen.getByRole('button', { name: 'De todos' })).toHaveAttribute('aria-pressed', 'true')
 
     await user.click(screen.getByRole('button', { name: 'Só as minhas' }))
-    expect(screen.queryByRole('article', { name: 'Entrada Alfama' })).not.toBeInTheDocument()
-    expect(screen.getByRole('article', { name: 'Entrada Chegada' })).toBeInTheDocument()
+    expect(screen.queryByRole('article', { name: 'Memória Alfama' })).not.toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Memória Chegada' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'De todos' }))
-    expect(screen.getByRole('article', { name: 'Entrada Alfama' })).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Memória Alfama' })).toBeInTheDocument()
   })
 
-  it('"Só as minhas" sem nenhuma entrada minha oferece voltar a todos', async () => {
+  it('"Só as minhas" sem nenhuma memória minha oferece voltar a todos', async () => {
     const user = userEvent.setup()
     renderPage(backend({ entries: [ENTRIES[1]] }).fetch)
-    await card('Entrada Alfama')
+    await card('Memória Alfama')
     await user.click(screen.getByRole('button', { name: 'Só as minhas' }))
     expect(screen.getByText(/Você ainda não escreveu nada/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Mostrar de todos' }))
-    expect(screen.getByRole('article', { name: 'Entrada Alfama' })).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Memória Alfama' })).toBeInTheDocument()
   })
 
   it('só mostra 10 dias por vez, com "Ver dias anteriores"', async () => {
@@ -274,101 +293,121 @@ describe('Diário: estados', () => {
     renderPage(backend({ onList: { status: 500, body: { message: 'x' } } }).fetch)
     expect(await screen.findByText('Não conseguimos carregar o diário')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-    expect(await card('Entrada Chegada')).toBeInTheDocument()
+    expect(await card('Memória Chegada')).toBeInTheDocument()
   })
 
   it('aviso de fotos que não subiram vem do formulário e pode ser dispensado', async () => {
     const user = userEvent.setup()
-    const api = backend()
-    const router = createMemoryRouter(
-      [
-        {
-          path: 'viagens/:tripId',
-          element: <Outlet context={{ trip: TRIP, isExample: false }} />,
-          children: [{ path: 'diario', element: <TripJournalPage /> }],
-        },
-      ],
-      {
-        initialEntries: [
-          {
-            pathname: `/viagens/${TRIP_ID}/diario`,
-            state: { journalWarning: 'A foto x.jpg não subiu.' },
-          },
-        ],
-      },
-    )
-    render(
-      <AuthContext.Provider value={fakeAuth('signed-in', testClient(api.fetch))}>
-        <RouterProvider router={router} />
-      </AuthContext.Provider>,
-    )
+    renderPage(backend().fetch, 'diario', { journalWarning: 'A foto x.jpg não subiu.' })
     expect(await screen.findByText('A foto x.jpg não subiu.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Entendi' }))
     expect(screen.queryByText('A foto x.jpg não subiu.')).not.toBeInTheDocument()
-  })
-})
-
-describe('Diário: permissões', () => {
-  it('leitor (viewer) escreve, edita e apaga só as próprias entradas', async () => {
-    renderPage(backend({ role: 'viewer' }).fetch)
-    expect(await screen.findByRole('link', { name: /Escrever uma memória/ })).toHaveAttribute(
-      'href',
-      `/viagens/${TRIP_ID}/diario/nova`,
-    )
-
-    const mine = await card('Entrada Chegada')
-    expect(within(mine).getByRole('link', { name: /Editar/ })).toHaveAttribute(
-      'href',
-      `/viagens/${TRIP_ID}/diario/e1`,
-    )
-    expect(within(mine).getByRole('button', { name: /Apagar/ })).toBeInTheDocument()
-
-    const theirs = await card('Entrada Alfama')
-    expect(within(theirs).queryByRole('link', { name: /Editar/ })).toBeNull()
-    expect(within(theirs).queryByRole('button', { name: /Apagar/ })).toBeNull()
-  })
-
-  it('dono apaga a entrada de outra pessoa, mas não a edita', async () => {
-    renderPage(backend({ role: 'owner' }).fetch)
-    const theirs = await card('Entrada Alfama')
-    expect(within(theirs).queryByRole('link', { name: /Editar/ })).toBeNull()
-    expect(within(theirs).getByRole('button', { name: /Apagar/ })).toBeInTheDocument()
-  })
-
-  it('editor também não edita nem apaga a entrada de outro', async () => {
-    renderPage(backend({ role: 'editor' }).fetch)
-    const theirs = await card('Entrada Alfama')
-    expect(within(theirs).queryByRole('link', { name: /Editar/ })).toBeNull()
-    expect(within(theirs).queryByRole('button', { name: /Apagar/ })).toBeNull()
   })
 
   it('quem não aparece como membro lê, mas não vê "Escrever"', async () => {
     const api = scriptedFetch((call): ScriptedReply => {
       if (call.path === REST) return { status: 200, body: ENTRIES }
       if (call.path === '/rest/v1/trip_members') return { status: 200, body: [] }
-      if (call.path === '/storage/v1/object/sign/trip-journal') return { status: 200, body: [] }
+      if (call.path === SIGN) return { status: 200, body: [] }
       return undefined
     })
     renderPage(api.fetch)
-    await card('Entrada Chegada')
+    await card('Memória Chegada')
     expect(screen.queryByRole('link', { name: /Escrever/ })).toBeNull()
   })
 })
 
-describe('Diário: apagar', () => {
-  it('pede confirmação, lista a pasta, apaga a linha, remove os arquivos e recarrega', async () => {
+describe('Memória: página', () => {
+  it('clicar no cartão abre a memória com o texto inteiro, o dia e o autor', async () => {
+    const user = userEvent.setup()
+    const { router } = renderPage(backend().fetch)
+    await user.click(within(await card('Memória Chegada')).getByRole('link', { name: 'Chegada' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Chegada' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(`/viagens/${TRIP_ID}/diario/e1`)
+    expect(screen.getByText('Dia 1 · seg., 16 de nov.')).toBeInTheDocument()
+    const body = screen.getByText(/Linha 1/)
+    expect(body.textContent).toBe('Linha 1\nLinha 2')
+    expect(body.className).not.toMatch(/line-clamp/)
+    expect(screen.getByRole('link', { name: 'Diário' })).toHaveAttribute(
+      'href',
+      `/viagens/${TRIP_ID}/diario`,
+    )
+  })
+
+  it('texto longo aparece inteiro, sem recorte', async () => {
+    await openEntry(backend().fetch, 'e3', 'Memória de Eu Mesma')
+    expect(screen.getByText(/Caminhamos/).className).not.toMatch(/line-clamp/)
+  })
+
+  it('"Anterior" e "Próxima" seguem a ordem da grade', async () => {
+    await openEntry(backend().fetch, 'e2', 'Alfama')
+    const nav = screen.getByRole('navigation', { name: 'Outras memórias' })
+    expect(within(nav).getByRole('link', { name: /Anterior/ })).toHaveAttribute(
+      'href',
+      `/viagens/${TRIP_ID}/diario/e4`,
+    )
+    expect(within(nav).getByRole('link', { name: /Próxima/ })).toHaveAttribute(
+      'href',
+      `/viagens/${TRIP_ID}/diario/e3`,
+    )
+  })
+
+  it('memória que não existe mais mostra o aviso com volta ao diário', async () => {
+    renderPage(backend().fetch, 'diario/sumiu')
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Memória não encontrada' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Voltar ao diário' })).toBeInTheDocument()
+  })
+
+  it('aviso de fotos que não subiram também aparece na memória (volta da edição)', async () => {
+    renderPage(backend().fetch, 'diario/e1', { journalWarning: 'A foto y.jpg não subiu.' })
+    expect(await screen.findByText('A foto y.jpg não subiu.')).toBeInTheDocument()
+  })
+})
+
+describe('Memória: permissões', () => {
+  it('leitor (viewer) edita e apaga a própria memória', async () => {
+    await openEntry(backend({ role: 'viewer' }).fetch, 'e1', 'Chegada')
+    expect(screen.getByRole('link', { name: 'Editar' })).toHaveAttribute(
+      'href',
+      `/viagens/${TRIP_ID}/diario/e1/editar`,
+    )
+    expect(screen.getByRole('button', { name: 'Apagar' })).toBeInTheDocument()
+  })
+
+  it('memória de outra pessoa: o leitor não edita nem apaga', async () => {
+    await openEntry(backend({ role: 'viewer' }).fetch, 'e2', 'Alfama')
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Apagar' })).toBeNull()
+  })
+
+  it('dono apaga a memória de outra pessoa, mas não a edita', async () => {
+    await openEntry(backend({ role: 'owner' }).fetch, 'e2', 'Alfama')
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Apagar' })).toBeInTheDocument()
+  })
+
+  it('editor também não edita nem apaga a memória de outro', async () => {
+    await openEntry(backend({ role: 'editor' }).fetch, 'e2', 'Alfama')
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Apagar' })).toBeNull()
+  })
+})
+
+describe('Memória: apagar', () => {
+  it('pede confirmação, lista a pasta, apaga a linha, remove os arquivos e volta ao diário', async () => {
     const user = userEvent.setup()
     const api = backend()
-    renderPage(api.fetch)
-    const mine = await card('Entrada Chegada')
-    await user.click(within(mine).getByRole('button', { name: /Apagar/ }))
+    const { router } = await openEntry(api.fetch, 'e1', 'Chegada')
+    await user.click(screen.getByRole('button', { name: 'Apagar' }))
 
-    const dialog = screen.getByRole('dialog', { name: 'Apagar esta entrada?' })
+    const dialog = screen.getByRole('dialog', { name: 'Apagar esta memória?' })
     expect(api.routes().some((route) => route.startsWith('DELETE'))).toBe(false)
     await user.click(within(dialog).getByRole('button', { name: 'Sim, apagar' }))
 
     await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(`/viagens/${TRIP_ID}/diario`)
     })
     const routes = api.routes()
     const list = routes.indexOf('POST /storage/v1/object/list/trip-journal')
@@ -378,20 +417,18 @@ describe('Diário: apagar', () => {
     expect(del).toBeGreaterThan(list)
     expect(remove).toBeGreaterThan(del)
     expect(api.calls[remove]?.json).toEqual({ prefixes: [`${TRIP_ID}/e1/f1.jpg`] })
-    expect(routes.filter((route) => route === `GET ${REST}`).length).toBeGreaterThan(1)
   })
 
   it('cancelar não apaga nada', async () => {
     const user = userEvent.setup()
     const api = backend()
-    renderPage(api.fetch)
-    const mine = await card('Entrada Chegada')
-    await user.click(within(mine).getByRole('button', { name: /Apagar/ }))
+    await openEntry(api.fetch, 'e1', 'Chegada')
+    await user.click(screen.getByRole('button', { name: 'Apagar' }))
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(api.routes().some((route) => route.startsWith('DELETE'))).toBe(false)
   })
 
-  it('falha ao apagar a linha aparece no diálogo; falha na limpeza dos arquivos não aparece', async () => {
+  it('falha ao apagar a linha aparece no diálogo; os arquivos ficam', async () => {
     const user = userEvent.setup()
     const failing = backend({
       extra: (call) =>
@@ -399,14 +436,14 @@ describe('Diário: apagar', () => {
           ? { status: 403, body: { code: '42501', message: 'denied' } }
           : undefined,
     })
-    renderPage(failing.fetch)
-    await user.click(within(await card('Entrada Chegada')).getByRole('button', { name: /Apagar/ }))
+    await openEntry(failing.fetch, 'e1', 'Chegada')
+    await user.click(screen.getByRole('button', { name: 'Apagar' }))
     await user.click(screen.getByRole('button', { name: 'Sim, apagar' }))
     expect(await screen.findByText(/não tem permissão/)).toBeInTheDocument()
     expect(failing.routes()).not.toContain(`DELETE ${OBJECTS}`)
   })
 
-  it('falha só na limpeza do Storage: o diálogo fecha sem erro', async () => {
+  it('falha só na limpeza do Storage: volta ao diário sem erro', async () => {
     const user = userEvent.setup()
     const api = backend({
       extra: (call) =>
@@ -414,141 +451,75 @@ describe('Diário: apagar', () => {
           ? { status: 500, body: { message: 'x' } }
           : undefined,
     })
-    renderPage(api.fetch)
-    await user.click(within(await card('Entrada Chegada')).getByRole('button', { name: /Apagar/ }))
+    const { router } = await openEntry(api.fetch, 'e1', 'Chegada')
+    await user.click(screen.getByRole('button', { name: 'Apagar' }))
     await user.click(screen.getByRole('button', { name: 'Sim, apagar' }))
     await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(`/viagens/${TRIP_ID}/diario`)
     })
-    expect(screen.queryByText(/não conseguimos/i)).not.toBeInTheDocument()
   })
 })
 
-describe('Diário: fotos', () => {
-  it('assina as fotos visíveis em lote e mostra miniaturas com lazy loading e alt descritivo', async () => {
-    const api = backend()
-    renderPage(api.fetch)
-    const alfama = await card('Entrada Alfama')
-    const first = await within(alfama).findByAltText('Foto 1 de 2 da entrada Alfama')
-    expect(first).toHaveAttribute('loading', 'lazy')
-    expect(first.getAttribute('src')).toContain(`/object/sign/trip-journal/${PHOTO_A}`)
-    expect(within(alfama).getByAltText('Foto 2 de 2 da entrada Alfama')).toBeInTheDocument()
-
-    const signCalls = api.calls.filter(
-      (call) => call.path === '/storage/v1/object/sign/trip-journal',
+describe('Memória: fotos', () => {
+  const photoPaths = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, i) => `${TRIP_ID}/m1/aaaaaaaa-0000-4000-8000-00000000010${String(i)}.jpg`,
     )
-    expect(signCalls).toHaveLength(1)
-    expect(signCalls[0]?.json).toMatchObject({ paths: [PHOTO_A, PHOTO_B] })
+  const withPhotos = (count: number) =>
+    row({ id: 'm1', day: '2026-11-17', title: 'Fotos', photo_paths: photoPaths(count) })
+
+  it('mostra todas as fotos em grade, com lazy loading e alt descritivo', async () => {
+    const api = backend({ entries: [withPhotos(6)] })
+    await openEntry(api.fetch, 'm1', 'Fotos')
+    const list = screen.getByRole('list', { name: 'Fotos da memória Fotos' })
+    expect(list).toHaveClass('grid')
+    const sixth = await within(list).findByAltText('Foto 6 de 6 da memória Fotos')
+    expect(sixth).toHaveAttribute('loading', 'lazy')
+    const signCalls = api.calls.filter((call) => call.path === SIGN)
+    expect(signCalls.at(-1)?.json).toMatchObject({ paths: photoPaths(6) })
   })
 
   it('foto que não pôde ser assinada mostra "Foto indisponível"', async () => {
+    const paths = photoPaths(2)
     const api = backend({
+      entries: [withPhotos(2)],
       extra: (call) =>
-        call.path === '/storage/v1/object/sign/trip-journal'
+        call.path === SIGN
           ? {
               status: 200,
-              body: [
-                { error: 'x', path: PHOTO_A, signedURL: null },
-                {
-                  error: null,
-                  path: PHOTO_B,
-                  signedURL: `/object/sign/trip-journal/${PHOTO_B}?t=1`,
-                },
-              ],
+              body: paths.map((path, i) => ({
+                error: i === 0 ? 'x' : null,
+                path,
+                signedURL: i === 0 ? null : `/object/sign/trip-journal/${path}?t=1`,
+              })),
             }
           : undefined,
     })
-    renderPage(api.fetch)
-    const alfama = await card('Entrada Alfama')
-    expect(await within(alfama).findByText('Foto indisponível')).toBeInTheDocument()
-    expect(await within(alfama).findByAltText('Foto 2 de 2 da entrada Alfama')).toBeInTheDocument()
+    await openEntry(api.fetch, 'm1', 'Fotos')
+    expect(await screen.findByText('Foto indisponível')).toBeInTheDocument()
+    expect(await screen.findByAltText('Foto 2 de 2 da memória Fotos')).toBeInTheDocument()
   })
 
   it('abre a foto grande num dialog, troca de foto, fecha com Esc e devolve o foco', async () => {
     const user = userEvent.setup()
-    renderPage(backend().fetch)
-    const alfama = await card('Entrada Alfama')
-    const thumb = await within(alfama).findByAltText('Foto 1 de 2 da entrada Alfama')
+    await openEntry(backend().fetch, 'e2', 'Alfama')
+    const thumb = await screen.findByAltText('Foto 1 de 2 da memória Alfama')
     const thumbButton = thumb.closest('button')
     if (!thumbButton) throw new Error('miniatura sem botão')
 
     await user.click(thumbButton)
     const dialog = screen.getByRole('dialog')
-    const big = within(dialog).getByAltText('Foto 1 de 2 da entrada Alfama')
+    const big = within(dialog).getByAltText('Foto 1 de 2 da memória Alfama')
     expect(big.getAttribute('src')).toContain(PHOTO_A)
 
     await user.click(within(dialog).getByRole('button', { name: /Próxima foto/ }))
-    expect(within(dialog).getByAltText('Foto 2 de 2 da entrada Alfama')).toBeInTheDocument()
+    expect(within(dialog).getByAltText('Foto 2 de 2 da memória Alfama')).toBeInTheDocument()
 
     fireEvent(dialog, new Event('cancel', { cancelable: true }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
     expect(thumbButton).toHaveFocus()
-  })
-})
-
-describe('Diário: mosaico de fotos', () => {
-  const photoPaths = (count: number) =>
-    Array.from(
-      { length: count },
-      (_, i) => `${TRIP_ID}/m1/aaaaaaaa-0000-4000-8000-00000000010${String(i)}.jpg`,
-    )
-  const mosaicEntry = (count: number) =>
-    row({ id: 'm1', day: '2026-11-17', title: 'Mosaico', photo_paths: photoPaths(count) })
-
-  it('3 fotos: a primeira ocupa a largura toda (1+2)', async () => {
-    renderPage(backend({ entries: [mosaicEntry(3)] }).fetch)
-    const entry = await card('Entrada Mosaico')
-    const first = await within(entry).findByAltText('Foto 1 de 3 da entrada Mosaico')
-    expect(first.closest('li')).toHaveClass('col-span-2')
-    expect(
-      within(entry).getByAltText('Foto 2 de 3 da entrada Mosaico').closest('li'),
-    ).not.toHaveClass('col-span-2')
-    expect(within(entry).getByAltText('Foto 3 de 3 da entrada Mosaico')).toBeInTheDocument()
-  })
-
-  it('6 fotos: 4 miniaturas, "mais 2 fotos" e a galeria chega à sexta', async () => {
-    const user = userEvent.setup()
-    renderPage(backend({ entries: [mosaicEntry(6)] }).fetch)
-    const entry = await card('Entrada Mosaico')
-    const fourth = await within(entry).findByAltText('Foto 4 de 6 da entrada Mosaico')
-    expect(within(entry).queryByAltText('Foto 5 de 6 da entrada Mosaico')).toBeNull()
-    const button = fourth.closest('button')
-    if (!button) throw new Error('miniatura sem botão')
-    expect(button).toHaveTextContent('mais 2 fotos na galeria')
-
-    await user.click(button)
-    const dialog = screen.getByRole('dialog')
-    await user.click(within(dialog).getByRole('button', { name: /Próxima foto/ }))
-    await user.click(within(dialog).getByRole('button', { name: /Próxima foto/ }))
-    expect(within(dialog).getByAltText('Foto 6 de 6 da entrada Mosaico')).toBeInTheDocument()
-  })
-
-  it('6 fotos com a quarta indisponível: o indicador continua e abre a galeria', async () => {
-    const user = userEvent.setup()
-    const fourthPath = photoPaths(6)[3]
-    const api = backend({
-      entries: [mosaicEntry(6)],
-      extra: (call) =>
-        call.path === '/storage/v1/object/sign/trip-journal'
-          ? {
-              status: 200,
-              body: photoPaths(6).map((path) => ({
-                error: path === fourthPath ? 'x' : null,
-                path,
-                signedURL: path === fourthPath ? null : `/object/sign/trip-journal/${path}?t=1`,
-              })),
-            }
-          : undefined,
-    })
-    renderPage(api.fetch)
-    const entry = await card('Entrada Mosaico')
-    await within(entry).findByAltText('Foto 1 de 6 da entrada Mosaico')
-    const more = within(entry).getByRole('button', { name: /Ver mais 2 fotos na galeria/ })
-    await user.click(more)
-    expect(
-      within(screen.getByRole('dialog')).getByAltText(/Foto 1 de [0-9] da entrada Mosaico/),
-    ).toBeInTheDocument()
   })
 })

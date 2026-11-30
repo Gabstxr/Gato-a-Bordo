@@ -121,10 +121,15 @@ function renderScreen(
   const router = createMemoryRouter(
     [
       { path: 'viagens/:tripId/diario/nova', element },
-      { path: 'viagens/:tripId/diario/:entryId', element },
+      { path: 'viagens/:tripId/diario/:entryId/editar', element },
+      { path: 'viagens/:tripId/diario/:entryId', element: <p>Página da memória</p> },
       { path: 'viagens/:tripId/diario', element: <p>Lista do diário</p> },
     ],
-    { initialEntries: [`${LIST_PATH}/${entryId ?? 'nova'}${search}`] },
+    {
+      initialEntries: [
+        `${LIST_PATH}/${entryId === undefined ? 'nova' : `${entryId}/editar`}${search}`,
+      ],
+    },
   )
   const view = render(
     <AuthContext.Provider value={fakeAuth('signed-in', testClient(fetch))}>
@@ -373,7 +378,8 @@ describe('JournalScreen: editar', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remover a foto salva 1' }))
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
-    await screen.findByText('Lista do diário')
+    // Editar volta à página da memória, não à grade.
+    await screen.findByText('Página da memória')
 
     const writes = api
       .routes()
@@ -390,7 +396,7 @@ describe('JournalScreen: editar', () => {
     renderScreen(api.fetch, { entryId: 'e1' })
     await user.upload(await screen.findByLabelText(/Adicionar fotos/), [jpg('nova.jpg')])
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
-    await screen.findByText('Lista do diário')
+    await screen.findByText('Página da memória')
 
     const writes = api
       .routes()
@@ -421,9 +427,9 @@ describe('JournalScreen: editar', () => {
       await screen.findByRole('heading', { name: 'Só quem escreveu edita a entrada' }),
     ).toBeInTheDocument()
     expect(screen.queryByLabelText('Memória')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Voltar ao diário' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Voltar à memória' })).toHaveAttribute(
       'href',
-      LIST_PATH,
+      `${LIST_PATH}/e2`,
     )
   })
 

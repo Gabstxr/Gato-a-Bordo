@@ -142,14 +142,22 @@ describe('app sem backend configurado', () => {
     await expectCurrentNotebook('Diário')
   })
 
-  it('/viagens/exemplo/diario/:id: tela de edição, aba Diário ativa', async () => {
-    await renderRoute('/viagens/exemplo/diario/qualquer')
+  it('/viagens/exemplo/diario/:id/editar: tela de edição, aba Diário ativa', async () => {
+    await renderRoute('/viagens/exemplo/diario/qualquer/editar')
     expect(screen.getByRole('heading', { level: 2, name: 'Editar memória' })).toBeInTheDocument()
     await expectCurrentNotebook('Diário')
   })
 
+  it('/viagens/exemplo/diario/:id: página da memória explica o exemplo, aba Diário ativa', async () => {
+    await renderRoute('/viagens/exemplo/diario/qualquer')
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Aqui fica uma memória' }),
+    ).toBeInTheDocument()
+    await expectCurrentNotebook('Diário')
+  })
+
   it('rota inexistente dentro do diário cai no 404', async () => {
-    await renderRoute('/viagens/exemplo/diario/a/b')
+    await renderRoute('/viagens/exemplo/diario/a/b/c')
     expect(screen.getByText(/saiu do mapa/)).toBeInTheDocument()
   })
 
