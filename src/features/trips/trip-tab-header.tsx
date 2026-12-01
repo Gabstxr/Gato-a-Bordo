@@ -27,7 +27,10 @@ export function TripTabHeader({ id, eyebrow, title, subtitle, illustration }: Tr
           {subtitle}
         </p>
       </div>
-      <Illustration name={illustration} className="w-16 shrink-0 text-foreground/80 sm:w-24" />
+      <Illustration
+        name={illustration}
+        className="w-16 shrink-0 animate-float text-foreground/80 sm:w-24"
+      />
     </div>
   )
 }

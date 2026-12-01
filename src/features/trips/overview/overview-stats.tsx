@@ -38,7 +38,7 @@ export function OverviewStats({ trip, finance, places, canEdit }: OverviewStatsP
   return (
     <dl
       aria-label="Números da viagem"
-      className="grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1"
+      className="stagger grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1"
     >
       <Stat label="Duração" value={days ? formatDuration(days) : '—'} serif>
         {days ? formatNights(days) : 'datas inválidas'}
@@ -150,7 +150,7 @@ function Stat({
   children?: ReactNode
 }) {
   return (
-    <div className="min-w-0 rounded-lg border border-border bg-card px-4 py-3.5">
+    <div className="lift min-w-0 rounded-lg border border-border bg-card px-4 py-3.5">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd
         className={cn(

@@ -194,7 +194,7 @@ function TripPlacesContent({ client, userId, tripId }: ContentProps) {
               className="mt-2 h-1.5 w-48 max-w-full overflow-hidden rounded-full bg-muted"
             >
               <div
-                className="h-full rounded-full bg-lagoon transition-[width] motion-reduce:transition-none"
+                className="h-full origin-left animate-grow-x rounded-full bg-lagoon transition-[width] motion-reduce:transition-none"
                 style={{ width: `${String(Math.round((visitedCount / all.length) * 100))}%` }}
               />
             </div>
@@ -215,7 +215,7 @@ function TripPlacesContent({ client, userId, tripId }: ContentProps) {
 
       {actionError ? <FormAlert>{actionError}</FormAlert> : null}
 
-      <div ref={listRef} tabIndex={-1} className="space-y-10 outline-none">
+      <div ref={listRef} tabIndex={-1} className="stagger space-y-10 outline-none">
         {groups.length === 0 ? (
           <div className="border-t border-foreground/15 pt-6">
             <p className="font-serif text-lg">Nenhum lugar com esses filtros.</p>

@@ -51,7 +51,7 @@ export function HomeDashboard({ now }: HomeDashboardProps) {
         {/* O único gato da tela: à noite ele dorme na mala; de dia, olha pela janela do avião. */}
         <Illustration
           name={getGreeting(now) === 'Boa noite' ? 'gato-dormindo-mala' : 'gato-janela-aviao'}
-          className="w-20 shrink-0 text-foreground/80 sm:w-32 lg:w-40"
+          className="w-20 shrink-0 animate-float text-foreground/80 sm:w-32 lg:w-40"
         />
       </section>
 
@@ -106,7 +106,7 @@ function TripCollection({ trips }: { trips: readonly Trip[] }) {
           </Button>
         ) : null}
       </div>
-      <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
+      <ul className="stagger mt-5 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
         {shown.map((trip) => (
           <li key={trip.id}>
             <TripCard trip={trip} variant="mini" />

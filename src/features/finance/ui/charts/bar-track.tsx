@@ -18,7 +18,12 @@ export function BarTrack({ ratio, tone }: BarTrackProps) {
   return (
     <svg aria-hidden="true" focusable="false" className="block h-2 w-full">
       <rect width="100%" height="100%" rx="4" className="fill-muted" />
-      <rect width={`${String(visible * 100)}%`} height="100%" rx="4" className={FILL[tone]} />
+      <rect
+        width={`${String(visible * 100)}%`}
+        height="100%"
+        rx="4"
+        className={`origin-left animate-grow-x [transform-box:fill-box] ${FILL[tone]}`}
+      />
     </svg>
   )
 }

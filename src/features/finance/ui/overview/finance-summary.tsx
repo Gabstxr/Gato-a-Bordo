@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 import { budgetUsage } from '@/features/finance/budget'
 import { formatCents } from '@/lib/money'
+import { cn } from '@/lib/utils'
 
 type FinanceSummaryProps = {
   totalSpentCents: number
@@ -88,7 +89,10 @@ export function FinanceSummary({
             className="mt-3 h-2.5 overflow-hidden rounded-full bg-muted"
           >
             <div
-              className={over ? 'h-full bg-terracotta' : 'h-full bg-primary'}
+              className={cn(
+                'h-full origin-left animate-grow-x',
+                over ? 'bg-terracotta' : 'bg-primary',
+              )}
               style={{ width: `${String(percent)}%` }}
             />
           </div>

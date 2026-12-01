@@ -54,7 +54,7 @@ export function HomeWelcome({ backendConfigured }: HomeWelcomeProps) {
           >
             <span className="absolute inset-x-6 top-5 border-t-2 border-dashed border-primary/60" />
             <span className="absolute inset-x-6 bottom-5 border-t-2 border-dashed border-primary/60" />
-            <Illustration name="gato-chapeu-mala" className="w-44 sm:w-56" />
+            <Illustration name="gato-chapeu-mala" className="w-44 animate-float sm:w-56" />
             <Stamp className="absolute right-5 bottom-8 sm:right-10 sm:size-24">
               Próxima parada
             </Stamp>

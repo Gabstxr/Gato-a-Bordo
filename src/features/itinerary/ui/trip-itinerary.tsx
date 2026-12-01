@@ -458,7 +458,7 @@ function TripItineraryContent({ client, userId, tripId, startDate, endDate }: Co
 
       {actionError ? <FormAlert>{actionError}</FormAlert> : null}
 
-      <div ref={listRef} tabIndex={-1} className="space-y-5 outline-none">
+      <div ref={listRef} tabIndex={-1} className="stagger space-y-5 outline-none">
         <DayList
           tripId={tripId}
           days={days}

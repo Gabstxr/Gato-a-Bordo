@@ -278,6 +278,86 @@ describe('Diário: grade', () => {
     expect(signCalls.at(-1)?.json).toMatchObject({ paths: paths.slice(0, 3) })
   })
 
+  it('clicar numa foto da colagem abre o carrossel ali mesmo, sem trocar de página', async () => {
+    const user = userEvent.setup()
+    renderPage(backend().fetch)
+    const alfama = await card('Memória Alfama')
+    const second = within(alfama).getByRole('button', {
+      name: 'Ver foto 2 de 2 da memória Alfama',
+    })
+    await waitFor(() => {
+      expect(second.querySelector('img')).not.toBeNull()
+    })
+
+    await user.click(second)
+    const dialog = screen.getByRole('dialog')
+    expect(
+      within(dialog).getByAltText('Foto 2 de 2 da memória Alfama').getAttribute('src'),
+    ).toContain(PHOTO_B)
+    // Continua no Diário: a memória segue na tela, atrás do carrossel.
+    expect(screen.getByRole('article', { name: 'Memória Alfama' })).toBeInTheDocument()
+    const thumbs = within(within(dialog).getByRole('list', { name: 'Escolher foto' })).getAllByRole(
+      'button',
+    )
+    expect(thumbs[1]).toHaveAttribute('aria-current', 'true')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Próxima foto' }))
+    expect(within(dialog).getByAltText('Foto 1 de 2 da memória Alfama')).toBeInTheDocument()
+    expect(thumbs[0]).toHaveAttribute('aria-current', 'true')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Ver foto 2' }))
+    expect(within(dialog).getByAltText('Foto 2 de 2 da memória Alfama')).toBeInTheDocument()
+
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(second).toHaveFocus()
+  })
+
+  it('deslizar o dedo na foto troca de foto', async () => {
+    const user = userEvent.setup()
+    renderPage(backend().fetch)
+    const alfama = await card('Memória Alfama')
+    await user.click(
+      within(alfama).getByRole('button', { name: 'Ver foto 1 de 2 da memória Alfama' }),
+    )
+    const dialog = screen.getByRole('dialog')
+    const photo = await within(dialog).findByAltText('Foto 1 de 2 da memória Alfama')
+    const stage = photo.closest('[data-swipe-area]')
+    if (!stage) throw new Error('foto fora da área de deslizar')
+    fireEvent.pointerDown(stage, { clientX: 300 })
+    fireEvent.pointerUp(stage, { clientX: 180 })
+    expect(within(dialog).getByAltText('Foto 2 de 2 da memória Alfama')).toBeInTheDocument()
+  })
+
+  it('o carrossel de uma memória com muitas fotos assina também as que não estão na colagem', async () => {
+    const user = userEvent.setup()
+    const paths = [1, 2, 3, 4, 5].map(
+      (n) => `${TRIP_ID}/m5/aaaaaaaa-0000-4000-8000-00000000000${String(n)}.jpg`,
+    )
+    const api = backend({
+      entries: [row({ id: 'm5', day: '2026-11-17', title: 'Muitas', photo_paths: paths })],
+    })
+    renderPage(api.fetch)
+    const entry = await card('Memória Muitas')
+    await user.click(
+      within(entry).getByRole('button', { name: 'Ver foto 3 de 5 da memória Muitas, e mais 2' }),
+    )
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getAllByRole('button', { name: /^Ver foto \d$/ })).toHaveLength(5)
+    await waitFor(() => {
+      const signed = api.calls
+        .filter((call) => call.path === SIGN)
+        .flatMap((call) => (call.json as { paths: string[] }).paths)
+      expect(new Set(signed)).toEqual(new Set(paths))
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Ver foto 5' }))
+    expect(
+      (await within(dialog).findByAltText('Foto 5 de 5 da memória Muitas')).getAttribute('src'),
+    ).toContain(paths[4])
+  })
+
   it('filtro "Só as minhas" esconde as memórias dos outros, e "De todos" volta', async () => {
     const user = userEvent.setup()
     renderPage(backend().fetch)

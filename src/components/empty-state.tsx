@@ -52,7 +52,10 @@ export function EmptyState({
         )}
       >
         {illustration ? (
-          <Illustration name={illustration} className="w-28 sm:order-last sm:w-36 lg:w-44" />
+          <Illustration
+            name={illustration}
+            className="w-28 animate-float sm:order-last sm:w-36 lg:w-44"
+          />
         ) : null}
         <div className="flex max-w-lg flex-col items-start">
           {Icon && !illustration ? (

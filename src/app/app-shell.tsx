@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Outlet, ScrollRestoration, useNavigation } from 'react-router'
+import { Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router'
 
 import { useFocusMainOnPageChange } from '@/hooks/use-focus-main-on-page-change'
 
@@ -10,6 +10,7 @@ import { ThemeProvider } from '@/features/theme/theme-provider'
 
 /** Estrutura global: sidebar (desktop), header + menu inferior (mobile) e conteúdo. */
 export function AppShell() {
+  const { pathname } = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   useFocusMainOnPageChange(mainRef)
   // Enquanto o chunk da próxima página (rota lazy) baixa, a página atual continua visível.
@@ -35,7 +36,11 @@ export function AppShell() {
           aria-busy={isNavigating}
           className="pb-[calc(var(--spacing-bottom-nav)+env(safe-area-inset-bottom))] outline-none lg:pb-0 lg:pl-66"
         >
-          <Outlet />
+          {/* Cada página entra subindo de leve. A chave usa só os 2 primeiros segmentos, então as
+              abas da mesma viagem não remontam o layout (nem rebuscam a viagem). */}
+          <div key={routeKey(pathname)} className="animate-fade-up">
+            <Outlet />
+          </div>
         </main>
 
         <BottomNav />
@@ -48,4 +53,9 @@ export function AppShell() {
       </div>
     </ThemeProvider>
   )
+}
+
+/** "/viagens/abc/financeiro" → "/viagens/abc": troca de página, não de aba. */
+function routeKey(pathname: string): string {
+  return pathname.split('/').slice(0, 3).join('/')
 }

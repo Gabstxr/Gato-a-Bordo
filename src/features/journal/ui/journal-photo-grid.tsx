@@ -25,11 +25,8 @@ export function JournalPhotoGrid({ paths, urls, entryLabel, onPhotoError }: Jour
   const [openPath, setOpenPath] = useState<string | null>(null)
   if (paths.length === 0) return null
 
-  const available: DialogPhoto[] = paths.flatMap((path) => {
-    const url = urls.get(path)
-    return url ? [{ path, url }] : []
-  })
-  const openIndex = openPath === null ? -1 : available.findIndex((photo) => photo.path === openPath)
+  const photos: DialogPhoto[] = paths.map((path) => ({ path, url: urls.get(path) }))
+  const openIndex = openPath === null ? -1 : paths.indexOf(openPath)
   const single = paths.length === 1
   const total = paths.length
   const ratioClass = single ? 'aspect-[4/3]' : 'aspect-square'
@@ -67,7 +64,10 @@ export function JournalPhotoGrid({ paths, urls, entryLabel, onPhotoError }: Jour
             onError={() => {
               onPhotoError(path)
             }}
-            className={cn('w-full object-cover transition-opacity hover:opacity-90', ratioClass)}
+            className={cn(
+              'w-full object-cover transition duration-300 hover:scale-105 hover:opacity-95',
+              ratioClass,
+            )}
           />
         </button>
       )
@@ -85,12 +85,12 @@ export function JournalPhotoGrid({ paths, urls, entryLabel, onPhotoError }: Jour
 
       {openIndex >= 0 ? (
         <JournalPhotoDialog
-          photos={available}
+          photos={photos}
           index={openIndex}
           entryLabel={entryLabel}
           onPhotoError={onPhotoError}
           onIndexChange={(next) => {
-            setOpenPath(available[next]?.path ?? null)
+            setOpenPath(paths[next] ?? null)
           }}
           onClose={() => {
             setOpenPath(null)

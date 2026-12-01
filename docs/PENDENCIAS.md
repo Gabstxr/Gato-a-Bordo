@@ -493,3 +493,10 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 - Conferido no navegador (30/11/2026, app local contra o banco real, viagem com memórias de 1 e 2 fotos): folha em 1280, 768 e 375px, modos claro e escuro, sem rolagem lateral e sem erros no console. Ajustes feitos na conferência: a pauta passou a ser só do bloco de texto (antes as linhas cortavam as letras) e a assinatura deixou de quebrar no meio no celular. A colagem com 3 ou mais fotos só foi conferida nos testes (não havia memória assim).
 - Depois (30/11/2026): "Continuar lendo" abre o resto do texto na própria folha (pedido do produto, no lugar de modal). Conferido no navegador: expande sem sair da aba, com área de toque de 44px.
 - Evidência: `npm test` com 1979 testes passando (129 arquivos); `typecheck`, `lint` e `format:check` sem erros.
+
+### 4.20 Carrossel de fotos no Diário e animações pelo site (01/12/2026)
+
+- Pedido do produto. As fotos da colagem do Diário não levam mais à página da memória: cada polaroide abre um carrossel ali mesmo (`JournalPhotoDialog` reescrito: foto deslizando, miniaturas, setas, teclado e gesto de deslizar). As fotos fora da colagem só são assinadas quando o carrossel abre. A página da memória usa o mesmo carrossel.
+- Animações em todo o site, todas desligadas com "reduzir movimento": entrada de páginas e abas, listas em cascata, cartões que sobem no hover, barras que crescem, gatos flutuando, diálogos com "pulo" e botões que afundam. Detalhe em `docs/design-system.md`, "Movimento".
+- Testes novos em `trip-journal.test.tsx`: abrir o carrossel pela colagem sem trocar de página, miniaturas, deslizar e assinatura das fotos fora da colagem.
+- Não conferido no navegador.

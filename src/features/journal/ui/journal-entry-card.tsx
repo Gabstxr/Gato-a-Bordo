@@ -17,15 +17,23 @@ type JournalEntryCardProps = {
   /** Fotos da colagem assinadas na lista. Ausente = carregando; `null` = indisponível. */
   urls: ReadonlyMap<string, string | null>
   onPhotoError: (path: string) => void
+  /** Abre o carrossel das fotos desta memória na posição clicada. */
+  onOpenPhotos: (index: number) => void
 }
 
 /**
  * Uma memória escrita na folha do dia: colagem de polaroides (à direita no `sm+`, em cima no
  * celular), título com marca-texto, o texto e a assinatura de quem escreveu. Texto longo vem
- * cortado em 8 linhas e "Continuar lendo" abre o resto na própria folha. O título (e a colagem,
- * fora do teclado) leva à página da memória, com todas as fotos.
+ * cortado em 8 linhas e "Continuar lendo" abre o resto na própria folha. O título leva à página da
+ * memória; as fotos abrem o carrossel ali mesmo, sem sair do Diário.
  */
-export function JournalEntryCard({ entry, authorName, urls, onPhotoError }: JournalEntryCardProps) {
+export function JournalEntryCard({
+  entry,
+  authorName,
+  urls,
+  onPhotoError,
+  onOpenPhotos,
+}: JournalEntryCardProps) {
   const label = journalEntryLabel(entry, authorName)
   const photoCount = entry.photoPaths.length
   const long = entry.body.length > LONG_BODY_CHARS || entry.body.split('\n').length > 8
@@ -36,15 +44,15 @@ export function JournalEntryCard({ entry, authorName, urls, onPhotoError }: Jour
     <li>
       <article aria-label={`Memória ${label}`} className="flow-root">
         {photoCount > 0 ? (
-          // Atalho de clique para a página da memória; no teclado e no leitor, o título já leva lá.
-          <Link
-            to={entry.id}
-            tabIndex={-1}
-            aria-hidden="true"
-            className="mb-5 block w-full max-w-72 sm:float-right sm:mb-3 sm:ml-8 sm:w-56 lg:w-64"
-          >
-            <JournalCollage paths={entry.photoPaths} urls={urls} onPhotoError={onPhotoError} />
-          </Link>
+          <div className="mb-5 w-full max-w-72 sm:float-right sm:mb-3 sm:ml-8 sm:w-56 lg:w-64">
+            <JournalCollage
+              paths={entry.photoPaths}
+              urls={urls}
+              onPhotoError={onPhotoError}
+              onOpen={onOpenPhotos}
+              entryLabel={label}
+            />
+          </div>
         ) : null}
 
         {/* Só o texto é pautado: as linhas começam no topo dele e seguem o `leading-7`, então

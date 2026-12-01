@@ -169,7 +169,10 @@ export function TripLayout() {
       <PageContainer
         className={isOverview ? 'pt-10 pb-16 lg:pt-14 lg:pb-24' : 'pt-4 pb-16 lg:pt-6 lg:pb-24'}
       >
-        <Outlet context={context} />
+        {/* A aba nova entra subindo de leve (subrotas da mesma aba não repetem a animação). */}
+        <div key={location.pathname.split('/')[3] ?? ''} className="animate-fade-up">
+          <Outlet context={context} />
+        </div>
       </PageContainer>
     </article>
   )

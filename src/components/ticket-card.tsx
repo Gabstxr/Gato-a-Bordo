@@ -23,7 +23,7 @@ export function TicketCard({ image, overlay, stub, children, className }: Ticket
   return (
     <article
       className={cn(
-        'group shadow-paper relative overflow-hidden rounded-2xl border border-border bg-card text-card-foreground transition-[border-color,translate] hover:border-input has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring motion-safe:active:translate-y-px',
+        'group shadow-paper lift relative overflow-hidden rounded-2xl border border-border bg-card text-card-foreground hover:border-input has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring motion-safe:active:translate-y-px',
         className,
       )}
     >

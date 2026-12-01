@@ -14,6 +14,7 @@ import {
   authorNameOf,
   filterJournal,
   groupJournalByDay,
+  journalEntryLabel,
   type JournalAuthorFilter,
 } from '@/features/journal/data/group-journal'
 import { useJournalPhotoUrls } from '@/features/journal/data/use-journal-photo-urls'
@@ -23,6 +24,7 @@ import { cn } from '@/lib/utils'
 
 import { JOURNAL_COLLAGE_MAX } from './journal-collage'
 import { JournalEntryCard } from './journal-entry-card'
+import { JournalPhotoDialog } from './journal-photo-dialog'
 import { readJournalWarning } from './journal-notice'
 
 /** Dias mostrados por vez; "Ver dias anteriores" mostra mais (e só então assina as fotos). */
@@ -72,13 +74,18 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
   const entries = journal.status === 'ready' ? journal.data.entries : []
   const groups = groupJournalByDay(filterJournal(entries, filter, userId), startDate, endDate)
   const shownGroups = groups.slice(0, visibleDays)
-  const { urls, refresh: refreshPhoto } = useJournalPhotoUrls(
-    client,
-    // Na folha só aparecem as fotos da colagem de cada memória; as outras ficam na página dela.
-    shownGroups.flatMap((group) =>
+  // Carrossel aberto: a memória e a foto (pelo caminho; se a foto sumir no tempo real, ele some). Só então as fotos fora da colagem são assinadas.
+  const [carousel, setCarousel] = useState<{ entryId: string; path: string } | null>(null)
+  const carouselEntry = carousel
+    ? entries.find((entry) => entry.id === carousel.entryId)
+    : undefined
+  const { urls, refresh: refreshPhoto } = useJournalPhotoUrls(client, [
+    // Na folha só aparecem as fotos da colagem de cada memória.
+    ...shownGroups.flatMap((group) =>
       group.entries.flatMap((entry) => entry.photoPaths.slice(0, JOURNAL_COLLAGE_MAX)),
     ),
-  )
+    ...(carouselEntry?.photoPaths ?? []),
+  ])
 
   if (journal.status === 'loading') {
     return (
@@ -209,7 +216,7 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
         </div>
       </div>
 
-      <div className="space-y-10">
+      <div className="stagger space-y-10">
         {groups.length === 0 ? (
           <div className="border-t border-foreground/15 pt-6">
             <p className="font-serif text-lg">Você ainda não escreveu nada neste diário.</p>
@@ -290,6 +297,9 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
                       authorName={authorNameOf(entry, authorNames)}
                       urls={urls}
                       onPhotoError={refreshPhoto}
+                      onOpenPhotos={(index) => {
+                        setCarousel({ entryId: entry.id, path: entry.photoPaths[index] ?? '' })
+                      }}
                     />
                   ))}
                 </ul>
@@ -311,6 +321,21 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
           </Button>
         ) : null}
       </div>
+
+      {carousel && carouselEntry && carouselEntry.photoPaths.includes(carousel.path) ? (
+        <JournalPhotoDialog
+          photos={carouselEntry.photoPaths.map((path) => ({ path, url: urls.get(path) }))}
+          index={carouselEntry.photoPaths.indexOf(carousel.path)}
+          entryLabel={journalEntryLabel(carouselEntry, authorNameOf(carouselEntry, authorNames))}
+          onPhotoError={refreshPhoto}
+          onIndexChange={(index) => {
+            setCarousel({ entryId: carouselEntry.id, path: carouselEntry.photoPaths[index] ?? '' })
+          }}
+          onClose={() => {
+            setCarousel(null)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

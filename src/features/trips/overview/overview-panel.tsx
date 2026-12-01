@@ -35,7 +35,7 @@ export function OverviewPanel<T>({
   return (
     <section
       aria-labelledby={id}
-      className="flex min-w-0 flex-col rounded-lg border border-border bg-card p-5 sm:p-6"
+      className="lift flex min-w-0 flex-col rounded-lg border border-border bg-card p-5 sm:p-6"
     >
       <h3 id={id} className="text-2xl leading-tight font-normal">
         {title}

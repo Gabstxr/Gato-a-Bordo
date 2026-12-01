@@ -44,7 +44,7 @@ export function TripsPage() {
         ) : status === 'error' ? (
           <ErrorState title="Não conseguimos carregar suas viagens" error={error} onRetry={retry} />
         ) : trips.length > 0 ? (
-          <ul className="grid gap-x-8 gap-y-12 sm:grid-cols-2">
+          <ul className="stagger grid gap-x-8 gap-y-12 sm:grid-cols-2">
             {trips.map((trip, index) => (
               <li key={trip.id}>
                 <TripCard trip={trip} priority={index === 0} />
