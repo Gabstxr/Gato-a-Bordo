@@ -224,6 +224,32 @@ export function pickArea(
   return null
 }
 
+/**
+ * Endereço curto a partir das partes do Google: "Rua, número - Bairro, CEP" (sem cidade, estado,
+ * país nem referências como "esquina com…"). Sem rua (parque, praia), usa `fallback`, o endereço
+ * completo do Google.
+ */
+export function shortAddress(
+  components: readonly { longText: string | null; types: string[] }[],
+  fallback: string | null,
+): string | null {
+  const part = (...types: string[]) => {
+    for (const type of types) {
+      const text = components.find((component) => component.types.includes(type))?.longText?.trim()
+      if (text) return text
+    }
+    return null
+  }
+  const route = part('route')
+  if (!route) return fallback
+  const number = part('street_number')
+  const street = number ? `${route}, ${number}` : route
+  const neighborhood = part('sublocality_level_1', 'sublocality', 'neighborhood')
+  const withNeighborhood = neighborhood ? `${street} - ${neighborhood}` : street
+  const postalCode = part('postal_code')
+  return postalCode ? `${withNeighborhood}, ${postalCode}` : withNeighborhood
+}
+
 const BIAS_RADIUS_METERS = 50000
 
 /** Teto das previsões guardadas na sessão (as mais antigas saem primeiro). */
@@ -310,7 +336,7 @@ function createGooglePointsService(apiKey: string): PointsOfInterestService {
         return {
           googlePlaceId: placeId,
           name: stored.name,
-          address: place.formattedAddress ?? null,
+          address: shortAddress(place.addressComponents ?? [], place.formattedAddress ?? null),
           area: pickArea(place.addressComponents ?? []),
           lat: location.lat(),
           lng: location.lng(),

@@ -516,3 +516,8 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 - Conteúdo: responsável ("equipe do Gato a Bordo") e e-mail de contato (`PRIVACY_CONTACT_EMAIL`, escolhido pela usuária), dados guardados, finalidade e base legal (art. 7º, V), quem vê o quê, serviços de terceiros (Supabase em `us-west-2`, Netlify, Google Maps, Unsplash) e transferência internacional, o que fica no navegador, direitos, o que acontece ao excluir a conta (conforme `20261206000001_delete_account.sql`), segurança, idade e mudanças.
 - **Decisões a confirmar pelo produto:** prazo de resposta de 15 dias e app para maiores de 18 anos (menores com autorização de um responsável). Se um serviço novo entrar no app, ou o que a exclusão de conta apaga mudar, a página precisa mudar junto (e a data no topo).
 - Testes: `src/app/router.test.tsx` (rota pública, seção de exclusão e links `mailto:`). Conferido no navegador: página e link no cadastro, sem erros no console.
+
+### 4.23 Endereço curto nos Lugares (01/12/2026)
+
+- Pedido do produto: ao escolher um lugar na busca do Google, o endereço fica só com rua, número, bairro e CEP (ex.: "Rua 12 de Agosto, 901 - Planalto, 62320-000"). `shortAddress` em `src/lib/google-places.ts`; sem rua (parque, praia), mantém o endereço completo. Lugares já salvos não mudam.
+- Testes em `src/lib/google-places-service.test.ts`. Não conferido no navegador (a montagem depende das partes que o Google devolve para cada lugar).

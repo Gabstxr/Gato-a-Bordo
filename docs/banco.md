@@ -54,7 +54,7 @@ Decisão 2.1 (LGPD), item 1.10 de `docs/PENDENCIAS.md`. Migration aplicada no pr
 
 - O trigger só aplica limite e duplicata para owner/editor, para que viewer e não membro não descubram pelo erro o que existe.
 - `unique (id, trip_id)` prepara a FK composta do Roteiro (`place_id` com `ON DELETE SET NULL`).
-- Busca no Google: `getPointsOfInterestService` (`src/lib/google-places.ts`); o nome e a categoria vêm da previsão do autocomplete e o `fetchFields` pede só campos Essentials (endereço, localização, componentes). Link do Maps com `buildGoogleMapsUrl`.
+- Busca no Google: `getPointsOfInterestService` (`src/lib/google-places.ts`); o nome e a categoria vêm da previsão do autocomplete e o `fetchFields` pede só campos Essentials (endereço, localização, componentes). O endereço salvo é curto (`shortAddress`: "Rua, número - Bairro, CEP", sem cidade, estado nem referências como "esquina com…"; sem rua, fica o endereço completo do Google; pedido do produto em 01/12/2026, vale só para lugares escolhidos daqui em diante). Link do Maps com `buildGoogleMapsUrl`.
 - Telas em `src/features/places` e rotas `lugares`, `lugares/novo`, `lugares/:placeId`. Cadernos com tela própria ficam em `IMPLEMENTED_NOTEBOOKS` (`trip-modules.ts`).
 
 ## Roteiro (`supabase/migrations/20261128000001_itinerary.sql`)

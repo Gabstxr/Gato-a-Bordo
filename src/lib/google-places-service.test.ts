@@ -7,7 +7,12 @@ vi.mock('@googlemaps/js-api-loader', () => ({
   importLibrary: loader.importLibrary,
 }))
 
-import { getPointsOfInterestService, pickArea, withDestinationContext } from './google-places'
+import {
+  getPointsOfInterestService,
+  pickArea,
+  shortAddress,
+  withDestinationContext,
+} from './google-places'
 
 class FakeToken {}
 
@@ -273,5 +278,38 @@ describe('pickArea', () => {
     expect(pickArea([{ longText: 'Portugal', types: ['country'] }])).toBeNull()
     expect(pickArea([{ longText: null, types: ['locality'] }])).toBeNull()
     expect(pickArea([])).toBeNull()
+  })
+})
+
+describe('shortAddress', () => {
+  const TIANGUA = [
+    { longText: '901', types: ['street_number'] },
+    { longText: 'Rua 12 de Agosto', types: ['route'] },
+    { longText: 'Planalto', types: ['sublocality_level_1', 'sublocality', 'political'] },
+    { longText: 'Tianguá', types: ['administrative_area_level_2', 'political'] },
+    { longText: 'Ceará', types: ['administrative_area_level_1', 'political'] },
+    { longText: 'Brasil', types: ['country', 'political'] },
+    { longText: '62320-000', types: ['postal_code'] },
+  ]
+  const FULL =
+    'Rua 12 de agosto, 901 (esquina com Ataíde Vasconcelos de Aguiar Planalto - Lions Club, Tianguá - CE, 62320-000'
+
+  it('só rua, número, bairro e CEP', () => {
+    expect(shortAddress(TIANGUA, FULL)).toBe('Rua 12 de Agosto, 901 - Planalto, 62320-000')
+  })
+
+  it('pula o que faltar', () => {
+    const only = (...types: string[]) =>
+      TIANGUA.filter((component) => types.some((type) => component.types.includes(type)))
+    expect(shortAddress(only('route'), FULL)).toBe('Rua 12 de Agosto')
+    expect(shortAddress(only('route', 'postal_code'), FULL)).toBe('Rua 12 de Agosto, 62320-000')
+    expect(shortAddress(only('route', 'street_number', 'sublocality'), FULL)).toBe(
+      'Rua 12 de Agosto, 901 - Planalto',
+    )
+  })
+
+  it('sem rua (parque, praia), fica o endereço completo', () => {
+    expect(shortAddress([{ longText: 'Planalto', types: ['neighborhood'] }], FULL)).toBe(FULL)
+    expect(shortAddress([], null)).toBeNull()
   })
 })
