@@ -53,6 +53,10 @@ export const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('@/pages/invite-page')).InvitePage }),
       },
       {
+        path: 'privacidade',
+        lazy: async () => ({ Component: (await import('@/pages/privacy-page')).PrivacyPage }),
+      },
+      {
         // Exigem sessão; sem ela, /entrar?para=<caminho>.
         element: <RequireAuth />,
         children: [

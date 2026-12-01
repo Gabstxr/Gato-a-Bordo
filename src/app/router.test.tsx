@@ -44,6 +44,20 @@ describe('app sem backend configurado', () => {
     expect(router.state.location.pathname).toBe('/viagens')
   })
 
+  it('/privacidade: pública, com o contato para pedidos sobre dados', async () => {
+    const router = await renderRoute('/privacidade')
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Política de privacidade' }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/privacidade')
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Quando você exclui a conta' }),
+    ).toBeInTheDocument()
+    const contacts = screen.getAllByRole('link', { name: /@/ })
+    expect(contacts.length).toBeGreaterThan(0)
+    for (const link of contacts) expect(link.getAttribute('href')).toMatch(/^mailto:/)
+  })
+
   it('/viagens/exemplo: a pré-visualização funciona', async () => {
     await renderRoute('/viagens/exemplo')
     expect(screen.getByRole('heading', { level: 1, name: 'Viagem de exemplo' })).toBeInTheDocument()

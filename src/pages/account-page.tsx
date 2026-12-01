@@ -1,6 +1,6 @@
 import { KeyRound, LogOut, Trash2 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ErrorState } from '@/components/error-state'
@@ -331,6 +331,16 @@ function AccountDetails({
       </SettingsGroup>
 
       <DeleteAccountSetting onDeleteAccount={onDeleteAccount} />
+
+      <p className="text-sm text-muted-foreground">
+        Como cuidamos dos seus dados:{' '}
+        <Link
+          to="/privacidade"
+          className="inline-flex min-h-11 items-center font-medium text-primary-ink underline-offset-4 hover:underline"
+        >
+          Política de privacidade
+        </Link>
+      </p>
     </div>
   )
 }

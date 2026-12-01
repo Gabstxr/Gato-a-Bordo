@@ -509,3 +509,10 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 - Testes: `supabase/tests/journal.test.ts` (dias fora da viagem recusados), `journal-form-schema.test.ts`, `journal-screen.test.tsx`, `group-journal.test.ts` e `trip-journal.test.tsx` (fileira de dias).
 - Não conferido no navegador.
 - Depois (01/12/2026): viagens longas. A fileira de dias esmaece as bordas, ganha setas no `sm+`, abre no dia de hoje durante a viagem e mostra o nome do mês a partir de 32 dias. `useOverflowEdges` saiu da barra de cadernos para `src/hooks/use-overflow-edges.ts`. Testes em `trip-journal.test.tsx` (meses e dia de hoje). Não conferido no navegador.
+
+### 4.24 Política de privacidade (01/12/2026)
+
+- Pedido do produto antes de abrir o site a outras pessoas (LGPD). Página pública `/privacidade` (`src/pages/privacy-page.tsx`), com link no cadastro ("Ao criar a conta, você concorda…") e no fim da página Conta.
+- Conteúdo: responsável ("equipe do Gato a Bordo") e e-mail de contato (`PRIVACY_CONTACT_EMAIL`, escolhido pela usuária), dados guardados, finalidade e base legal (art. 7º, V), quem vê o quê, serviços de terceiros (Supabase em `us-west-2`, Netlify, Google Maps, Unsplash) e transferência internacional, o que fica no navegador, direitos, o que acontece ao excluir a conta (conforme `20261206000001_delete_account.sql`), segurança, idade e mudanças.
+- **Decisões a confirmar pelo produto:** prazo de resposta de 15 dias e app para maiores de 18 anos (menores com autorização de um responsável). Se um serviço novo entrar no app, ou o que a exclusão de conta apaga mudar, a página precisa mudar junto (e a data no topo).
+- Testes: `src/app/router.test.tsx` (rota pública, seção de exclusão e links `mailto:`). Conferido no navegador: página e link no cadastro, sem erros no console.

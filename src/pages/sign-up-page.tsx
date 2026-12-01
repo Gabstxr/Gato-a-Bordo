@@ -71,15 +71,27 @@ export function SignUpPage() {
       title="Criar conta"
       description="Comece seu caderno de viagens, só ou com companhia."
       footer={
-        <p>
-          Já tem conta?{' '}
-          <Link
-            to={signInHref}
-            className="inline-flex min-h-11 items-center font-medium text-primary-ink underline-offset-4 hover:underline"
-          >
-            Entrar
-          </Link>
-        </p>
+        <>
+          <p>
+            Já tem conta?{' '}
+            <Link
+              to={signInHref}
+              className="inline-flex min-h-11 items-center font-medium text-primary-ink underline-offset-4 hover:underline"
+            >
+              Entrar
+            </Link>
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Ao criar a conta, você concorda com a{' '}
+            <Link
+              to="/privacidade"
+              className="inline-flex min-h-11 items-center font-medium text-primary-ink underline-offset-4 hover:underline"
+            >
+              Política de privacidade
+            </Link>
+            .
+          </p>
+        </>
       }
     >
       {auth.status === 'loading' ? (
