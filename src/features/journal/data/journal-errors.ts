@@ -5,7 +5,7 @@ export const MAX_JOURNAL_ENTRIES_PER_TRIP = 1000
 
 /**
  * Chave de erro das escritas do diário.
- * - `day_out_of_window`: o dia está fora de início − 1 ano .. fim + 1 ano.
+ * - `day_out_of_window`: o dia está fora das datas da viagem.
  * - `too_many_entries`: a viagem já tem 1000 entradas.
  * - `invalid_photo_path`: o banco recusou o caminho de uma foto.
  * - `invalid_data`: título, texto ou número de fotos fora dos limites (23514).
@@ -39,7 +39,7 @@ export function parseJournalError(
 }
 
 const CODE_MESSAGES: Record<Exclude<JournalErrorKey, 'unknown'>, string> = {
-  day_out_of_window: 'Escolha um dia até 1 ano antes ou depois da viagem.',
+  day_out_of_window: 'Escolha um dia da viagem.',
   too_many_entries: `Esta viagem já tem ${String(MAX_JOURNAL_ENTRIES_PER_TRIP)} memórias no diário, o limite. Apague uma para escrever outra.`,
   invalid_photo_path: 'Uma foto não subiu. Tire e envie de novo, ou salve sem ela.',
   invalid_data: 'O título, o texto ou as fotos passaram do limite. Confira.',

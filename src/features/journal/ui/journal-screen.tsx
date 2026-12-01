@@ -13,7 +13,7 @@ import { journalErrorMessage } from '@/features/journal/data/journal-errors'
 import { useJournalEntry } from '@/features/journal/data/use-journal-entry'
 import { useJournalPhotoUrls } from '@/features/journal/data/use-journal-photo-urls'
 import { useTripJournal } from '@/features/journal/data/use-trip-journal'
-import { tripDateWindow } from '@/lib/dates'
+import { buildTripDays } from '@/features/itinerary/data/itinerary-days'
 import type { TripbookClient } from '@/lib/supabase'
 
 import {
@@ -170,7 +170,9 @@ function JournalScreenContent({
     )
   }
 
-  const dayWindow = tripDateWindow(startDate, endDate)
+  // O diário só aceita os dias da viagem (o banco confere o mesmo).
+  const dayWindow =
+    buildTripDays(startDate, endDate).length > 0 ? { min: startDate, max: endDate } : null
 
   /** Volta à memória (ou à grade); com fotos que não subiram, leva o aviso junto. */
   function leave(failedPhotos: readonly string[], sent: number) {

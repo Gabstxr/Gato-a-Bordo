@@ -39,7 +39,7 @@ export function compareEntriesInDay(a: JournalEntryView, b: JournalEntryView): n
   return compareText(a.id, b.id)
 }
 
-/** Agrupa por dia, do mais recente ao mais antigo; dentro do dia, na ordem em que foram escritas. */
+/** Agrupa por dia, em ordem de data (Dia 1 primeiro); dentro do dia, na ordem em que foram escritas. */
 export function groupJournalByDay(
   entries: readonly JournalEntryView[],
   start: string,
@@ -52,7 +52,7 @@ export function groupJournalByDay(
     else byDay.set(entry.day, [entry])
   }
   return [...byDay.entries()]
-    .sort(([a], [b]) => compareText(b, a))
+    .sort(([a], [b]) => compareText(a, b))
     .map(([day, list]) => ({
       day,
       number: tripDayNumber(day, start, end),

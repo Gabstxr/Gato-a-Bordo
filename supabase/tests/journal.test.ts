@@ -29,10 +29,10 @@ const DUPLICATE_ID = { code: '23505', constraint: 'journal_entries_pkey' }
 const check = (constraint: string) => ({ code: '23514', constraint })
 const BUCKET = 'trip-journal'
 
-// Viagem padrão do harness: 2027-01-10 a 2027-01-20 → janela 2026-01-10 a 2028-01-20.
+// Viagem padrão do harness: 2027-01-10 a 2027-01-20; o diário só aceita esses dias.
 const DAY = '2027-01-12'
-const WINDOW_FIRST = '2026-01-10'
-const WINDOW_LAST = '2028-01-20'
+const WINDOW_FIRST = '2027-01-10'
+const WINDOW_LAST = '2027-01-20'
 
 let db: PGlite
 
@@ -295,14 +295,14 @@ describe('journal_entries: INSERT', () => {
 })
 
 describe('journal_entries: janela do dia', () => {
-  it('aceita de start_date − 1 ano a end_date + 1 ano e recusa fora disso', async () => {
+  it('aceita só os dias da viagem (start_date a end_date) e recusa fora disso', async () => {
     const { owner, viewer, trip } = await setup()
     await insertEntry(owner, trip, { day: WINDOW_FIRST })
     await insertEntry(viewer, trip, { day: WINDOW_LAST })
-    await expect(insertEntry(owner, trip, { day: '2026-01-09' })).rejects.toMatchObject(
+    await expect(insertEntry(owner, trip, { day: '2027-01-09' })).rejects.toMatchObject(
       OUT_OF_WINDOW,
     )
-    await expect(insertEntry(viewer, trip, { day: '2028-01-21' })).rejects.toMatchObject(
+    await expect(insertEntry(viewer, trip, { day: '2027-01-21' })).rejects.toMatchObject(
       OUT_OF_WINDOW,
     )
   })
@@ -310,7 +310,7 @@ describe('journal_entries: janela do dia', () => {
   it('UPDATE que troca o dia confere a janela; manter o dia não', async () => {
     const { owner, editor, trip } = await setup()
     const entry = await insertEntry(editor, trip, { day: WINDOW_FIRST })
-    await expect(update(editor, entry.id, "day = '2025-12-31'")).rejects.toMatchObject(
+    await expect(update(editor, entry.id, "day = '2027-01-21'")).rejects.toMatchObject(
       OUT_OF_WINDOW,
     )
     expect(await update(editor, entry.id, "day = '2027-01-15'")).toBe(1)

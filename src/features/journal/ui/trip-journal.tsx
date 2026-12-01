@@ -1,5 +1,6 @@
 import { NotebookPen, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { EmptyState } from '@/components/empty-state'
@@ -23,11 +24,12 @@ import type { TripbookClient } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
 import { JOURNAL_COLLAGE_MAX } from './journal-collage'
+import { JournalDayNav } from './journal-day-nav'
 import { JournalEntryCard } from './journal-entry-card'
 import { JournalPhotoDialog } from './journal-photo-dialog'
 import { readJournalWarning } from './journal-notice'
 
-/** Dias mostrados por vez; "Ver dias anteriores" mostra mais (e só então assina as fotos). */
+/** Dias mostrados por vez; "Ver mais dias" mostra mais (e só então assina as fotos). */
 export const JOURNAL_DAYS_PAGE = 10
 
 const FILTER_OPTIONS: readonly { value: JournalAuthorFilter; label: string }[] = [
@@ -44,8 +46,8 @@ type TripJournalProps = {
 }
 
 /**
- * Aba Diário de uma viagem real: cada dia é uma folha pautada de caderno (o mais recente
- * primeiro), com as memórias escritas uma abaixo da outra; cada memória abre a página dela.
+ * Aba Diário de uma viagem real: cada dia é uma folha pautada de caderno (em ordem de data, com
+ * uma fileira de dias no topo para pular até cada um), com as memórias escritas uma abaixo da outra; cada memória abre a página dela.
  */
 export function TripJournal({ tripId, startDate, endDate }: TripJournalProps) {
   const auth = useAuth()
@@ -216,6 +218,23 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
         </div>
       </div>
 
+      <JournalDayNav
+        startDate={startDate}
+        endDate={endDate}
+        counts={new Map(groups.map((group) => [group.day, group.entries.length]))}
+        canWrite={isMember}
+        onJump={(day) => {
+          const position = groups.findIndex((group) => group.day === day)
+          // A folha precisa existir antes de rolar até ela.
+          if (position >= visibleDays) {
+            flushSync(() => {
+              setVisibleDays(position + 1)
+            })
+          }
+          scrollToDay(day)
+        }}
+      />
+
       <div className="stagger space-y-10">
         {groups.length === 0 ? (
           <div className="border-t border-foreground/15 pt-6">
@@ -258,7 +277,11 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
                 />
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                   <div>
-                    <h3 id={headingId} className="text-2xl leading-tight font-normal sm:text-3xl">
+                    <h3
+                      id={headingId}
+                      tabIndex={-1}
+                      className="scroll-mt-32 text-2xl leading-tight font-normal outline-none sm:text-3xl lg:scroll-mt-20"
+                    >
                       {formatDayHeading(group.day, group.number)}
                     </h3>
                     {/* Traço de caneta: enfeite. */}
@@ -316,7 +339,7 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
               setVisibleDays((value) => value + JOURNAL_DAYS_PAGE)
             }}
           >
-            Ver dias anteriores
+            Ver mais dias
             <span className="sr-only"> ({String(hiddenDays)} dias a mais)</span>
           </Button>
         ) : null}
@@ -338,4 +361,13 @@ function TripJournalContent({ client, userId, tripId, startDate, endDate }: Cont
       ) : null}
     </div>
   )
+}
+
+/** Rola até a folha do dia (suave, salvo "reduzir movimento") e põe o foco no título dela. */
+function scrollToDay(day: string) {
+  const heading = document.getElementById(`diario-dia-${day}`)
+  if (!heading) return
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  heading.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  heading.focus({ preventScroll: true })
 }

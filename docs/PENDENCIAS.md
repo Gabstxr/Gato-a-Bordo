@@ -466,7 +466,7 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
   - Ao salvar com erro, a tela rola suavemente até o primeiro campo com erro (centralizado, fora da barra fixa) e o foca. Vale para Roteiro, Lugar, Diário e Viagem (`scrollToFirstError`, com `shouldFocusError: false`). O formulário de despesa ficou como estava, porque tem tratamento próprio para o erro de grupo.
   - Escolher um lugar salvo com o título vazio põe o nome do lugar no título. Enquanto a pessoa não editar, trocar ou tirar o lugar acompanha; um título digitado nunca é trocado.
   - Diário em grade de cartões com resumo e página própria para cada memória: feito em 29/11/2026 (ver `docs/design-system.md`, "Diário"). Só a capa de cada memória é assinada na grade; a página assina todas as fotos. O mosaico de 4 fotos com "+N" saiu. Conferido no navegador com o Supabase local (memórias de teste criadas lá).
-  - Ficou para depois: datas do Diário limitadas à viagem. Não feitos: lugar como primeiro campo e título montado com tipo e hora (preferimos o título primeiro e só o nome do lugar como sugestão). Os campos continuam marcados com "(opcional)" em vez de `*` nos obrigatórios.
+  - Datas do Diário limitadas à viagem: feito em 01/12/2026 (item 4.22). Não feitos: lugar como primeiro campo e título montado com tipo e hora (preferimos o título primeiro e só o nome do lugar como sugestão). Os campos continuam marcados com "(opcional)" em vez de `*` nos obrigatórios.
 - **Lugares:** painel no topo com "N de M lugares visitados", barra de progresso, "Adicionar lugar" e os filtros. Cada lugar virou um cartão, com o marcador de visitado (44px) à esquerda, nome e categoria no meio e as ações à direita. Os grupos têm título serifado com a contagem ao lado.
 - Evidência: `npm test` com 1892 testes passando (123 arquivos); `tsc -b` e `oxlint` sem erros. A migration foi aplicada só no Supabase local (`supabase migration up`), e o fluxo foi conferido no navegador contra ele.
 - **Migration aplicada no projeto ligado em 29/11/2026** (`npx supabase db push --remote`, só `20261207000001` pendente no `--dry-run`). Conferido com `supabase db query --remote --read-only`: a coluna `kind_label` e o check `itinerary_items_kind_label_valid` existem. O frontend já pode ser publicado.
@@ -499,4 +499,12 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 - Pedido do produto. As fotos da colagem do Diário não levam mais à página da memória: cada polaroide abre um carrossel ali mesmo (`JournalPhotoDialog` reescrito: foto deslizando, miniaturas, setas, teclado e gesto de deslizar). As fotos fora da colagem só são assinadas quando o carrossel abre. A página da memória usa o mesmo carrossel.
 - Animações em todo o site, todas desligadas com "reduzir movimento": entrada de páginas e abas, listas em cascata, cartões que sobem no hover, barras que crescem, gatos flutuando, diálogos com "pulo" e botões que afundam. Detalhe em `docs/design-system.md`, "Movimento".
 - Testes novos em `trip-journal.test.tsx`: abrir o carrossel pela colagem sem trocar de página, miniaturas, deslizar e assinatura das fotos fora da colagem.
+- Não conferido no navegador.
+
+### 4.22 Diário por datas e só nos dias da viagem (01/12/2026)
+
+- Pedido do produto: o Diário fica em ordem de data (Dia 1 primeiro) e só aceita memórias nos dias da viagem.
+- Banco: migration `20261208000001_journal_day_in_trip.sql` troca a janela de ±1 ano por `start_date..end_date` (mesmo erro `journal_day_out_of_window`, conferido no INSERT e quando o dia muda). Aplicada no projeto ligado em 01/12/2026 (`supabase db push --remote`), antes do frontend.
+- Frontend: fileira de dias `JournalDayNav` no topo (pula até a folha ou abre "Escrever neste dia"), dia do formulário como lista só com os dias da viagem (`journalDayOptions`), folhas em ordem crescente com "Ver mais dias". Detalhe em `docs/design-system.md`.
+- Testes: `supabase/tests/journal.test.ts` (dias fora da viagem recusados), `journal-form-schema.test.ts`, `journal-screen.test.tsx`, `group-journal.test.ts` e `trip-journal.test.tsx` (fileira de dias).
 - Não conferido no navegador.

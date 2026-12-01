@@ -216,12 +216,17 @@ describe('JournalScreen: nova entrada', () => {
     expect(api.routes().filter((route) => route.startsWith('POST'))).toEqual([])
   })
 
-  it('o dia vem de ?dia= e o campo limita a janela da viagem', async () => {
+  it('o dia vem de ?dia= e a lista só tem os dias da viagem', async () => {
     renderScreen(backend().fetch, { search: '?dia=2026-11-18' })
     const day = await screen.findByLabelText('Dia')
     expect(day).toHaveValue('2026-11-18')
-    expect(day).toHaveAttribute('min', '2025-11-16')
-    expect(day).toHaveAttribute('max', '2027-11-18')
+    const options = within(day).getAllByRole('option')
+    expect(options.map((option) => option.getAttribute('value'))).toEqual([
+      '2026-11-16',
+      '2026-11-17',
+      '2026-11-18',
+    ])
+    expect(options[0]).toHaveTextContent(/^Dia 1 · /)
   })
 
   it('contador de caracteres do texto', async () => {
@@ -306,7 +311,7 @@ describe('JournalScreen: reenvio e falhas', () => {
     renderScreen(api.fetch)
     await fillBody(user)
     await user.click(screen.getByRole('button', { name: 'Guardar no diário' }))
-    expect(await screen.findByText(/até 1 ano antes/)).toBeInTheDocument()
+    expect(await screen.findByText('Escolha um dia da viagem.')).toBeInTheDocument()
   })
 })
 

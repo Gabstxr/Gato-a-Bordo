@@ -129,12 +129,17 @@ function backend({ role = 'editor', entries = ENTRIES, onList, extra }: Options 
 }
 
 /** Abre `path` (relativo à viagem): `diario` é a grade, `diario/:id` a página da memória. */
-function renderPage(fetch: typeof globalThis.fetch, path = 'diario', state?: unknown) {
+function renderPage(
+  fetch: typeof globalThis.fetch,
+  path = 'diario',
+  state?: unknown,
+  trip: Trip = TRIP,
+) {
   const router = createMemoryRouter(
     [
       {
         path: 'viagens/:tripId',
-        element: <Outlet context={{ trip: TRIP, isExample: false }} />,
+        element: <Outlet context={{ trip, isExample: false }} />,
         children: [
           { path: 'diario', element: <TripJournalPage /> },
           { path: 'diario/nova', element: <p>Nova memória</p> },
@@ -173,13 +178,13 @@ afterEach(() => {
 })
 
 describe('Diário: grade', () => {
-  it('mostra o carregando e depois os dias do mais recente ao mais antigo, com "Dia N"', async () => {
+  it('mostra o carregando e depois os dias em ordem de data, com "Dia N"', async () => {
     renderPage(backend().fetch)
     expect(screen.getByText('Carregando o diário…')).toBeInTheDocument()
 
     await screen.findByRole('heading', { level: 3, name: /Dia 2/ })
     const days = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
-    expect(days).toEqual(['Dia 2 · ter., 17 de nov.', 'Dia 1 · seg., 16 de nov.'])
+    expect(days).toEqual(['Dia 1 · seg., 16 de nov.', 'Dia 2 · ter., 17 de nov.'])
   })
 
   it('cada dia é uma folha pautada, com as memórias na ordem em que foram escritas', async () => {
@@ -382,17 +387,48 @@ describe('Diário: grade', () => {
     expect(screen.getByRole('article', { name: 'Memória Alfama' })).toBeInTheDocument()
   })
 
-  it('só mostra 10 dias por vez, com "Ver dias anteriores"', async () => {
+  it('só mostra 10 dias por vez, com "Ver mais dias"', async () => {
     const user = userEvent.setup()
     const many = Array.from({ length: 12 }, (_, index) =>
       row({ id: `d${String(index)}`, day: `2026-11-${String(index + 1).padStart(2, '0')}` }),
     )
     renderPage(backend({ entries: many }).fetch)
-    await screen.findByRole('heading', { level: 3, name: /12 de nov/ })
+    await screen.findByRole('heading', { level: 3, name: /1 de nov/ })
     expect(screen.getAllByRole('article')).toHaveLength(10)
-    await user.click(screen.getByRole('button', { name: /Ver dias anteriores/ }))
+    await user.click(screen.getByRole('button', { name: /Ver mais dias/ }))
     expect(screen.getAllByRole('article')).toHaveLength(12)
-    expect(screen.queryByRole('button', { name: /Ver dias anteriores/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Ver mais dias/ })).toBeNull()
+  })
+
+  it('a fileira de dias leva à folha de um dia com memórias, mesmo escondida', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    // Viagem de 12 dias, uma memória por dia: o Dia 12 começa escondido.
+    const many = Array.from({ length: 12 }, (_, index) =>
+      row({ id: `d${String(index)}`, day: `2026-11-${String(index + 1).padStart(2, '0')}` }),
+    )
+    renderPage(backend({ entries: many }).fetch, 'diario', undefined, {
+      ...TRIP,
+      startDate: '2026-11-01',
+      endDate: '2026-11-12',
+    })
+    const nav = await screen.findByRole('navigation', { name: 'Dias da viagem no diário' })
+    await user.click(within(nav).getByRole('button', { name: /Dia 12.*1 memória/ }))
+    const heading = screen.getByRole('heading', { level: 3, name: /Dia 12/ })
+    expect(heading).toHaveFocus()
+    expect(scrollIntoView).toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('na fileira, um dia sem memória leva a escrever nele', async () => {
+    renderPage(backend().fetch)
+    const nav = await screen.findByRole('navigation', { name: 'Dias da viagem no diário' })
+    expect(within(nav).getByRole('link', { name: /Dia 3.*escrever neste dia/ })).toHaveAttribute(
+      'href',
+      `/viagens/${TRIP_ID}/diario/nova?dia=2026-11-18`,
+    )
   })
 })
 

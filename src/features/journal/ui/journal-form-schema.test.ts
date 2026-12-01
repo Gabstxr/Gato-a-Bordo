@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  journalDayOptions,
   createJournalFormSchema,
   defaultJournalDay,
   emptyJournalValues,
@@ -52,8 +53,12 @@ describe('createJournalFormSchema', () => {
   it('o dia precisa estar na janela, inclusive nas pontas', () => {
     expect(schema.safeParse({ day: WINDOW.min, title: '', body: 'x' }).success).toBe(true)
     expect(schema.safeParse({ day: WINDOW.max, title: '', body: 'x' }).success).toBe(true)
-    expect(messages({ day: '2025-11-15', title: '', body: 'x' })[0]).toMatch(/1 ano/)
-    expect(messages({ day: '2027-11-19', title: '', body: 'x' })[0]).toMatch(/1 ano/)
+    expect(messages({ day: '2025-11-15', title: '', body: 'x' })[0]).toBe(
+      'Escolha um dia da viagem.',
+    )
+    expect(messages({ day: '2027-11-19', title: '', body: 'x' })[0]).toBe(
+      'Escolha um dia da viagem.',
+    )
   })
 
   it('dia vazio ou impossível', () => {
@@ -109,5 +114,23 @@ describe('defaultJournalDay', () => {
 
   it('valores iniciais vazios', () => {
     expect(emptyJournalValues('2026-11-17')).toEqual({ day: '2026-11-17', title: '', body: '' })
+  })
+})
+
+describe('journalDayOptions', () => {
+  it('um dia por dia da viagem, com o número', () => {
+    const options = journalDayOptions({ min: '2026-11-16', max: '2026-11-18' })
+    expect(options.map((option) => option.day)).toEqual(['2026-11-16', '2026-11-17', '2026-11-18'])
+    expect(options[2]?.label).toMatch(/^Dia 3 · /)
+  })
+
+  it('na edição, o dia gravado fora das datas continua na lista, em ordem', () => {
+    const options = journalDayOptions({ min: '2026-11-16', max: '2026-11-17' }, '2026-11-20')
+    expect(options.map((option) => option.day)).toEqual(['2026-11-16', '2026-11-17', '2026-11-20'])
+    expect(options[2]?.label).toMatch(/\(fora das datas\)$/)
+  })
+
+  it('sem datas válidas, sem opções (o formulário usa o campo de data)', () => {
+    expect(journalDayOptions(null)).toEqual([])
   })
 })

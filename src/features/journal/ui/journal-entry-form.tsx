@@ -7,6 +7,7 @@ import { FormAlert } from '@/components/form-alert'
 import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { imagesFromClipboard } from '@/lib/clipboard-images'
@@ -14,6 +15,7 @@ import { scrollToFirstError } from '@/lib/scroll-to-error'
 
 import {
   createJournalFormSchema,
+  journalDayOptions,
   JOURNAL_BODY_MAX,
   JOURNAL_TITLE_MAX,
   type JournalDayWindow,
@@ -64,6 +66,7 @@ export function JournalEntryForm({
 }: JournalEntryFormProps) {
   const savedDay = editing ? initialValues.day : undefined
   const schema = useMemo(() => createJournalFormSchema(dayWindow, savedDay), [dayWindow, savedDay])
+  const dayOptions = useMemo(() => journalDayOptions(dayWindow, savedDay), [dayWindow, savedDay])
   const [formError, setFormError] = useState<string | null>(null)
   const [removedPaths, setRemovedPaths] = useState<string[]>([])
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
@@ -151,21 +154,22 @@ export function JournalEntryForm({
       <FormField
         id="diario-dia"
         label="Dia"
-        hint={
-          dayWindow
-            ? 'Qualquer dia da viagem, ou até um ano antes e depois dela.'
-            : 'O dia a que a memória pertence.'
-        }
+        hint={dayWindow ? 'Só os dias da viagem.' : 'O dia a que a memória pertence.'}
         error={errors.day?.message}
       >
-        {(field) => (
-          <Input
-            {...field}
-            {...register('day')}
-            type="date"
-            {...(dayWindow ? { min: dayWindow.min, max: dayWindow.max } : {})}
-          />
-        )}
+        {(field) =>
+          dayOptions.length > 0 ? (
+            <NativeSelect {...field} {...register('day')}>
+              {dayOptions.map((option) => (
+                <option key={option.day} value={option.day}>
+                  {option.label}
+                </option>
+              ))}
+            </NativeSelect>
+          ) : (
+            <Input {...field} {...register('day')} type="date" />
+          )
+        }
       </FormField>
 
       <FormField id="diario-titulo" label="Título" optional error={errors.title?.message}>

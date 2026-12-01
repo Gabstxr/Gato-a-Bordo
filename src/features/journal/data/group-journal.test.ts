@@ -35,7 +35,7 @@ describe('tripDayNumber', () => {
 })
 
 describe('groupJournalByDay', () => {
-  it('dias do mais recente ao mais antigo, com o número do dia da viagem', () => {
+  it('dias em ordem de data (Dia 1 primeiro), com o número do dia da viagem', () => {
     const groups = groupJournalByDay(
       [
         entry({ id: 'a', day: '2026-11-16' }),
@@ -47,10 +47,10 @@ describe('groupJournalByDay', () => {
       '2026-11-18',
     )
     expect(groups.map((group) => [group.day, group.number])).toEqual([
-      ['2026-12-01', null],
-      ['2026-11-18', 3],
-      ['2026-11-17', 2],
       ['2026-11-16', 1],
+      ['2026-11-17', 2],
+      ['2026-11-18', 3],
+      ['2026-12-01', null],
     ])
   })
 

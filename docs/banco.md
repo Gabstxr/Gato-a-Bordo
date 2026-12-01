@@ -67,7 +67,7 @@ Decisão 2.1 (LGPD), item 1.10 de `docs/PENDENCIAS.md`. Migration aplicada no pr
 
 ## Diário (`supabase/migrations/20261129000001_journal.sql`)
 
-- `journal_entries`: `day` (janela de ±1 ano da viagem, `journal_day_out_of_window`), `title` (≤ 120), `body` (1–10000), `photo_paths` (≤ 6, sempre `<trip_id>/<id>/<uuid>.<jpg|jpeg|png|webp>`), `created_by`. O `id` é gerado no cliente (criação idempotente: 23505 na pkey = já criada).
+- `journal_entries`: `day` (entre `start_date` e `end_date` da viagem ao criar ou trocar de dia, `journal_day_out_of_window`; migration `20261208000001`, antes era ±1 ano; memórias antigas fora das datas continuam e podem ser editadas sem trocar o dia), `title` (≤ 120), `body` (1–10000), `photo_paths` (≤ 6, sempre `<trip_id>/<id>/<uuid>.<jpg|jpeg|png|webp>`), `created_by`. O `id` é gerado no cliente (criação idempotente: 23505 na pkey = já criada).
 - Permissões: qualquer membro (inclusive viewer) lê e cria; só o autor membro edita; autor membro ou owner apaga. Ex-membro mantém a autoria. Até 1000 entradas por viagem (limite do PostgREST).
 - Bucket privado `trip-journal` (8 MB, jpeg/png/webp): upload só **depois** que a entrada existe e só pelo autor (evita sequestro de pasta), até 12 objetos por entrada (advisory lock por entrada); delete por autor, owner ou quem subiu (`coalesce(owner_id, owner::text)`); sem UPDATE.
 - Fluxo do cliente: insert sem fotos → upload → update de `photo_paths`. Arquivos recém-enviados só são removidos em recusa definitiva, nunca em falha de rede. Apagar: listar a pasta, apagar a linha, remover os arquivos. URLs assinadas de 1 h, renovadas pelo hook `useJournalPhotoUrls`.
