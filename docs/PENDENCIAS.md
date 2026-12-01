@@ -508,3 +508,4 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 - Frontend: fileira de dias `JournalDayNav` no topo (pula até a folha ou abre "Escrever neste dia"), dia do formulário como lista só com os dias da viagem (`journalDayOptions`), folhas em ordem crescente com "Ver mais dias". Detalhe em `docs/design-system.md`.
 - Testes: `supabase/tests/journal.test.ts` (dias fora da viagem recusados), `journal-form-schema.test.ts`, `journal-screen.test.tsx`, `group-journal.test.ts` e `trip-journal.test.tsx` (fileira de dias).
 - Não conferido no navegador.
+- Depois (01/12/2026): viagens longas. A fileira de dias esmaece as bordas, ganha setas no `sm+`, abre no dia de hoje durante a viagem e mostra o nome do mês a partir de 32 dias. `useOverflowEdges` saiu da barra de cadernos para `src/hooks/use-overflow-edges.ts`. Testes em `trip-journal.test.tsx` (meses e dia de hoje). Não conferido no navegador.

@@ -422,6 +422,38 @@ describe('Diário: grade', () => {
     vi.unstubAllGlobals()
   })
 
+  it('viagem longa: a fileira mostra os meses e marca o dia de hoje', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 3, 12))
+    try {
+      renderPage(
+        backend({ entries: [row({ id: 'n1', day: '2026-11-20' })] }).fetch,
+        'diario',
+        undefined,
+        {
+          ...TRIP,
+          startDate: '2026-11-20',
+          endDate: '2026-12-25',
+        },
+      )
+      const nav = await screen.findByRole('navigation', { name: 'Dias da viagem no diário' })
+      expect(within(nav).getByText('novembro')).toBeInTheDocument()
+      expect(within(nav).getByText('dezembro')).toBeInTheDocument()
+      const today = within(nav).getByRole('link', { current: 'date' })
+      expect(today).toHaveTextContent(/Dia 14\s*hoje/)
+      expect(today).toHaveAttribute('href', `/viagens/${TRIP_ID}/diario/nova?dia=2026-12-03`)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('viagem curta: sem nomes de mês nem dia de hoje fora das datas', async () => {
+    renderPage(backend().fetch)
+    const nav = await screen.findByRole('navigation', { name: 'Dias da viagem no diário' })
+    expect(within(nav).queryByText('novembro')).toBeNull()
+    expect(within(nav).queryByText('hoje')).toBeNull()
+  })
+
   it('na fileira, um dia sem memória leva a escrever nele', async () => {
     renderPage(backend().fetch)
     const nav = await screen.findByRole('navigation', { name: 'Dias da viagem no diário' })
