@@ -391,6 +391,8 @@ describe('TripOverviewPage: dica', () => {
     })
     const tip = await screen.findByRole('complementary', { name: 'Dica' })
     expect(tip).toHaveTextContent(/9 dias ainda não têm nada planejado, a começar pelo Dia 2 · /)
+    // A data termina em "jul." e a frase não ganha um segundo ponto.
+    expect(tip).not.toHaveTextContent('..')
     expect(within(tip).getByRole('link', { name: 'Planejar no roteiro' })).toHaveAttribute(
       'href',
       `/viagens/${TRIP_ID}/roteiro#dia-2027-07-02`,

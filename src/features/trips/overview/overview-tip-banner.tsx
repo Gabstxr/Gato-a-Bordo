@@ -12,6 +12,11 @@ function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many
 }
 
+/** Fecha a frase com ponto, sem dobrar o de uma abreviação no fim ("12 de dez."). */
+function endSentence(text: string): string {
+  return text.endsWith('.') ? text : `${text}.`
+}
+
 function describeTip(tip: OverviewTip): TipView {
   switch (tip.kind) {
     case 'empty-day':
@@ -19,7 +24,9 @@ function describeTip(tip: OverviewTip): TipView {
         text:
           tip.count === 1
             ? `${formatDayHeading(tip.day, tip.number)} ainda não tem nada planejado.`
-            : `${String(tip.count)} dias ainda não têm nada planejado, a começar pelo ${formatDayHeading(tip.day, tip.number)}.`,
+            : endSentence(
+                `${String(tip.count)} dias ainda não têm nada planejado, a começar pelo ${formatDayHeading(tip.day, tip.number)}`,
+              ),
         action: 'Planejar no roteiro',
         to: { pathname: 'roteiro', hash: `dia-${tip.day}` },
       }
