@@ -45,6 +45,8 @@ function actions() {
   return {
     signIn: vi.fn(async (): Promise<SignInResult> => ({ ok: true })),
     signUp: vi.fn(async (): Promise<SignUpResult> => ({ ok: true, needsEmailConfirmation: true })),
+    signInWithGoogle: vi.fn(async (): Promise<AuthActionResult> => ({ ok: true })),
+    callbackError: null,
     signOut: vi.fn(async () => true),
     requestPasswordReset: vi.fn(async (): Promise<AuthActionResult> => ({ ok: true })),
     changePassword: vi.fn(async (): Promise<AuthActionResult> => ({ ok: true })),

@@ -45,3 +45,41 @@ export function translateAuthError(error: AuthErrorLike): string {
   }
   return GENERIC_AUTH_ERROR
 }
+
+/** Erro da volta de um login externo (Google) ou de um link do e-mail. */
+export interface CallbackErrorLike extends AuthErrorLike {
+  /** `error` e `error_code` que o Supabase devolve na URL (`AuthImplicitGrantRedirectError`). */
+  details?: { error?: string | undefined; code?: string | undefined } | null | undefined
+}
+
+export const GENERIC_CALLBACK_ERROR = 'Não deu para concluir a entrada. Tente de novo.'
+
+const CALLBACK_EXPIRED = 'A entrada demorou demais e expirou. Tente de novo.'
+const PROVIDER_OFF = 'A entrada com o Google não está disponível agora. Use e-mail e senha.'
+
+const CALLBACK_BY_CODE: Record<string, string> = {
+  access_denied: 'Você cancelou a entrada com o Google.',
+  bad_oauth_state: CALLBACK_EXPIRED,
+  bad_oauth_callback: CALLBACK_EXPIRED,
+  flow_state_expired: CALLBACK_EXPIRED,
+  flow_state_not_found: CALLBACK_EXPIRED,
+  bad_code_verifier: CALLBACK_EXPIRED,
+  otp_expired: 'Este link expirou ou já foi usado. Entre com seu e-mail e senha.',
+  provider_disabled: PROVIDER_OFF,
+  oauth_provider_not_supported: PROVIDER_OFF,
+  user_banned: 'Esta conta está bloqueada.',
+}
+
+/**
+ * Traduz o erro da volta do Google (ou de um link do e-mail) para pt-BR. Procura o código em
+ * `details` (vindo da URL) e no próprio erro; sem tradução, mensagem genérica.
+ */
+export function translateCallbackError(error: CallbackErrorLike): string {
+  const codes = [error.details?.code, error.details?.error, error.code]
+  for (const code of codes) {
+    if (!code) continue
+    const translated = CALLBACK_BY_CODE[code] ?? BY_CODE[code]
+    if (translated) return translated
+  }
+  return GENERIC_CALLBACK_ERROR
+}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 
 import { clearPendingInvite } from '@/features/members/pending-invite'
 import { reportError } from '@/lib/report-error'
+import { getSafeRedirect, REDIRECT_PARAM } from '@/lib/safe-redirect'
 import { supabase, type TripbookClient } from '@/lib/supabase'
 
 import {
@@ -16,7 +17,7 @@ import {
   type SignUpInput,
   type SignUpResult,
 } from './auth-context'
-import { GENERIC_AUTH_ERROR, translateAuthError } from './auth-errors'
+import { GENERIC_AUTH_ERROR, translateAuthError, translateCallbackError } from './auth-errors'
 
 type AuthProviderProps = {
   children: ReactNode
@@ -24,10 +25,53 @@ type AuthProviderProps = {
   client?: TripbookClient | null
 }
 
+/** Parâmetros que o Supabase põe na URL de volta (query ou hash) num login externo. */
+const CALLBACK_PARAMS = ['error', 'error_code', 'error_description', 'code', 'sb_flow_id']
+
+function hasCallbackParams(params: URLSearchParams): boolean {
+  return CALLBACK_PARAMS.some((name) => params.has(name))
+}
+
+/**
+ * Se a URL atual é uma volta do Google (ou de link do e-mail) que falhou, tira os parâmetros
+ * dela (para o erro não voltar ao recarregar) e retorna `true`. Mesmo jeito do supabase-js ao
+ * limpar o `code`: `replaceState` mantendo o `state` do router.
+ */
+function consumeFailedCallbackUrl(): boolean {
+  const url = new URL(window.location.href)
+  // Só a volta do Google (sempre em /entrar). Link de senha com `code` recusado fica com a
+  // própria /redefinir-senha. O router não vê o `replaceState`: `useSearchParams` ainda traz os
+  // parâmetros antigos, então nenhuma página deve ler `error`/`code` depois daqui.
+  if (url.pathname !== '/entrar') return false
+  const hash = new URLSearchParams(url.hash.slice(1))
+  const inSearch = hasCallbackParams(url.searchParams)
+  const inHash = hasCallbackParams(hash)
+  if (!inSearch && !inHash) return false
+  for (const name of CALLBACK_PARAMS) {
+    url.searchParams.delete(name)
+    hash.delete(name)
+  }
+  url.hash = inHash ? hash.toString() : url.hash
+  window.history.replaceState(window.history.state, '', url.toString())
+  return true
+}
+
 function stateFor(client: TripbookClient, session: Session | null): AuthState {
   return session
     ? { status: 'signed-in', client, session, user: session.user }
     : { status: 'signed-out', client, session: null, user: null }
+}
+
+/** Só o código da nossa função: um 502 do caminho não diz se a conta foi ou não excluída. */
+async function isSubscriptionNotCanceled(response: Response): Promise<boolean> {
+  if (response.status !== 502) return false
+  const body: unknown = await response.json().catch(() => null)
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'error' in body &&
+    body.error === 'subscription_not_canceled'
+  )
 }
 
 /** Mantém a sessão do Supabase Auth e expõe entrar, criar conta e sair. */
@@ -39,6 +83,26 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
   )
 
   const [recovering, setRecovering] = useState(false)
+  const [callbackError, setCallbackError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!client) return
+    let active = true
+    // O cliente troca sozinho o `code` da volta do Google por sessão (`detectSessionInUrl`, PKCE).
+    // Aqui só aparece o que deu errado nessa volta: `initialize` devolve o erro já guardado.
+    void client.auth
+      .initialize()
+      .then(({ error }) => {
+        if (!active || !error || !consumeFailedCallbackUrl()) return
+        setCallbackError(translateCallbackError(error))
+      })
+      .catch((error: unknown) => {
+        reportError(error, 'auth:initialize')
+      })
+    return () => {
+      active = false
+    }
+  }, [client])
 
   useEffect(() => {
     if (!client) return
@@ -64,6 +128,7 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
   const signIn = useCallback(
     async ({ email, password }: SignInInput): Promise<SignInResult> => {
       if (!client) return { ok: false, message: GENERIC_AUTH_ERROR }
+      setCallbackError(null)
       try {
         const { error } = await client.auth.signInWithPassword({ email, password })
         return error ? { ok: false, message: translateAuthError(error) } : { ok: true }
@@ -78,6 +143,7 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
   const signUp = useCallback(
     async ({ email, password, displayName }: SignUpInput): Promise<SignUpResult> => {
       if (!client) return { ok: false, message: GENERIC_AUTH_ERROR }
+      setCallbackError(null)
       try {
         const { data, error } = await client.auth.signUp({
           email,
@@ -93,6 +159,32 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
         return { ok: true, needsEmailConfirmation: data.session === null }
       } catch (error) {
         reportError(error, 'auth:sign-up')
+        return { ok: false, message: GENERIC_AUTH_ERROR }
+      }
+    },
+    [client],
+  )
+
+  const signInWithGoogle = useCallback(
+    async (rawDestination: string | null): Promise<AuthActionResult> => {
+      if (!client) return { ok: false, message: GENERIC_AUTH_ERROR }
+      setCallbackError(null)
+      // O convite pendente fica no localStorage e sobrevive à ida ao Google; o `para` vai na URL
+      // de volta (validado de novo ao chegar).
+      const destination = getSafeRedirect(rawDestination, '')
+      const query = destination ? `?${REDIRECT_PARAM}=${encodeURIComponent(destination)}` : ''
+      try {
+        const { error } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: `${window.location.origin}/entrar${query}` },
+        })
+        if (error) {
+          reportError(error, 'auth:google')
+          return { ok: false, message: GENERIC_AUTH_ERROR }
+        }
+        return { ok: true }
+      } catch (error) {
+        reportError(error, 'auth:google')
         return { ok: false, message: GENERIC_AUTH_ERROR }
       }
     },
@@ -201,6 +293,13 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
             return { ok: false, message: 'Sua sessão expirou. Entre de novo e tente outra vez.' }
           }
           reportError(error, 'auth:delete-account')
+          if (context instanceof Response && (await isSubscriptionNotCanceled(context))) {
+            return {
+              ok: false,
+              message:
+                'Não conseguimos cancelar sua assinatura agora, então a conta não foi excluída. Tente de novo em alguns minutos.',
+            }
+          }
           return { ok: false, message: GENERIC_AUTH_ERROR }
         }
       } catch (error) {
@@ -225,6 +324,8 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
       ...state,
       signIn,
       signUp,
+      signInWithGoogle,
+      callbackError,
       signOut,
       requestPasswordReset,
       changePassword,
@@ -236,6 +337,8 @@ export function AuthProvider({ children, client = supabase }: AuthProviderProps)
       state,
       signIn,
       signUp,
+      signInWithGoogle,
+      callbackError,
       signOut,
       requestPasswordReset,
       changePassword,

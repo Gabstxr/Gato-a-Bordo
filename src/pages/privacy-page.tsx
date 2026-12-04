@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { PageContainer } from '@/components/layout/page-container'
+import { googleSignInEnabled } from '@/features/auth/google-enabled'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 
 /** E-mail público para pedidos sobre dados pessoais (acesso, correção, exclusão). */
@@ -125,6 +126,12 @@ export function PrivacyPage() {
             <li>
               <strong>Netlify:</strong> entrega as páginas do site.
             </li>
+            {googleSignInEnabled() ? (
+              <li>
+                <strong>Google (login):</strong> se você escolher entrar com o Google, ele confirma
+                quem você é e nos passa seu nome e seu e-mail. Não recebemos sua senha do Google.
+              </li>
+            ) : null}
             <li>
               <strong>Google Maps:</strong> quando você busca um lugar, o texto da busca vai para o
               Google, que devolve as sugestões e o mapa.

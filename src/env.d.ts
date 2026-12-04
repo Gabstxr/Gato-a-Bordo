@@ -9,6 +9,10 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_MAPS_API_KEY?: string
   /** Access Key pública do Unsplash. Ausente = a busca de capa não aparece. */
   readonly VITE_UNSPLASH_ACCESS_KEY?: string
+  /** `true` mostra o login com o Google. Ausente = escondido. */
+  readonly VITE_GOOGLE_SIGN_IN?: string
+  /** Endereço da Central de cobrança para este app. Ausente = planos escondidos. */
+  readonly VITE_BILLING_URL?: string
 }
 
 interface ImportMeta {

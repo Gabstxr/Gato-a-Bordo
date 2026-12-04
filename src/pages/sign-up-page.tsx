@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AuthPageLayout } from '@/features/auth/auth-page-layout'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
+import { GoogleSignIn } from '@/features/auth/google-sign-in'
 import { SignUpForm } from '@/features/auth/sign-up-form'
 import { useAuth } from '@/features/auth/use-auth'
 import { resolvePostAuthDestination } from '@/features/members/pending-invite'
@@ -101,7 +102,16 @@ export function SignUpPage() {
           <Skeleton className="mt-5 h-12 w-full" />
         </div>
       ) : (
-        <SignUpForm onSubmit={auth.signUp} onNeedsConfirmation={setPendingEmail} />
+        <>
+          <GoogleSignIn
+            label="Continuar com o Google"
+            onSignIn={() => auth.signInWithGoogle(rawDestination)}
+            callbackError={auth.callbackError}
+          />
+          <div className="mt-5">
+            <SignUpForm onSubmit={auth.signUp} onNeedsConfirmation={setPendingEmail} />
+          </div>
+        </>
       )}
     </AuthPageLayout>
   )

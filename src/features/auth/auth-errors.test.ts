@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { GENERIC_AUTH_ERROR, translateAuthError } from './auth-errors'
+import {
+  GENERIC_AUTH_ERROR,
+  GENERIC_CALLBACK_ERROR,
+  translateAuthError,
+  translateCallbackError,
+} from './auth-errors'
 
 describe('translateAuthError', () => {
   it('traduz pelo código do erro', () => {
@@ -23,5 +28,28 @@ describe('translateAuthError', () => {
     })
     expect(result).toBe(GENERIC_AUTH_ERROR)
     expect(result).not.toMatch(/supabase|fetch/i)
+  })
+})
+
+describe('translateCallbackError', () => {
+  it('traduz o cancelamento e os códigos da volta do Google', () => {
+    expect(translateCallbackError({ details: { error: 'access_denied' } })).toBe(
+      'Você cancelou a entrada com o Google.',
+    )
+    expect(translateCallbackError({ code: 'bad_code_verifier' })).toMatch(/expirou/)
+    expect(translateCallbackError({ details: { code: 'provider_disabled' } })).toMatch(
+      /não está disponível/,
+    )
+    expect(translateCallbackError({ details: { code: 'signup_disabled' } })).toMatch(
+      /cadastro de novas contas/,
+    )
+  })
+
+  it('sem código conhecido, mensagem genérica sem detalhes técnicos', () => {
+    const result = translateCallbackError({
+      message: 'Unable to exchange external code: 4/0Ab...',
+      details: { error: 'server_error', code: 'unexpected_failure' },
+    })
+    expect(result).toBe(GENERIC_CALLBACK_ERROR)
   })
 })

@@ -4,6 +4,7 @@ import { PageContainer } from '@/components/layout/page-container'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AuthPageLayout } from '@/features/auth/auth-page-layout'
 import { BackendNotConfigured } from '@/features/auth/backend-not-configured'
+import { GoogleSignIn } from '@/features/auth/google-sign-in'
 import { SignInForm } from '@/features/auth/sign-in-form'
 import { useAuth } from '@/features/auth/use-auth'
 import { resolvePostAuthDestination } from '@/features/members/pending-invite'
@@ -60,7 +61,14 @@ export function SignInPage() {
         </div>
       ) : (
         <>
-          <SignInForm onSubmit={auth.signIn} />
+          <GoogleSignIn
+            label="Entrar com o Google"
+            onSignIn={() => auth.signInWithGoogle(rawDestination)}
+            callbackError={auth.callbackError}
+          />
+          <div className="mt-5">
+            <SignInForm onSubmit={auth.signIn} />
+          </div>
           <p className="mt-3 text-sm">
             <Link
               to="/esqueci-senha"

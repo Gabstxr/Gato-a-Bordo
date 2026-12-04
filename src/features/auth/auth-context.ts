@@ -36,6 +36,16 @@ export interface SignUpInput extends SignInInput {
 export type AuthContextValue = AuthState & {
   signIn: (input: SignInInput) => Promise<SignInResult>
   signUp: (input: SignUpInput) => Promise<SignUpResult>
+  /**
+   * Leva ao login do Google (OAuth com PKCE). Na volta, o cliente troca o `code` por sessão em
+   * `/entrar`, com o `para` repassado. Só retorna se não deu para sair do app.
+   */
+  signInWithGoogle: (rawDestination: string | null) => Promise<AuthActionResult>
+  /**
+   * Erro traduzido da volta do Google (ou de um link do e-mail) que não virou sessão: cancelado,
+   * expirado ou troca do `code` recusada. Some ao tentar entrar de novo.
+   */
+  callbackError: string | null
   /** Encerra a sessão. Retorna `false` se o servidor recusou. */
   signOut: () => Promise<boolean>
   /** Envia o e-mail de "esqueci a senha" com link para `/redefinir-senha`. */

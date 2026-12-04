@@ -20,6 +20,16 @@ Regras do app que valem para várias telas. Visual e componentes: [design-system
 
 - `signOut` e o evento `SIGNED_OUT` (sessão expirada, logout em outra aba) limpam o convite pendente (`clearPendingInvite`); `INITIAL_SESSION` sem sessão não limpa.
 
+## Entrar com o Google
+
+- **Escondido por enquanto (04/12/2026):** o botão, o separador e o trecho da política de privacidade só aparecem com `VITE_GOOGLE_SIGN_IN=true` (`google-enabled.ts`). Ligue depois da configuração do item 1.13 de `docs/PENDENCIAS.md`.
+- **Onde:** `GoogleSignIn` (`src/features/auth/google-sign-in.tsx`) fica acima do formulário em Entrar ("Entrar com o Google") e Criar conta ("Continuar com o Google"), com o separador "ou com e-mail". Segue o padrão visual do Google: logo "G" oficial, fundo branco e borda `#747775` no claro, fundo `#131314` e borda `#8E918F` no escuro, pílula de 48px. As cores fixas são exigência da marca, exceção à regra de cores por token. Ao clicar, vira "Abrindo o Google…" e fica desativado; volta ao normal se o navegador restaurar a página da memória (`pageshow` com `persisted`).
+- **Ida:** `signInWithGoogle(rawDestination)` no `AuthProvider` chama `signInWithOAuth({ provider: 'google', options: { redirectTo } })`. A volta é sempre `/entrar`, com `?para=` quando a página tinha um válido (`getSafeRedirect` antes de ir, sem `para` se for inseguro, e de novo ao chegar).
+- **Volta:** o cliente (`flowType: 'pkce'`, `detectSessionInUrl` padrão) troca o `code` por sessão sozinho e emite `SIGNED_IN`; `/entrar` logado redireciona por `resolvePostAuthDestination`. O convite pendente fica no `localStorage` e sobrevive à ida ao Google (só `SIGNED_OUT` e `signOut` limpam).
+- **Erro na volta:** o `AuthProvider` lê o resultado de `client.auth.initialize()`. Se deu erro, a página é `/entrar` (a volta do Google; link de senha recusado fica com `/redefinir-senha`) e a URL tem parâmetros de volta (`error`, `error_code`, `error_description`, `code`, `sb_flow_id`, na query ou no hash), tira esses parâmetros da URL (`replaceState`, como o supabase-js faz com o `code`) e expõe `callbackError`, traduzido por `translateCallbackError` (`auth-errors.ts`): cancelado (`access_denied`), expirado (`bad_oauth_state`, `flow_state_*`, `bad_code_verifier`…), provedor desligado e os códigos do `translateAuthError`; o resto vira "Não deu para concluir a entrada. Tente de novo.". Entrar e Criar conta mostram o erro num `FormAlert`; ele some ao tentar entrar de novo.
+- **Perfil:** o trigger `handle_new_user` já usa `full_name`/`name` do Google para o `display_name`. O `avatar_url` não é preenchido (decisão 2.8: sem avatar por enquanto).
+- **Configuração (Google Cloud e Supabase):** `docs/PENDENCIAS.md`, item 1.13. Testes em `google-sign-in.test.tsx` e `auth-errors.test.ts`.
+
 ## Senha
 
 - **Esqueci a senha:** `/esqueci-senha` chama `resetPasswordForEmail` com `redirectTo` para `/redefinir-senha`. A resposta é sempre "Se existir uma conta…", sem revelar quem tem conta. Com PKCE, o link só funciona no navegador em que o pedido foi feito.
