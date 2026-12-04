@@ -1,12 +1,14 @@
 import type { Ref } from 'react'
 import { useFormContext } from 'react-hook-form'
 
+import { FormField } from '@/components/form-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { HouseholdView, MemberView } from '@/features/finance/data/finance-api'
 import { formatCents } from '@/lib/money'
 
 import {
+  EXTRA_PEOPLE_MAX_LENGTH,
   jointHasNoDebt,
   type ExpenseFormRaw,
   type ExpenseRules,
@@ -179,6 +181,26 @@ export function ParticipantsFieldset({
           )
         })}
       </ul>
+
+      {mode === 'equal' ? (
+        <FormField
+          id="despesa-fora-do-app"
+          label="Pessoas fora do app"
+          hint="Quem viaja com vocês sem conta no app. Cada pessoa conta na divisão, mas a parte delas fica com quem pagou."
+          error={errors.extraPeople?.message}
+        >
+          {(control) => (
+            <Input
+              {...control}
+              {...register('extraPeople')}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={EXTRA_PEOPLE_MAX_LENGTH}
+              className="w-24"
+            />
+          )}
+        </FormField>
+      ) : null}
 
       {groupError ? (
         <p

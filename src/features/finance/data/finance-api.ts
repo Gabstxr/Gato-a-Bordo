@@ -118,7 +118,7 @@ export interface FinanceSnapshot extends HouseholdsSnapshot {
 }
 
 export const EXPENSE_SELECT =
-  'id,paid_by,paid_by_household_id,amount_cents,description,category,spent_on,split_mode,created_at,updated_at,created_by,updated_by,expense_splits(user_id,amount_cents,shares)'
+  'id,paid_by,paid_by_household_id,amount_cents,description,category,spent_on,split_mode,extra_people,created_at,updated_at,created_by,updated_by,expense_splits(user_id,amount_cents,shares)'
 
 const COUNT_EXACT = { count: 'exact' } as const
 
@@ -222,6 +222,7 @@ export async function fetchFinanceSnapshot(
       category: isExpenseCategory(row.category) ? row.category : 'outros',
       spentOn: row.spent_on,
       splitMode: row.split_mode,
+      extraPeople: row.extra_people,
       sharesPerUser:
         row.split_mode === 'by_share'
           ? Object.fromEntries(
@@ -274,6 +275,8 @@ export interface ExpenseInput {
   splitMode: SplitMode
   /** Saída de `buildExpenseSplitsPayload` do motor. */
   splits: readonly ExpenseSplitPayloadItem[]
+  /** Pessoas fora do app (só na divisão igual; 0 nos outros modos). */
+  extraPeople: number
 }
 
 export interface SettlementInput {
@@ -349,6 +352,7 @@ export function createExpense(
       p_split_mode: input.splitMode,
       p_splits: [...input.splits],
       p_paid_by_household_id: input.paidByHouseholdId ?? undefined,
+      p_extra_people: input.extraPeople,
     }),
   )
 }
@@ -372,6 +376,7 @@ export function updateExpense(
       // null = pessoa. O tipo gerado do parâmetro não aceita null, então ele é omitido do JSON
       // (undefined); o default da RPC é null e o update grava null: efeito idêntico.
       p_paid_by_household_id: input.paidByHouseholdId ?? undefined,
+      p_extra_people: input.extraPeople,
     }),
   )
 }

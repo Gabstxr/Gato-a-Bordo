@@ -14,6 +14,7 @@ function balance(userId: string, balanceCents: number): PersonBalance {
     userId,
     paidCents: 0,
     owedCents: 0,
+    outsideCents: 0,
     settlementsReceivedCents: 0,
     settlementsPaidCents: 0,
     balanceCents,

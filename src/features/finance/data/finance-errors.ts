@@ -36,6 +36,7 @@ const SERVER_CODES = [
   'settlement_already_confirmed',
   'expense_already_saved',
   'expense_id_conflict',
+  'invalid_extra_people',
 ] as const
 
 type ServerCode = (typeof SERVER_CODES)[number]
@@ -89,6 +90,8 @@ const CODE_MESSAGES: Record<Exclude<FinanceErrorKey, 'unknown'>, string> = {
   split_user_not_member: 'Alguém da divisão saiu da viagem. Atualize a página e divida de novo.',
   split_sum_mismatch: 'A soma das partes não é igual ao valor total. Confira a divisão.',
   split_not_equal: 'Na divisão igual, as partes só podem mudar 1 centavo. Divida de novo.',
+  invalid_extra_people:
+    'Pessoas fora do app: use um número de 0 a 50, e só na divisão igual. Confira e tente de novo.',
   household_full: 'Este casal já tem duas pessoas. Tire uma antes de pôr outra.',
   invalid_paid_at: 'Escolha uma data até 1 ano antes ou depois da viagem.',
   expense_splits_inconsistent: 'A soma das partes não bate com o valor. Confira a divisão.',

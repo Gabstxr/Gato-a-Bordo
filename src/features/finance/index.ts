@@ -1,6 +1,12 @@
-export { computeBalancesFromStored, splitPaid, type StoredBalanceInput } from './balances'
+export {
+  computeBalancesFromStored,
+  outsideShareCents,
+  splitPaid,
+  type StoredBalanceInput,
+} from './balances'
 export {
   MAX_CENTS,
+  MAX_EXTRA_PEOPLE,
   MAX_SHARES,
   MAX_SPLITS,
   checkNonNegativeCents,
@@ -23,5 +29,5 @@ export {
   suggestHouseholdSettlements,
   suggestSettlements,
 } from './settlements'
-export { buildExpenseSplitsPayload, splitExpense } from './split'
+export { buildExpenseSplitsPayload, splitExpense, validExtraPeople } from './split'
 export type * from './types'

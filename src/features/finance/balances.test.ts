@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeBalancesFromStored } from './balances'
+import { computeBalancesFromStored, outsideShareCents } from './balances'
 import { MAX_CENTS, MAX_SPLITS } from './cents'
 import { splitExpense } from './split'
 import { computeBalancesByResplit, ctxOf, household, person, unwrap } from './test-helpers'
@@ -75,6 +75,7 @@ describe('computeBalancesByResplit (helper de teste: divide e calcula)', () => {
         userId: 'a',
         paidCents: 1000,
         owedCents: 500,
+        outsideCents: 0,
         settlementsReceivedCents: 200,
         settlementsPaidCents: 0,
         balanceCents: 300,
@@ -83,6 +84,7 @@ describe('computeBalancesByResplit (helper de teste: divide e calcula)', () => {
         userId: 'b',
         paidCents: 0,
         owedCents: 500,
+        outsideCents: 0,
         settlementsReceivedCents: 0,
         settlementsPaidCents: 200,
         balanceCents: -300,
@@ -558,5 +560,173 @@ describe('computeBalancesFromStored', () => {
         error: { type: 'settlement_overflow', index: 0 },
       })
     })
+  })
+})
+
+describe('computeBalancesFromStored: pessoas fora do app', () => {
+  function stored(overrides: Partial<StoredExpense> = {}): StoredExpense {
+    return {
+      id: 'e1',
+      paidBy: 'a',
+      paidByHouseholdId: null,
+      amountCents: 30000,
+      shares: [
+        { userId: 'a', amountCents: 10000 },
+        { userId: 'b', amountCents: 10000 },
+      ],
+      extraPeople: 1,
+      ...overrides,
+    }
+  }
+
+  function run(expenses: StoredExpense[], households: ReadonlyMap<string, string> = none) {
+    return computeBalancesFromStored({ expenses, settlements: [], members, households })
+  }
+
+  it('R$ 300 pagos por A entre A, B e 1 de fora: a parte de fora fica com A (A +100, B −100)', () => {
+    const result = unwrap(run([stored()]))
+    expect(result).toEqual([
+      {
+        userId: 'a',
+        paidCents: 30000,
+        owedCents: 10000,
+        outsideCents: 10000,
+        settlementsReceivedCents: 0,
+        settlementsPaidCents: 0,
+        balanceCents: 10000,
+      },
+      {
+        userId: 'b',
+        paidCents: 0,
+        owedCents: 10000,
+        outsideCents: 0,
+        settlementsReceivedCents: 0,
+        settlementsPaidCents: 0,
+        balanceCents: -10000,
+      },
+      {
+        userId: 'c',
+        paidCents: 0,
+        owedCents: 0,
+        outsideCents: 0,
+        settlementsReceivedCents: 0,
+        settlementsPaidCents: 0,
+        balanceCents: 0,
+      },
+    ])
+    expect(result.reduce((sum, b) => sum + b.balanceCents, 0)).toBe(0)
+  })
+
+  it('quem pagou sem participar banca a parte de fora: B e C devem só as próprias partes', () => {
+    const result = unwrap(
+      run([
+        stored({
+          shares: [
+            { userId: 'b', amountCents: 10000 },
+            { userId: 'c', amountCents: 10000 },
+          ],
+        }),
+      ]),
+    )
+    expect(result.map((b) => [b.userId, b.balanceCents, b.outsideCents])).toEqual([
+      ['a', 20000, 10000],
+      ['b', -10000, 0],
+      ['c', -10000, 0],
+    ])
+  })
+
+  it('conta conjunta: a parte de fora é dividida entre o núcleo como o valor pago', () => {
+    const households = new Map([
+      ['a', 'H'],
+      ['b', 'H'],
+    ])
+    // 30001 entre A, C e 1 de fora: 10001, 10000; fora 10000. Núcleo H (A, B) paga.
+    const result = unwrap(
+      run(
+        [
+          stored({
+            amountCents: 30001,
+            paidByHouseholdId: 'H',
+            shares: [
+              { userId: 'a', amountCents: 10001 },
+              { userId: 'c', amountCents: 10000 },
+            ],
+          }),
+        ],
+        households,
+      ),
+    )
+    expect(result.map((b) => [b.userId, b.paidCents, b.outsideCents, b.balanceCents])).toEqual([
+      ['a', 15001, 5000, 0],
+      ['b', 15000, 5000, 10000],
+      ['c', 0, 0, -10000],
+    ])
+    expect(result.reduce((sum, b) => sum + b.balanceCents, 0)).toBe(0)
+  })
+
+  it('total menor que o número de pessoas: partes somam o total, parte de fora zero', () => {
+    const result = unwrap(
+      run([
+        stored({
+          amountCents: 2,
+          shares: [
+            { userId: 'a', amountCents: 1 },
+            { userId: 'b', amountCents: 1 },
+          ],
+        }),
+      ]),
+    )
+    expect(result.map((b) => b.outsideCents)).toEqual([0, 0, 0])
+    expect(result.map((b) => b.balanceCents)).toEqual([1, -1, 0])
+  })
+
+  it('acerto confirmado zera a dívida de quem participou', () => {
+    const result = unwrap(
+      computeBalancesFromStored({
+        expenses: [stored()],
+        settlements: [{ id: 's1', fromUserId: 'b', toUserId: 'a', amountCents: 10000 }],
+        members,
+        households: none,
+      }),
+    )
+    expect(result.map((b) => b.balanceCents)).toEqual([0, 0, 0])
+  })
+
+  it('soma das partes maior que o total: amount_mismatch', () => {
+    expect(run([stored({ amountCents: 15000 })])).toEqual({
+      ok: false,
+      error: { type: 'amount_mismatch', expenseId: 'e1', expectedCents: 15000, actualCents: 20000 },
+    })
+  })
+
+  it('sem pessoas de fora, soma menor que o total continua amount_mismatch', () => {
+    for (const extraPeople of [0, undefined]) {
+      const expense: StoredExpense = { ...stored(), extraPeople }
+      expect(run([expense])).toMatchObject({ ok: false, error: { type: 'amount_mismatch' } })
+    }
+  })
+
+  it('contagem inválida: invalid_extra_people', () => {
+    for (const extraPeople of [-1, 2.5, 51]) {
+      expect(run([stored({ extraPeople })])).toEqual({
+        ok: false,
+        error: { type: 'invalid_extra_people', expenseId: 'e1', value: extraPeople },
+      })
+    }
+  })
+
+  it('outsideShareCents: total menos a soma das partes', () => {
+    expect(outsideShareCents(stored())).toBe(10000)
+    expect(outsideShareCents(stored({ extraPeople: 0, amountCents: 20000 }))).toBe(0)
+  })
+
+  it('dividir pelo motor e calcular dá o mesmo resultado (resplit)', () => {
+    const expense: Expense = {
+      ...equal('e1', 'a', 30000, ['a', 'b']),
+      splitMode: 'equal',
+      participants: [person('a'), person('b')],
+      extraPeople: 1,
+    }
+    expect(balancesOf([expense])).toEqual({ a: 10000, b: -10000, c: 0 })
   })
 })

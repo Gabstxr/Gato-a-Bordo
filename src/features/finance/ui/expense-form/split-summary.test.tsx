@@ -17,6 +17,7 @@ function raw(amount: string): ExpenseFormRaw {
     paidByHouseholdId: '',
     splitMode: 'by_amount',
     participants: { [A]: { included: true, amount, shares: '1' } },
+    extraPeople: '0',
   }
 }
 

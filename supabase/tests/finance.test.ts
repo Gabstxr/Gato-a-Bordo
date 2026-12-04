@@ -581,7 +581,7 @@ describe('update_expense', () => {
     // Sem duas conexões no PGlite, a ordem é conferida no código-fonte da função. Comentários
     // são removidos e espaços normalizados; aliases de tabela não importam (`\w+`).
     const src = await functionSource(
-      'public.update_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid)',
+      'public.update_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid, integer)',
     )
     const join = src.search(/join public\.trip_members \w+ on \w+\.trip_id = \w+\.trip_id/)
     const notFound = src.indexOf("message = 'expense_not_found'")
@@ -611,7 +611,7 @@ describe('update_expense', () => {
 
   it('create_expense trava a linha do autor em trip_members (FOR SHARE) ao checar o papel', async () => {
     const src = await functionSource(
-      'public.create_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid, uuid)',
+      'public.create_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid, uuid, integer)',
     )
     const memberLock = src.search(
       /from public\.trip_members \w+ where [^;]*\.user_id = v_uid [^;]*\.role in \('owner', 'editor'\) for share;/,
@@ -1510,7 +1510,7 @@ describe('funções e RLS do módulo financeiro', () => {
         where p.oid in (
           'private.assert_expense_consistent(uuid)'::regprocedure,
           'private.parse_expense_splits(jsonb)'::regprocedure,
-          'private.validate_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb)'::regprocedure,
+          'private.validate_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, integer)'::regprocedure,
           'public.expenses_check_splits_deferred()'::regprocedure,
           'public.trip_members_guard_role_change()'::regprocedure,
           'public.trip_members_prevent_finance_orphans()'::regprocedure,

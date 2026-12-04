@@ -42,6 +42,12 @@ function paidByLabel(
   return expense.paidBy === meId ? 'você' : memberName(members, expense.paidBy)
 }
 
+/** Complemento da linha de detalhe: pessoas fora do app na divisão (vazio sem elas). */
+function outsideLabel(extraPeople: number): string {
+  if (extraPeople === 0) return ''
+  return ` · +${String(extraPeople)} fora do app`
+}
+
 function groupByDay(expenses: readonly ExpenseView[]): { day: string; items: ExpenseView[] }[] {
   const groups: { day: string; items: ExpenseView[] }[] = []
   for (const expense of expenses) {
@@ -113,7 +119,8 @@ export function ExpensesSection({
                       {formatCents(expense.amountCents, currency)}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {EXPENSE_CATEGORY_LABELS[expense.category]} · pago por{' '}
+                      {EXPENSE_CATEGORY_LABELS[expense.category]}
+                      {outsideLabel(expense.extraPeople ?? 0)} · pago por{' '}
                       {paidByLabel(expense, members, households, meId)}
                     </p>
                     {myShare ? (

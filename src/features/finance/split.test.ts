@@ -553,3 +553,77 @@ describe('buildExpenseSplitsPayload (contrato de p_splits das RPCs)', () => {
     expect(asJson).toEqual(payload)
   })
 })
+
+describe('splitExpense: equal com pessoas fora do app', () => {
+  const withExtra = (amountCents: number, ids: string[], extraPeople: number): EqualExpense => ({
+    ...equal(amountCents, ids),
+    extraPeople,
+  })
+
+  it('R$ 300 entre A, B e 1 pessoa de fora: só A e B saem nas partes, R$ 100 cada', () => {
+    expect(amounts(withExtra(30000, ['a', 'b'], 1))).toEqual([
+      ['a', 10000],
+      ['b', 10000],
+    ])
+  })
+
+  it('o resto de centavos vai primeiro para os membros (por id), depois para as cotas de fora', () => {
+    // 100 entre 3: 34, 33 e 33 para a pessoa de fora.
+    expect(amounts(withExtra(100, ['a', 'b'], 1))).toEqual([
+      ['a', 34],
+      ['b', 33],
+    ])
+    // 101 entre 2 + 2: 26, 25; fora 50 (25 + 25).
+    expect(amounts(withExtra(101, ['b', 'a'], 2))).toEqual([
+      ['a', 26],
+      ['b', 25],
+    ])
+  })
+
+  it('total menor que o número de pessoas: a parte de fora pode ser zero', () => {
+    expect(amounts(withExtra(2, ['a', 'b'], 1))).toEqual([
+      ['a', 1],
+      ['b', 1],
+    ])
+  })
+
+  it('todas as cotas (membros e de fora) diferem no máximo 1 centavo, como o banco exige', () => {
+    for (const [total, extra] of [
+      [1, 50],
+      [9999, 7],
+      [10 ** 12, 50],
+      [12345, 3],
+    ] as const) {
+      const parts = unwrap(splitExpense(withExtra(total, ['a', 'b', 'c'], extra), ABC))
+      const sum = parts.reduce((acc, p) => acc + p.amountCents, 0)
+      const people = parts.length + extra
+      const q = Math.floor(total / people)
+      for (const p of parts) expect([q, q + 1]).toContain(p.amountCents)
+      const outside = total - sum
+      expect(outside).toBeGreaterThanOrEqual(extra * q)
+      expect(outside).toBeLessThanOrEqual(extra * (q + 1))
+    }
+  })
+
+  it('sem extraPeople (ou 0) o resultado é o mesmo de antes', () => {
+    expect(amounts(withExtra(10000, ['a', 'b', 'c'], 0))).toEqual(
+      amounts(equal(10000, ['a', 'b', 'c'])),
+    )
+  })
+
+  it('contagem inválida: invalid_extra_people', () => {
+    for (const extraPeople of [-1, 1.5, 51, Number.NaN]) {
+      expect(splitExpense(withExtra(300, ['a'], extraPeople), ABC)).toEqual({
+        ok: false,
+        error: { type: 'invalid_extra_people', expenseId: 'e1', value: extraPeople },
+      })
+    }
+  })
+
+  it('o payload da RPC só leva as partes dos membros', () => {
+    expect(unwrap(buildExpenseSplitsPayload(withExtra(30000, ['a', 'b'], 1), ABC))).toEqual([
+      { user_id: 'a', amount_cents: 10000 },
+      { user_id: 'b', amount_cents: 10000 },
+    ])
+  })
+})

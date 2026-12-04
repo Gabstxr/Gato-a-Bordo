@@ -32,6 +32,7 @@ const STABLE_MESSAGES: readonly FinanceErrorKey[] = [
   'too_many_settlements_by_user',
   'currency_locked',
   'too_many_households',
+  'invalid_extra_people',
 ]
 
 describe('parseFinanceError', () => {

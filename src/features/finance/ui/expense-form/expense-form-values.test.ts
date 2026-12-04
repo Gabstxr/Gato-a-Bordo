@@ -83,6 +83,34 @@ describe('valuesFromExpense', () => {
     }
   })
 
+  it('equal com pessoas fora do app: preenche a contagem e a redivisão reproduz as partes', () => {
+    const stored = [
+      { userId: A, amountCents: 7500 },
+      { userId: B, amountCents: 7500 },
+    ]
+    const values = valuesFromExpense(
+      expense({ amountCents: 30000, shares: stored, extraPeople: 2 }),
+      members,
+    )
+    expect(values.extraPeople).toBe('2')
+    const result = splitExpense(
+      {
+        id: 'e1',
+        paidBy: C,
+        amountCents: 30000,
+        splitMode: 'equal',
+        participants: [A, B].map((userId) => ({ kind: 'person', userId })),
+        extraPeople: 2,
+      },
+      { members: [A, B, C], households: new Map() },
+    )
+    expect(result.ok && result.value.map((part) => part.amountCents)).toEqual([7500, 7500])
+  })
+
+  it('despesa sem contagem gravada vira "0"', () => {
+    expect(valuesFromExpense(expense({}), members).extraPeople).toBe('0')
+  })
+
   it('by_share: usa as cotas gravadas e 1 para quem não tem', () => {
     const values = valuesFromExpense(
       expense({
@@ -107,6 +135,7 @@ describe('normalizeExpenseRaw', () => {
     paidByHouseholdId: '',
     splitMode: 'equal',
     participants: emptyParticipants([A, B], true),
+    extraPeople: '0',
   }
 
   it('devolve os iniciais quando nada foi observado', () => {

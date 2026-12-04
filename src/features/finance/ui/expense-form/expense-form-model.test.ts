@@ -6,6 +6,7 @@ import {
   defaultSpentOn,
   emptyParticipants,
   jointHasNoDebt,
+  parseExtraPeople,
   previewSplit,
 } from './expense-form-model'
 import { createExpenseFormSchema } from './expense-form-schema'
@@ -40,6 +41,7 @@ function raw(overrides: Partial<ExpenseFormRaw> = {}): ExpenseFormRaw {
     paidByHouseholdId: '',
     splitMode: 'equal',
     participants: emptyParticipants([A, B, C], true),
+    extraPeople: '0',
     ...overrides,
   }
 }
@@ -200,6 +202,8 @@ describe('prévia', () => {
         { userId: B, amountCents: 10000 },
         { userId: C, amountCents: 10000 },
       ],
+      extraPeople: 0,
+      outsideCents: 0,
     })
   })
 
@@ -230,6 +234,70 @@ describe('prévia', () => {
     expect(amountDifference(raw({ splitMode: 'by_amount', participants }), rules.ctx)).toBe(18000)
     participants[B] = { included: true, amount: '200,00', shares: '1' }
     expect(amountDifference(raw({ splitMode: 'by_amount', participants }), rules.ctx)).toBe(-2000)
+  })
+})
+
+describe('pessoas fora do app', () => {
+  it('parseExtraPeople: vazio é 0; inteiro de 0 a 50; o resto é inválido', () => {
+    expect(parseExtraPeople('')).toBe(0)
+    expect(parseExtraPeople(' 3 ')).toBe(3)
+    expect(parseExtraPeople('50')).toBe(50)
+    for (const value of ['51', '-1', '1,5', 'a', '100']) expect(parseExtraPeople(value)).toBeNull()
+  })
+
+  it('prévia: R$ 300 entre A, B, C e 1 de fora dá R$ 75 cada; a parte de fora soma R$ 75', () => {
+    const preview = previewSplit(raw({ extraPeople: '1' }), rules)
+    expect(preview).toEqual({
+      kind: 'ok',
+      parts: [
+        { userId: A, amountCents: 7500 },
+        { userId: B, amountCents: 7500 },
+        { userId: C, amountCents: 7500 },
+      ],
+      extraPeople: 1,
+      outsideCents: 7500,
+    })
+  })
+
+  it('schema: envia a contagem só na divisão igual', () => {
+    const equal = createExpenseFormSchema(rules).safeParse(raw({ extraPeople: '2' }))
+    expect(equal.success && equal.data.extraPeople).toBe(2)
+    expect(equal.success && equal.data.splits.map((s) => s.amount_cents)).toEqual([
+      6000, 6000, 6000,
+    ])
+
+    const participants = emptyParticipants([A, B, C], true)
+    const byShare = createExpenseFormSchema(rules).safeParse(
+      raw({ splitMode: 'by_share', participants, extraPeople: '2' }),
+    )
+    expect(byShare.success && byShare.data.extraPeople).toBe(0)
+  })
+
+  it('schema: contagem inválida aponta para o campo', () => {
+    const result = createExpenseFormSchema(rules).safeParse(raw({ extraPeople: '99' }))
+    expect(result.success).toBe(false)
+    if (result.success) return
+    expect(result.error.issues).toEqual([
+      expect.objectContaining({
+        path: ['extraPeople'],
+        message: 'Use um número inteiro de 0 a 50.',
+      }),
+    ])
+  })
+
+  it('conta conjunta: a parte de fora fica com o núcleo, então ainda não há dívida entre eles', () => {
+    const r = raw({
+      paidBy: A,
+      paidByHouseholdId: COUPLE,
+      amount: '300,00',
+      participants: {
+        ...emptyParticipants([A, B, C], false),
+        [A]: { included: true, amount: '', shares: '1' },
+        [B]: { included: true, amount: '', shares: '1' },
+      },
+      extraPeople: '1',
+    })
+    expect(jointHasNoDebt(r, rules.ctx, previewSplit(r, rules))).toBe(true)
   })
 })
 

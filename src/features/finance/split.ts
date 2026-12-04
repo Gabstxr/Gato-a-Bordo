@@ -2,6 +2,7 @@ import {
   checkNonNegativeCents,
   checkPositiveCents,
   compareIds,
+  MAX_EXTRA_PEOPLE,
   MAX_SHARES,
   MAX_SPLITS,
 } from './cents'
@@ -120,14 +121,47 @@ function distribute(
   return ok(largestRemainder(expense.amountCents, expanded.value))
 }
 
+/** `extraPeople` válido (inteiro de 0 a `MAX_EXTRA_PEOPLE`; ausente = 0) ou `null`. */
+export function validExtraPeople(value: number | undefined): number | null {
+  const extra = value ?? 0
+  return Number.isInteger(extra) && extra >= 0 && extra <= MAX_EXTRA_PEOPLE ? extra : null
+}
+
+/** Marcador das cotas de pessoas de fora no `largestRemainder`; nunca é id de membro. */
+const OUTSIDE = ''
+
+/**
+ * Divisão igual. Pessoas fora do app (`extraPeople`) contam uma cota cada, depois dos membros:
+ * no desempate do resto de centavos, os membros recebem primeiro. Só as partes dos membros
+ * saem no resultado; a parte de fora é o total menos a soma delas.
+ */
 function splitEqual(expense: EqualExpense, ctx: TripContext): Result<SplitPart[], SplitError> {
-  const result = distribute(
-    expense,
+  const extra = validExtraPeople(expense.extraPeople)
+  if (extra === null) {
+    return err({
+      type: 'invalid_extra_people',
+      expenseId: expense.id,
+      value: expense.extraPeople ?? 0,
+    })
+  }
+  if (expense.participants.length === 0) {
+    return err({ type: 'empty_participants', expenseId: expense.id })
+  }
+  const expanded = expandParticipants(
+    expense.id,
     expense.participants.map((ref) => ({ ref, weight: 1 })),
     ctx,
   )
-  if (!result.ok) return result
-  return ok(result.value.map(({ userId, amountCents }) => ({ userId, amountCents })))
+  if (!expanded.ok) return expanded
+  const tooManyError = tooMany(expense.id, expanded.value.length)
+  if (tooManyError) return err(tooManyError)
+  const outside = Array.from({ length: extra }, () => ({ userId: OUTSIDE, weight: 1 }))
+  const parts = largestRemainder(expense.amountCents, [...expanded.value, ...outside])
+  return ok(
+    parts
+      .slice(0, expanded.value.length)
+      .map(({ userId, amountCents }) => ({ userId, amountCents })),
+  )
 }
 
 function splitByShare(expense: ByShareExpense, ctx: TripContext): Result<SplitPart[], SplitError> {

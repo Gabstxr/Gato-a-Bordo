@@ -20,6 +20,9 @@
 // create_expense aceita p_expense_id (opcional, migration 20261203000001): id gerado no cliente
 // e reenviado em toda tentativa; o reenvio igual devolve o mesmo id sem duplicar, o diferente
 // dá expense_already_saved, e id de outra viagem ou autor dá expense_id_conflict.
+// expenses.extra_people (migration 20261209000001): pessoas fora do app na divisão igual
+// (0..50); create_expense/update_expense aceitam p_extra_people (opcional, default 0). Com
+// pessoas de fora, as partes somam até o total; a diferença fica com quem pagou.
 // settlements.confirmed_at/confirmed_by: confirmação de recebimento (sempre juntos); null =
 // pendente. O banco confirma sozinho quando quem registra é o recebedor; o cliente nunca envia.
 // Capa: cover_path (upload) e cover_url (Unsplash) são exclusivos; ao trocar de fonte, zere a
@@ -108,6 +111,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           description: string
+          extra_people: number
           id: string
           paid_by: string
           paid_by_household_id: string | null
@@ -123,6 +127,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description: string
+          extra_people?: number
           id?: string
           paid_by: string
           paid_by_household_id?: string | null
@@ -138,6 +143,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string
+          extra_people?: number
           id?: string
           paid_by?: string
           paid_by_household_id?: string | null
@@ -714,6 +720,10 @@ export type Database = {
     }
     Functions: {
       accept_trip_invite: { Args: { p_token: string }; Returns: string }
+      apply_billing_notice: {
+        Args: { p_access_until: string; p_user_id: string; p_version: number }
+        Returns: boolean
+      }
       confirm_settlement: {
         Args: { p_settlement_id: string }
         Returns: undefined
@@ -724,6 +734,7 @@ export type Database = {
           p_category: string
           p_description: string
           p_expense_id?: string
+          p_extra_people?: number
           p_paid_by: string
           p_paid_by_household_id?: string
           p_spent_on: string
@@ -771,6 +782,7 @@ export type Database = {
           p_category: string
           p_description: string
           p_expense_id: string
+          p_extra_people?: number
           p_paid_by: string
           p_paid_by_household_id?: string
           p_spent_on: string

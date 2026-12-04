@@ -369,6 +369,24 @@ describe('TripFinancePage: despesas', () => {
     expect(item).toHaveTextContent(/sua parte R\$\s*100,00/)
   })
 
+  it('despesa com pessoas fora do app: a linha mostra "+N fora do app" e a parte fica com quem pagou', async () => {
+    // R$ 300 pago por Caio entre Ana, Caio e 1 de fora: Ana −100, Caio +100.
+    const withOutside = {
+      ...DINNER,
+      extra_people: 1,
+      expense_splits: [ANA, CAIO].map((user_id) => ({
+        user_id,
+        amount_cents: 10000,
+        shares: null,
+      })),
+    }
+    renderPage(fakeFetch(routes({ expenses: [withOutside] })))
+
+    const item = await screen.findByRole('link', { name: /Jantar/ })
+    expect(item).toHaveTextContent('Alimentação · +1 fora do app · pago por Caio')
+    expect(item).toHaveTextContent(/sua parte R\$\s*100,00/)
+  })
+
   it('leitor vê a despesa sem link', async () => {
     renderPage(fakeFetch(routes({ myRole: 'viewer' })))
 

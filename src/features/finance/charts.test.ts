@@ -122,3 +122,33 @@ describe('personFlows', () => {
     expect(personFlows(balances)).toEqual([])
   })
 })
+
+describe('personFlows com pessoas fora do app', () => {
+  it('a parte de fora conta como consumo de quem pagou; a diferença bate com o saldo', () => {
+    const balances = unwrap(
+      computeBalancesFromStored({
+        members: ['a', 'b'],
+        households: new Map(),
+        expenses: [
+          {
+            id: 'e1',
+            paidBy: 'a',
+            paidByHouseholdId: null,
+            amountCents: 30000,
+            shares: [
+              { userId: 'a', amountCents: 10000 },
+              { userId: 'b', amountCents: 10000 },
+            ],
+            extraPeople: 1,
+          },
+        ],
+        settlements: [],
+      }),
+    )
+    const flows = personFlows(balances)
+    expect(flows.map((f) => [f.userId, f.paidCents, f.consumedCents, f.diffCents])).toEqual([
+      ['a', 30000, 20000, 10000],
+      ['b', 0, 10000, -10000],
+    ])
+  })
+})

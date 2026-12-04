@@ -333,7 +333,7 @@ describe('composição travada de núcleo com despesa conjunta', () => {
 })
 
 describe('assinatura das RPCs', () => {
-  it('só existe a versão nova (create com 10 parâmetros e 2 defaults; update com 9 e 1), sem sobrecarga', async () => {
+  it('só existe a versão nova (create com 11 parâmetros e 3 defaults; update com 10 e 2), sem sobrecarga', async () => {
     const rows = await superSelect(
       `select p.proname as name, p.oid::regprocedure::text as signature,
               p.pronargdefaults as defaults
@@ -346,13 +346,14 @@ describe('assinatura das RPCs', () => {
       {
         name: 'create_expense',
         signature:
-          'create_expense(uuid,uuid,bigint,text,text,date,expense_split_mode,jsonb,uuid,uuid)',
-        defaults: 2,
+          'create_expense(uuid,uuid,bigint,text,text,date,expense_split_mode,jsonb,uuid,uuid,integer)',
+        defaults: 3,
       },
       {
         name: 'update_expense',
-        signature: 'update_expense(uuid,uuid,bigint,text,text,date,expense_split_mode,jsonb,uuid)',
-        defaults: 1,
+        signature:
+          'update_expense(uuid,uuid,bigint,text,text,date,expense_split_mode,jsonb,uuid,integer)',
+        defaults: 2,
       },
     ])
   })

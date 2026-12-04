@@ -22,6 +22,7 @@ const expenseFormShape = z.object({
   paidByHouseholdId: z.string(),
   splitMode: z.enum(SPLIT_MODES),
   participants: z.record(z.string(), participantSchema),
+  extraPeople: z.string(),
 })
 
 /** Valores como o formulário os guarda (strings e booleanos). */

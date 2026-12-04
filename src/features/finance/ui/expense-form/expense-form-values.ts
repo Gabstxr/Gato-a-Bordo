@@ -28,6 +28,7 @@ export function defaultExpenseValues(options: {
     paidByHouseholdId: '',
     splitMode: 'equal',
     participants: emptyParticipants(ids, true),
+    extraPeople: '0',
   }
 }
 
@@ -41,6 +42,7 @@ export interface PartialExpenseFormRaw {
   paidByHouseholdId?: string | undefined
   splitMode?: ExpenseFormRaw['splitMode'] | undefined
   participants?: Record<string, Partial<ParticipantRaw> | undefined> | undefined
+  extraPeople?: string | undefined
 }
 
 /** Completa os valores parciais do `useWatch` com os iniciais (puro, sem mutar nada). */
@@ -66,6 +68,7 @@ export function normalizeExpenseRaw(
     paidByHouseholdId: partial.paidByHouseholdId ?? initial.paidByHouseholdId,
     splitMode: partial.splitMode ?? initial.splitMode,
     participants,
+    extraPeople: partial.extraPeople ?? initial.extraPeople,
   }
 }
 
@@ -93,6 +96,7 @@ export function valuesFromExpense(
     paidByHouseholdId: expense.paidByHouseholdId ?? '',
     splitMode: expense.splitMode,
     participants,
+    extraPeople: String(expense.extraPeople ?? 0),
   }
 }
 

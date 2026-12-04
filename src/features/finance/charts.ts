@@ -89,24 +89,29 @@ export interface PersonFlow {
   readonly userId: UserId
   /** Quanto a pessoa pagou nas despesas (conta conjunta já dividida pelo motor). */
   readonly paidCents: number
-  /** Soma das partes devidas. */
+  /** Soma das partes devidas, mais a parte de pessoas fora do app que a pessoa pagou. */
   readonly consumedCents: number
   /** pago − consumido: positivo = tem a receber das despesas, negativo = deve. Sem acertos. */
   readonly diffCents: number
 }
 
 /**
- * Pago × consumido por pessoa, a partir dos saldos do motor (`paidCents`/`owedCents`), que não
- * dependem dos acertos. Quem não pagou nem consumiu nada fica de fora; maior pagador primeiro.
+ * Pago × consumido por pessoa, a partir dos saldos do motor (`paidCents`, `owedCents` e
+ * `outsideCents`), que não dependem dos acertos. A parte de pessoas fora do app conta como
+ * consumo de quem pagou por elas, para que a diferença bata com o saldo das despesas. Quem não
+ * pagou nem consumiu nada fica de fora; maior pagador primeiro.
  */
 export function personFlows(balances: readonly PersonBalance[]): PersonFlow[] {
   return balances
     .filter((balance) => balance.paidCents > 0 || balance.owedCents > 0)
-    .map((balance) => ({
-      userId: balance.userId,
-      paidCents: balance.paidCents,
-      consumedCents: balance.owedCents,
-      diffCents: balance.paidCents - balance.owedCents,
-    }))
+    .map((balance) => {
+      const consumedCents = balance.owedCents + balance.outsideCents
+      return {
+        userId: balance.userId,
+        paidCents: balance.paidCents,
+        consumedCents,
+        diffCents: balance.paidCents - consumedCents,
+      }
+    })
     .sort((a, b) => b.paidCents - a.paidCents || a.userId.localeCompare(b.userId))
 }

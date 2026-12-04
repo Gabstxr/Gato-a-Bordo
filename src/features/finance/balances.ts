@@ -7,6 +7,7 @@ import {
 } from './cents'
 import { membersOfHousehold } from './households'
 import { err, must, ok, type Result } from './result'
+import { validExtraPeople } from './split'
 import type {
   FinanceError,
   HouseholdId,
@@ -37,6 +38,7 @@ export interface StoredBalanceInput {
 interface Totals {
   paid: bigint
   owed: bigint
+  outside: bigint
   received: bigint
   sent: bigint
 }
@@ -67,6 +69,10 @@ function validateStoredExpense(
       return { type: 'payer_not_in_household', expenseId, userId: expense.paidBy, householdId }
     }
   }
+  const extra = validExtraPeople(expense.extraPeople)
+  if (extra === null) {
+    return { type: 'invalid_extra_people', expenseId, value: expense.extraPeople ?? 0 }
+  }
   if (expense.shares.length === 0) return { type: 'empty_participants', expenseId }
   if (expense.shares.length > MAX_SPLITS) {
     return {
@@ -91,7 +97,8 @@ function validateStoredExpense(
     }
     sum += BigInt(share.amountCents)
   }
-  if (sum !== BigInt(expense.amountCents)) {
+  // Sem pessoas de fora, soma = total; com elas, a parte de fora (total − soma) não é negativa.
+  if (extra === 0 ? sum !== BigInt(expense.amountCents) : sum > BigInt(expense.amountCents)) {
     // No máximo 100 partes de 10^12: a soma cabe em Number.
     return {
       type: 'amount_mismatch',
@@ -101,6 +108,14 @@ function validateStoredExpense(
     }
   }
   return null
+}
+
+/**
+ * Parte das pessoas fora do app numa despesa gravada: total − soma das partes. Zero sem pessoas
+ * de fora. Para despesas já validadas pelo banco ou por `computeBalancesFromStored`.
+ */
+export function outsideShareCents(expense: Pick<StoredExpense, 'amountCents' | 'shares'>): number {
+  return expense.amountCents - expense.shares.reduce((sum, share) => sum + share.amountCents, 0)
 }
 
 /**
@@ -124,7 +139,10 @@ export function splitPaid(total: bigint, ids: readonly UserId[]): [UserId, bigin
  * membros atuais do núcleo (resto 1 a 1 em ordem crescente de id); as partes devidas não mudam.
  * Valida que o núcleo existe (se `knownHouseholdIds` vier) e que `paidBy` pertence a ele.
  *
- * Saldo = pago − devido + acertos pagos − acertos recebidos (positivo = a receber).
+ * Pessoas fora do app (`extraPeople`): a parte delas (total − soma das partes) fica por conta de
+ * quem pagou, em `outsideCents` (na conta conjunta, dividida entre o núcleo como o valor pago).
+ *
+ * Saldo = pago − devido − fora do app + acertos pagos − acertos recebidos (positivo = a receber).
  * Quem RECEBE um acerto já foi reembolsado (a receber diminui); quem PAGA reduz a dívida.
  * Soma de todos os saldos = 0. Resultado ordenado por id. Falha no primeiro erro de domínio.
  * Ids repetidos de despesa ou de acerto falham com `duplicate_id`.
@@ -144,7 +162,7 @@ export function computeBalancesFromStored(
   const memberIds = [...new Set(input.members)].sort(compareIds)
   const memberSet = new Set(memberIds)
   const totals = new Map<UserId, Totals>(
-    memberIds.map((id) => [id, { paid: 0n, owed: 0n, received: 0n, sent: 0n }]),
+    memberIds.map((id) => [id, { paid: 0n, owed: 0n, outside: 0n, received: 0n, sent: 0n }]),
   )
 
   const expenseIds = new Set<string>()
@@ -158,14 +176,18 @@ export function computeBalancesFromStored(
       input.knownHouseholdIds,
     )
     if (invalid) return err(invalid)
+    const outside = BigInt(outsideShareCents(expense))
     if (expense.paidByHouseholdId === null) {
-      must(totals.get(expense.paidBy), 'pagador validado sem totais').paid += BigInt(
-        expense.amountCents,
-      )
+      const payer = must(totals.get(expense.paidBy), 'pagador validado sem totais')
+      payer.paid += BigInt(expense.amountCents)
+      payer.outside += outside
     } else {
       const payers = membersOfHousehold(expense.paidByHouseholdId, memberIds, input.households)
       for (const [userId, cents] of splitPaid(BigInt(expense.amountCents), payers)) {
         must(totals.get(userId), 'membro do núcleo sem totais').paid += cents
+      }
+      for (const [userId, cents] of splitPaid(outside, payers)) {
+        must(totals.get(userId), 'membro do núcleo sem totais').outside += cents
       }
     }
     for (const share of expense.shares) {
@@ -201,14 +223,15 @@ export function computeBalancesFromStored(
   const balances: PersonBalance[] = []
   for (const userId of memberIds) {
     const t = must(totals.get(userId), 'membro sem totais')
-    const balance = t.paid - t.owed - t.received + t.sent
-    if (![t.paid, t.owed, t.received, t.sent, balance].every(isSafeBigInt)) {
+    const balance = t.paid - t.owed - t.outside - t.received + t.sent
+    if (![t.paid, t.owed, t.outside, t.received, t.sent, balance].every(isSafeBigInt)) {
       return err({ type: 'balance_overflow', userId })
     }
     balances.push({
       userId,
       paidCents: Number(t.paid),
       owedCents: Number(t.owed),
+      outsideCents: Number(t.outside),
       settlementsReceivedCents: Number(t.received),
       settlementsPaidCents: Number(t.sent),
       balanceCents: Number(balance),

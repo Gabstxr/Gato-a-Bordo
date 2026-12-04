@@ -228,7 +228,7 @@ describe('fetchFinanceSnapshot', () => {
     )
     const expenses = callTo(fetch, PATHS.expenses)
     expect(expenses.searchParams.get('select')).toBe(
-      'id,paid_by,paid_by_household_id,amount_cents,description,category,spent_on,split_mode,created_at,updated_at,created_by,updated_by,expense_splits(user_id,amount_cents,shares)',
+      'id,paid_by,paid_by_household_id,amount_cents,description,category,spent_on,split_mode,extra_people,created_at,updated_at,created_by,updated_by,expense_splits(user_id,amount_cents,shares)',
     )
     expect(expenses.searchParams.get('order')).toBe('spent_on.desc,created_at.desc')
     expect(expenses.searchParams.get('trip_id')).toBe(`eq.${TRIP_ID}`)
@@ -368,6 +368,7 @@ describe('createExpense / updateExpense', () => {
       spentOn: '2026-11-10',
       splitMode: 'by_share',
       splits: payload.value,
+      extraPeople: 0,
     }
   }
 
@@ -395,6 +396,7 @@ describe('createExpense / updateExpense', () => {
         { user_id: BIA, amount_cents: 10000, shares: 1 },
         { user_id: CAIO, amount_cents: 10000, shares: 1 },
       ],
+      p_extra_people: 0,
     })
   })
 

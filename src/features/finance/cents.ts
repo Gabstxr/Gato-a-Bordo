@@ -5,6 +5,8 @@ export const MAX_CENTS = 10 ** 12
 export const MAX_SHARES = 1000
 /** Máximo de partes (pessoas) por despesa, já depois de expandir os núcleos. */
 export const MAX_SPLITS = 100
+/** Máximo de pessoas fora do app numa despesa dividida igualmente (`expenses.extra_people`). */
+export const MAX_EXTRA_PEOPLE = 50
 
 /** Maior inteiro seguro como BigInt; definido aqui uma única vez para as somas acumuladas. */
 export const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER)

@@ -31,6 +31,11 @@ interface ExpenseBase {
 export interface EqualExpense extends ExpenseBase {
   readonly splitMode: 'equal'
   readonly participants: readonly ParticipantRef[]
+  /**
+   * Pessoas fora do app (sem conta) que também entram na divisão: cada uma conta uma cota, mas
+   * não vira parte de ninguém. Inteiro de 0 a `MAX_EXTRA_PEOPLE`; ausente = 0.
+   */
+  readonly extraPeople?: number
 }
 
 /** Valor explícito por pessoa (núcleos não se aplicam: o valor é individual). */
@@ -85,6 +90,12 @@ export interface StoredExpense {
   readonly paidByHouseholdId: HouseholdId | null
   readonly amountCents: number
   readonly shares: readonly Share[]
+  /**
+   * Pessoas fora do app na divisão igual (`expenses.extra_people`); ausente = 0. Com 0, as
+   * partes somam o total. Com mais, somam no máximo o total: a diferença é a parte das pessoas
+   * de fora, que fica por conta de quem pagou (ver `computeBalancesFromStored`).
+   */
+  readonly extraPeople?: number
 }
 
 /** Pagamento já feito entre duas pessoas. */
@@ -105,9 +116,14 @@ export interface PersonBalance {
   readonly userId: UserId
   readonly paidCents: number
   readonly owedCents: number
+  /**
+   * Parte de pessoas fora do app nas despesas que esta pessoa pagou (na conta conjunta,
+   * dividida entre o núcleo como o valor pago). Ninguém no app a reembolsa.
+   */
+  readonly outsideCents: number
   readonly settlementsReceivedCents: number
   readonly settlementsPaidCents: number
-  /** pago − devido − acertos recebidos + acertos pagos. Positivo = a receber. */
+  /** pago − devido − fora do app − acertos recebidos + acertos pagos. Positivo = a receber. */
   readonly balanceCents: number
 }
 
@@ -171,6 +187,8 @@ export type SplitError =
       readonly value: number
     }
   | { readonly type: 'overflow'; readonly expenseId: string }
+  /** `extraPeople` não é inteiro de 0 a `MAX_EXTRA_PEOPLE`. */
+  | { readonly type: 'invalid_extra_people'; readonly expenseId: string; readonly value: number }
   /** `count` é o número de pessoas DEPOIS de expandir os núcleos. */
   | {
       readonly type: 'too_many_participants'

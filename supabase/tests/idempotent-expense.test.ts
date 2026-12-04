@@ -342,7 +342,7 @@ describe('corrida com o mesmo id (fonte da função; o PGlite não tem duas cone
       await db.query<{ src: string }>(
         'select prosrc as src from pg_proc where oid = $1::regprocedure',
         [
-          'public.create_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid, uuid)',
+          'public.create_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid, uuid, integer)',
         ],
       )
     ).rows[0]
@@ -367,7 +367,7 @@ describe('privilégios', () => {
       await db.query<{ role: string; can: boolean }>(
         `select r as role,
                 has_function_privilege(r,
-                  'private.check_expense_replay(uuid, uuid, uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid)',
+                  'private.check_expense_replay(uuid, uuid, uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid, integer)',
                   'execute') as can
            from unnest(array['anon', 'authenticated']) r`,
       )
@@ -380,7 +380,7 @@ describe('privilégios', () => {
 
   it('create_expense: só authenticated executa', async () => {
     const sig =
-      'public.create_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid, uuid)'
+      'public.create_expense(uuid, uuid, bigint, text, text, date, public.expense_split_mode, jsonb, uuid, uuid, integer)'
     const rows = (
       await db.query<{ anon: boolean; auth: boolean }>(
         `select has_function_privilege('anon', $1, 'execute') as anon,

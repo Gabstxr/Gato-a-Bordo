@@ -248,6 +248,7 @@ export function toStoredExpenses(
       paidByHouseholdId: expense.paidByHouseholdId ?? null,
       amountCents: expense.amountCents,
       shares: parts.value.map(({ userId, amountCents }) => ({ userId, amountCents })),
+      extraPeople: expense.splitMode === 'equal' ? (expense.extraPeople ?? 0) : 0,
     })
   }
   return { ok: true, value: stored }

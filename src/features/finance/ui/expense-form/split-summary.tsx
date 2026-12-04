@@ -40,10 +40,14 @@ function summaryOf(
   }
   if (preview.kind === 'ok') {
     const count = preview.parts.length
-    return {
-      text: `Dividido entre ${String(count)} ${count === 1 ? 'pessoa' : 'pessoas'}.`,
-      tone: 'ok',
+    const people = `${String(count)} ${count === 1 ? 'pessoa' : 'pessoas'}`
+    if (preview.extraPeople > 0) {
+      return {
+        text: `Dividido entre ${people} e ${String(preview.extraPeople)} fora do app. A parte de fora (${formatCents(preview.outsideCents, currency)}) fica com quem pagou.`,
+        tone: 'ok',
+      }
     }
+    return { text: `Dividido entre ${people}.`, tone: 'ok' }
   }
   if (preview.kind === 'error') return { text: preview.message, tone: 'warn' }
   return { text: preview.hint, tone: 'ok' }

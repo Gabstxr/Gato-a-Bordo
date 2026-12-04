@@ -43,6 +43,7 @@ function toInput(values: ExpenseFormValues): ExpenseInput {
     spentOn: values.spentOn,
     splitMode: values.splitMode,
     splits: values.splits,
+    extraPeople: values.extraPeople,
   }
 }
 

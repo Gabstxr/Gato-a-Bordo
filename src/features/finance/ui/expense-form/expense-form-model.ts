@@ -4,6 +4,7 @@ import {
   membersOfHousehold,
   splitPaid,
   MAX_CENTS,
+  MAX_EXTRA_PEOPLE,
   MAX_SHARES,
   MAX_SPLITS,
   ok,
@@ -49,6 +50,8 @@ export interface ExpenseFormRaw {
   splitMode: SplitModeValue
   /** Por `userId`. */
   participants: Record<string, ParticipantRaw>
+  /** Pessoas fora do app na divisão igual, como digitado (vazio = 0). Ignorado nos outros modos. */
+  extraPeople: string
 }
 
 /** Erro de um campo; `path` segue a forma dos valores (ex.: `['participants', id, 'amount']`). */
@@ -66,6 +69,9 @@ export interface ExpenseRules {
 }
 
 export const SHARES_MESSAGE = `Use um número inteiro de 1 a ${String(MAX_SHARES)}.`
+/** Até 2 dígitos (0 a `MAX_EXTRA_PEOPLE`). */
+export const EXTRA_PEOPLE_MAX_LENGTH = 2
+export const EXTRA_PEOPLE_MESSAGE = `Use um número inteiro de 0 a ${String(MAX_EXTRA_PEOPLE)}.`
 export const MONEY_FORMAT_MESSAGE = 'Use só números, com vírgula para os centavos (ex.: 1.500,00).'
 
 // ---------------------------------------------------------------------------------------------
@@ -104,6 +110,15 @@ function parseShares(value: string): number | null {
   if (!/^\d{1,6}$/.test(text)) return null
   const shares = Number(text)
   return shares >= 1 && shares <= MAX_SHARES ? shares : null
+}
+
+/** Pessoas fora do app: vazio conta como zero; senão inteiro de 0 a `MAX_EXTRA_PEOPLE`. */
+export function parseExtraPeople(value: string): number | null {
+  const text = value.trim()
+  if (text === '') return 0
+  if (!/^\d{1,2}$/.test(text)) return null
+  const count = Number(text)
+  return count <= MAX_EXTRA_PEOPLE ? count : null
 }
 
 /** Valor por pessoa em "Por valor": vazio conta como zero (o banco aceita partes de zero). */
@@ -153,7 +168,11 @@ function engineExpense(
   }
 
   const participants: ParticipantRef[] = ids.map((userId) => ({ kind: 'person', userId }))
-  return { ...base, splitMode: 'equal', participants }
+  const extraPeople = parseExtraPeople(raw.extraPeople)
+  if (extraPeople === null) {
+    issues.push({ path: ['extraPeople'], message: EXTRA_PEOPLE_MESSAGE })
+  }
+  return { ...base, splitMode: 'equal', participants, extraPeople: extraPeople ?? 0 }
 }
 
 /**
@@ -213,6 +232,8 @@ export function splitErrorToIssue(error: SplitError, rules: ExpenseRules): FormI
           }
     case 'overflow':
       return { path: ['amount'], message: `O valor passa do limite de ${money(MAX_CENTS)}.` }
+    case 'invalid_extra_people':
+      return { path: ['extraPeople'], message: EXTRA_PEOPLE_MESSAGE }
     case 'too_many_participants':
       return {
         path: ['participants'],
@@ -256,8 +277,13 @@ export function jointHasNoDebt(
   if (total === null) return false
   const owners = membersOfHousehold(raw.paidByHouseholdId, ctx.members, ctx.households)
   if (owners.length === 0) return false
-  const paid = new Map(splitPaid(BigInt(total), [...owners].sort(compareIds)))
+  const sortedOwners = [...owners].sort(compareIds)
+  const paid = new Map(splitPaid(BigInt(total), sortedOwners))
   const owed = new Map(preview.parts.map((part) => [part.userId, BigInt(part.amountCents)]))
+  // A parte das pessoas de fora fica com a conta conjunta, dividida como o valor pago.
+  for (const [id, cents] of splitPaid(BigInt(preview.outsideCents), sortedOwners)) {
+    owed.set(id, (owed.get(id) ?? 0n) + cents)
+  }
   for (const id of new Set([...paid.keys(), ...owed.keys()])) {
     if ((paid.get(id) ?? 0n) !== (owed.get(id) ?? 0n)) return false
   }
@@ -272,7 +298,11 @@ export type SplitPreview =
   /** Falta algo para calcular (ex.: valor vazio). `hint` explica. */
   | { kind: 'incomplete'; hint: string }
   | { kind: 'error'; message: string }
-  | { kind: 'ok'; parts: SplitPart[] }
+  /**
+   * `extraPeople`/`outsideCents`: pessoas fora do app (só na divisão igual) e a parte delas
+   * somada (total − soma das partes); zero quando não há.
+   */
+  | { kind: 'ok'; parts: SplitPart[]; extraPeople: number; outsideCents: number }
 
 /** Em "Por valor": quanto falta (positivo) ou sobra (negativo) para fechar o total. */
 export function amountDifference(raw: ExpenseFormRaw, ctx: TripContext): number | null {
@@ -301,7 +331,14 @@ export function previewSplit(raw: ExpenseFormRaw, rules: ExpenseRules): SplitPre
   }
   const result = splitExpense(built.value, rules.ctx)
   if (!result.ok) return { kind: 'error', message: splitErrorToIssue(result.error, rules).message }
-  return { kind: 'ok', parts: result.value }
+  const extraPeople = built.value.splitMode === 'equal' ? (built.value.extraPeople ?? 0) : 0
+  const allocated = result.value.reduce((sum, part) => sum + part.amountCents, 0)
+  return {
+    kind: 'ok',
+    parts: result.value,
+    extraPeople,
+    outsideCents: built.value.amountCents - allocated,
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -320,6 +357,8 @@ export interface ParsedExpense {
   splitMode: SplitModeValue
   /** Saída de `buildExpenseSplitsPayload` (o `p_splits` da RPC). */
   splits: ExpenseSplitPayloadItem[]
+  /** Pessoas fora do app (`p_extra_people`); 0 fora da divisão igual. */
+  extraPeople: number
 }
 
 function validateDate(raw: ExpenseFormRaw, rules: ExpenseRules): FormIssue | null {
@@ -374,6 +413,7 @@ export function validateExpenseForm(
   }
 
   let splits: ExpenseSplitPayloadItem[] = []
+  let extraPeople = 0
   const built = buildEngineExpense(raw, rules.ctx, expenseId)
   if (!built.ok) {
     issues.push(...built.error)
@@ -381,6 +421,7 @@ export function validateExpenseForm(
     issues.push({ path: ['participants'], message: 'Escolha ao menos uma pessoa para dividir.' })
   } else {
     const payload = buildExpenseSplitsPayload(built.value, rules.ctx)
+    if (built.value.splitMode === 'equal') extraPeople = built.value.extraPeople ?? 0
     if (payload.ok) splits = payload.value
     else if (rules.ctx.members.includes(raw.paidBy)) {
       issues.push(splitErrorToIssue(payload.error, rules))
@@ -399,6 +440,7 @@ export function validateExpenseForm(
       paidByHouseholdId: raw.paidByHouseholdId === '' ? null : raw.paidByHouseholdId,
       splitMode: raw.splitMode,
       splits,
+      extraPeople,
     },
   }
 }

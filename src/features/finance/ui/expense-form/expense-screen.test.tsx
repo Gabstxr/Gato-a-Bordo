@@ -206,9 +206,57 @@ describe('ExpenseScreen: nova despesa', () => {
         { user_id: BETO, amount_cents: 10000 },
         { user_id: CAIO, amount_cents: 10000 },
       ],
+      p_extra_people: 0,
     })
     // replace: o formulário não fica no histórico
     expect(router.state.historyAction).toBe('REPLACE')
+  })
+
+  it('pessoas fora do app: entram na prévia e vão em p_extra_people; a parte delas não é enviada', async () => {
+    const user = userEvent.setup()
+    const { fetch, router } = renderScreen([
+      ...financeRoutes('owner'),
+      { method: 'POST', path: '/rest/v1/rpc/create_expense', respond: { status: 200, body: 'e9' } },
+    ])
+    await fillBasics(user)
+    const extra = screen.getByLabelText('Pessoas fora do app')
+    await user.clear(extra)
+    await user.type(extra, '1')
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          /^Dividido entre 3 pessoas e 1 fora do app\. A parte de fora \(R\$\s75,00\) fica com quem pagou\.$/,
+        ),
+      ).toBeInTheDocument()
+    })
+    await user.click(screen.getByRole('button', { name: 'Registrar despesa' }))
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(LIST_PATH)
+    })
+    const body = rpcBody(fetch, 'create_expense')
+    expect(body).toMatchObject({ p_amount_cents: 30000, p_split_mode: 'equal', p_extra_people: 1 })
+    expect(body).toHaveProperty('p_splits', [
+      expect.objectContaining({ amount_cents: 7500 }),
+      expect.objectContaining({ amount_cents: 7500 }),
+      expect.objectContaining({ amount_cents: 7500 }),
+    ])
+  })
+
+  it('pessoas fora do app: número inválido mostra o erro no campo e não chama a RPC', async () => {
+    const user = userEvent.setup()
+    const { fetch } = renderScreen(financeRoutes('owner'))
+    await fillBasics(user)
+    const extra = screen.getByLabelText('Pessoas fora do app')
+    await user.clear(extra)
+    await user.type(extra, '51')
+    await user.click(screen.getByRole('button', { name: 'Registrar despesa' }))
+
+    await waitFor(() => {
+      expect(extra).toHaveAttribute('aria-invalid', 'true')
+    })
+    expect(extra).toHaveAccessibleDescription(/Use um número inteiro de 0 a 50\./)
+    expect(calledRoutes(fetch)).not.toContain('POST /rest/v1/rpc/create_expense')
   })
 
   it('mostra erros dos campos e não chama a RPC com o formulário vazio', async () => {
