@@ -141,7 +141,61 @@ Concluído em 28/11/2026. Ver o item 4.11.
   5. Conferir no app com contas de teste: (a) dona de viagem com outro membro, (b) viagem só dela com capa, (c) com despesa e acerto; depois, olhar os saldos dos outros e o Storage.
 - **Concluído quando:** os passos acima forem feitos e a conferência (5) passar.
 
+### 1.12 Pessoas fora do app: aplicar a migration antes do frontend
+
+- **Descrição:** a migration `20261209000001_expense_outside_people.sql` (item 4.25) ainda não foi aplicada. O frontend novo sempre envia `p_extra_people` e lê `expenses.extra_people`. Se for publicado antes da migration, o Financeiro quebra: o SELECT pede uma coluna que não existe, e as RPCs não têm o parâmetro.
+- **Módulo:** Banco + Financeiro.
+- **Prioridade:** alta (ordem de deploy).
+- **Passos do usuário (nesta ordem; comandos remotos só com autorização):**
+  1. `npx supabase db push --remote --dry-run` deve mostrar só `20261209000001` e `20261210000001` (item 1.14, nasce desligada) pendentes. Depois, `npx supabase db push --remote`.
+  2. Publicar o frontend.
+  3. Conferir no app: criar uma despesa igual com "Pessoas fora do app" = 1, ver o resumo, a linha "+1 fora do app" e os saldos (a parte de fora fica com quem pagou); editar e voltar para 0.
+- **Rollback:** só enquanto todas as despesas tiverem `extra_people = 0`, porque o frontend antigo recusa partes que somam menos que o total.
+- **Concluído quando:** `npx supabase migration list --remote` mostra `20261209000001`, o frontend está publicado e a conferência (3) passou.
+
+### 1.13 Entrar com o Google: configuração que só o usuário faz
+
+- **Descrição:** o botão "Entrar com o Google" (em Entrar) e "Continuar com o Google" (em Criar conta) está pronto no código (01/12/2026; ver `docs/frontend.md`, seção "Entrar com o Google"). Sem a configuração abaixo, o clique leva a uma página de erro do Supabase ("provider is not enabled"). Nenhuma migration: o trigger `handle_new_user` já usa o `full_name`/`name` que o Google manda.
+- **Módulo:** Auth.
+- **Prioridade:** baixa. Em 04/12/2026 a usuária deixou o Google para depois (falta definir nome e e-mail da conta). O botão está escondido: sem `VITE_GOOGLE_SIGN_IN=true`, nada aparece.
+- **Passos do usuário (nesta ordem):**
+  1. **Google Cloud Console** (console.cloud.google.com, projeto do app):
+     1. Google Auth Platform (antiga "Tela de consentimento OAuth"): público **Externo**; nome "Gato a Bordo", e-mail de suporte, domínios autorizados `supabase.co` e `gatoabordo.netlify.app`, política de privacidade `https://gatoabordo.netlify.app/privacidade`. Escopos: só `openid`, `email` e `profile` (o padrão, sem verificação do Google). Publique o app: no modo "Teste", só os usuários de teste conseguem entrar.
+     2. Clientes (ou Credenciais) → Criar cliente → **ID do cliente OAuth** → tipo **Aplicativo da Web**.
+     3. Origens JavaScript autorizadas: `https://gatoabordo.netlify.app` e `http://localhost:5173`.
+     4. URIs de redirecionamento autorizados: `https://<projeto>.supabase.co/auth/v1/callback` (o `<projeto>` é o ID do projeto, o mesmo de `VITE_SUPABASE_URL`; o Supabase mostra essa URL pronta na tela do provedor Google).
+     5. Copie o **Client ID** e o **Client Secret**.
+  2. **Supabase** (painel do projeto) → Authentication → Sign In / Providers → **Google**: ative, cole o Client ID e o Client Secret e salve. O Client Secret fica **só** no painel do Supabase: nunca no repositório, nos arquivos de ambiente, no Netlify ou em mensagens.
+  3. **Supabase** → Authentication → **URL Configuration**:
+     - Site URL: `https://gatoabordo.netlify.app`.
+     - Redirect URLs: `https://gatoabordo.netlify.app/**` e `http://localhost:5173/**`. O `/**` é preciso porque a volta é `/entrar?para=…` (a confirmação de e-mail também volta a `/entrar`, e o link de senha a `/redefinir-senha`).
+  4. Definir `VITE_GOOGLE_SIGN_IN=true` no Netlify e publicar o frontend.
+  5. Conferir no app: (a) conta nova pelo Google cai logada, com o nome do Google em Conta; (b) cancelar na tela do Google volta a Entrar com "Você cancelou a entrada com o Google."; (c) abrir um link de convite deslogado, entrar pelo Google e cair no convite; (d) quem já tem conta de e-mail e senha e entra pelo Google com o mesmo e-mail cai na mesma conta (o Supabase liga as duas pelo e-mail verificado).
+- **Limite conhecido:** quem entra só pelo Google não tem senha, e "Alterar senha" e "Excluir conta" (Conta) pedem a senha atual. Hoje essa pessoa precisa antes usar "Esqueci a senha" para criar uma. Decisão no item 2.11.
+- **Concluído quando:** os passos 1 a 4 estiverem feitos e a conferência (5) passar.
+
 ---
+
+### 1.14 Plano anual (Central de cobrança, Asaas)
+
+- **Decidido em 03/12/2026:** só plano anual, R$ 99 (pode mudar até o lançamento); grátis até 6 pessoas por viagem; qualquer membro pagante libera até 30; vencer não tira ninguém; viagens que já existem ficam isentas.
+- **Pronto neste app, desligado:** limite no banco, recebimento dos avisos, `/planos` escondida e cancelamento ao excluir a conta (`docs/banco.md`, "Plano anual"). Nada foi aplicado nem publicado.
+- **Central:** em `E:\central-cobranca`, só Sandbox. Cartão e Pix mensais passaram no Sandbox real, com a Central no computador. Falta publicar e testar o webhook real, o anual pago, a renovação e a recusa no cartão (`docs/sandbox.md` de lá).
+- **Testar no Sandbox:** só no computador (as duas stacks locais) ou num projeto Supabase separado, **nunca no projeto real do Gato a Bordo**. Acesso ganho no Sandbox valeria de graça no lançamento, e a `version` guardada poderia fazer o app ignorar avisos verdadeiros.
+- **Ordem do lançamento (a ordem importa):**
+  1. Aplicar `20261210000001` (sem efeito enquanto desligada).
+  2. Conferir se os logins usam chave assimétrica: `/auth/v1/.well-known/jwks.json` não pode vir com `keys` vazio. Se precisar trocar a chave, testar `delete-account` e `delete-trip` depois da troca.
+  3. Criar o segredo `BILLING_APP_SECRET` (igual ao `APP_SECRET_GATO_A_BORDO` da Central) e publicar `billing-notice` e `delete-account`. **Ainda não criar `BILLING_URL`.**
+  4. Na Central de produção, cadastrar o app com `supabase/snippets/novo-app.sql`: `return_url` = `https://SITE/planos`; `notify_url` = `https://PROJETO.supabase.co/functions/v1/billing-notice`; `allowed_origins` com o endereço do site; plano `anual`, só preço `YEARLY`.
+  5. Com um login real, confirmar que `POST /cancel` na Central responde 200.
+  6. Só então criar o segredo `BILLING_URL`. Antes disso, a Central recusaria o cancelamento e **ninguém conseguiria excluir a conta**.
+  7. Definir `VITE_BILLING_URL` no Netlify, publicar o site e ligar o limite: `update private.billing_settings set enforced_since = now();`.
+- **Se o projeto real já recebeu avisos do Sandbox:** antes de ligar, desligar a Central do Sandbox, trocar o `BILLING_APP_SECRET` e esvaziar `private.billing_access`.
+- **Desligar tudo:** `update private.billing_settings set enforced_since = null;`, remover o segredo `BILLING_URL` e esvaziar `VITE_BILLING_URL`. Quem já assina continua sendo cobrado pela Central: cancelar por lá.
+- **Limites conhecidos:**
+  - Quem já paga não pode ser convidado para uma viagem grátis que já tem 6 pessoas: o convite é barrado antes de saber quem vai entrar. Saída: alguém que já está na viagem assina.
+  - Se a exclusão da conta falhar depois do cancelamento, a assinatura fica cancelada e a pessoa vê só o erro genérico. Tentar de novo funciona.
+- **Antes de cobrar de verdade:** contador (CNPJ, nota) e advogado; termos de uso; `privacy-page.tsx` com Asaas e dados de pagamento; desistência em 7 dias pela própria tela; aviso 30 dias antes da renovação; teto de fotos por viagem; conversa com organizadores reais. A cobrança real exige autorização expressa da dona do produto.
 
 ## 2. Precisa de decisão do produto
 
@@ -184,6 +238,10 @@ Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12)
 ### 2.10 Alterar senha
 
 Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12). Implementado em 28/11/2026: item 4.13.
+
+### 2.11 Excluir conta e alterar senha para quem entra só pelo Google
+
+Aberta em 01/12/2026 (item 1.13). As duas ações pedem a senha atual, que a conta só do Google não tem; o caminho hoje é "Esqueci a senha" para criar uma e depois usar a Conta. Opções: (a) manter assim e explicar na tela de Conta; (b) para contas sem identidade de e-mail, confirmar por código enviado ao e-mail ou por nova entrada no Google em vez da senha (muda a Edge Function `delete-account`).
 
 ---
 
@@ -521,3 +579,15 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 
 - Pedido do produto: ao escolher um lugar na busca do Google, o endereço fica só com rua, número, bairro e CEP (ex.: "Rua 12 de Agosto, 901 - Planalto, 62320-000"). `shortAddress` em `src/lib/google-places.ts`; sem rua (parque, praia), mantém o endereço completo. Lugares já salvos não mudam.
 - Testes em `src/lib/google-places-service.test.ts`. Não conferido no navegador (a montagem depende das partes que o Google devolve para cada lugar).
+
+### 4.25 Pessoas fora do app nas despesas (01/12/2026)
+
+- Pedido do produto: "minha mãe não vai saber usar". A proposta inicial era um participante sem conta, com nome, saldo e acertos registrados por alguém do grupo. A usuária escolheu **só um contador por despesa**: sem nome, sem saldo e sem acertos. Por isso não houve decisão sobre confirmar acertos nem sobre vincular a uma conta depois.
+- Banco: migration `20261209000001_expense_outside_people.sql` (**não aplicada**: item 1.12). Ela cria `expenses.extra_people` e `p_extra_people` nas RPCs de despesa. Frontend: campo "Pessoas fora do app" na divisão igual, resumo da divisão e "+N fora do app" na lista. No motor, a parte de fora fica com quem pagou (`outsideCents`). Detalhe em `docs/financeiro.md`, "Pessoas fora do app".
+- Revisão do `code-reviewer`: sem Crítico nem Alto. Corrigidos:
+  - (3.1) `update_expense` sem o parâmetro mantém a contagem, para que uma aba antiga não a apague.
+  - (3.2) Tradução de `invalid_extra_people`.
+  - (3.4) Testes de conta conjunta, troca de modo, edição e linha da lista.
+  - Baixos: texto da dica, "+N" antes de "pago por" para não ser cortado, e um comentário.
+- Ficou para o produto (3.3): "Seu custo na viagem", "Minha parte" e "sua parte" não incluem a parte de fora que a pessoa bancou. O saldo e "Pagou × consumiu" incluem.
+- Evidência: `npm test` com 2052 de 2053 testes passando. A falha é `google-sign-in.test.tsx`, do trabalho não commitado de outra sessão, e passa quando rodado sozinho (11 de 11). `typecheck`, `lint` e `format:check` passaram sem erros. Não conferido no navegador.

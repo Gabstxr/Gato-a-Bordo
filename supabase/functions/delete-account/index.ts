@@ -2,11 +2,14 @@
  * Edge Function delete-account (Deno, Supabase). A regra fica em `handler.ts`; aqui só as
  * dependências. SUPABASE_URL, SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY são variáveis
  * que o Supabase define sozinho nas Edge Functions: a chave service_role nunca sai daqui.
+ * BILLING_URL (opcional): endereço da Central de cobrança para este app. Ausente = cobrança
+ * desligada, e nada é cancelado.
  * Deploy (passo do usuário): `npx supabase functions deploy delete-account`.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 import { removeTripFiles } from '../_shared/trip-files.ts'
+import { createCancelSubscription } from './cancel-subscription.ts'
 import { handleDeleteAccount, type PasswordCheck } from './handler.ts'
 
 function env(name: string): string {
@@ -38,6 +41,7 @@ Deno.serve((request) =>
       if (error.code === 'invalid_credentials') return 'wrong'
       return error.code === 'over_request_rate_limit' ? 'rate_limited' : 'error'
     },
+    cancelSubscription: createCancelSubscription(Deno.env.get('BILLING_URL')),
     async listOwnedTripIds(userId) {
       const { data, error } = await admin
         .from('trip_members')

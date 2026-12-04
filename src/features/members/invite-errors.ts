@@ -9,6 +9,7 @@ export const INVITE_ERROR_CODES = [
   'not_trip_owner',
   'invalid_invite_role',
   'too_many_pending_invites',
+  'trip_full',
 ] as const
 
 export type InviteErrorCode = (typeof INVITE_ERROR_CODES)[number]
@@ -47,6 +48,7 @@ const MESSAGES: Record<InviteErrorKey, string> = {
   not_trip_owner: 'Só o dono da viagem pode gerenciar convites.',
   invalid_invite_role: 'Escolha um papel válido para o convite: Editor ou Leitor.',
   too_many_pending_invites: 'Há convites demais esperando. Cancele alguns antes de criar outro.',
+  trip_full: 'Esta viagem já está no limite de pessoas. Fale com quem convidou você.',
   unknown: 'Algo deu errado com o convite. Tente de novo em instantes.',
 }
 

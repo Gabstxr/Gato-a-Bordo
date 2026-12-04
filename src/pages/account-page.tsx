@@ -21,6 +21,7 @@ import { ACCOUNT_DELETED_STATE } from '@/features/auth/account-deleted'
 import { PasswordChangeForm } from '@/features/auth/password-change-form'
 import { useAuth } from '@/features/auth/use-auth'
 import { useProfile } from '@/features/auth/use-profile'
+import { billingUrl } from '@/features/billing/billing-url'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 
 const APPEARANCE_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
@@ -185,6 +186,11 @@ function DeleteAccountSetting({
               Onde você tem despesas ou acertos, seu nome vira “Conta excluída”, para as contas dos
               outros não mudarem.
             </li>
+            {billingUrl() === null ? null : (
+              <li>
+                Se você assina o plano anual, a renovação é cancelada e o tempo que falta se perde.
+              </li>
+            )}
           </ul>
           {formError ? <FormAlert>{formError}</FormAlert> : null}
           <FormField
@@ -324,6 +330,20 @@ function AccountDetails({
       <SettingsGroup id="account-preferences-title" title="Preferências">
         <AppearanceSetting />
       </SettingsGroup>
+
+      {billingUrl() === null ? null : (
+        <SettingsGroup id="account-plan-title" title="Plano">
+          <SettingRow
+            title="Plano anual"
+            description="Viagens com mais de 6 pessoas, sua assinatura e pagamentos."
+            control={
+              <Button asChild variant="outline">
+                <Link to="/planos">Ver plano</Link>
+              </Button>
+            }
+          />
+        </SettingsGroup>
+      )}
 
       <SettingsGroup id="account-security-title" title="Segurança">
         <PasswordSetting onChangePassword={onChangePassword} />

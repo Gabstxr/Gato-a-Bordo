@@ -2,6 +2,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 
 import { PageLoading } from '@/components/layout/page-loading'
 import { RequireAuth } from '@/features/auth/require-auth'
+import { billingUrl } from '@/features/billing/billing-url'
 import { IMPLEMENTED_NOTEBOOKS, TRIP_NOTEBOOKS } from '@/features/trips/trip-modules'
 import { TripRouteGuard } from '@/features/trips/trip-route-guard'
 import { HomePage } from '@/pages/home-page'
@@ -72,6 +73,17 @@ export const routes: RouteObject[] = [
             path: 'conta',
             lazy: async () => ({ Component: (await import('@/pages/account-page')).AccountPage }),
           },
+          // Só existe com a cobrança ligada; sem ela, cai na página não encontrada.
+          ...(billingUrl() === null
+            ? []
+            : [
+                {
+                  path: 'planos',
+                  lazy: async () => ({
+                    Component: (await import('@/pages/plans-page')).PlansPage,
+                  }),
+                },
+              ]),
         ],
       },
       {

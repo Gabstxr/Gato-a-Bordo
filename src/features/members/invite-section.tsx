@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -9,6 +9,7 @@ import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PlansLink } from '@/features/billing/plans-link'
 import { TRIP_TABLES } from '@/features/trips/realtime/trip-change-bus'
 import { useTripTableRefresh } from '@/features/trips/realtime/use-trip-table-refresh'
 import { useAsyncResource } from '@/hooks/use-async-resource'
@@ -46,7 +47,7 @@ export function InviteSection({ client, userId, tripId }: InviteSectionProps) {
   const pendingHeadingRef = useRef<HTMLHeadingElement>(null)
   const focusPendingHeading = () => pendingHeadingRef.current
   useFocusOnShrink(pending.status === 'ready' ? pending.data.length : 0, focusPendingHeading)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<ReactNode>(null)
   const {
     register,
     handleSubmit,
@@ -71,7 +72,16 @@ export function InviteSection({ client, userId, tripId }: InviteSectionProps) {
     } else {
       setLink(null)
       setFormError(
-        result.code === 'unknown' ? failureMessage(result.reason) : inviteErrorMessage(result.code),
+        result.code === 'unknown' ? (
+          failureMessage(result.reason)
+        ) : result.code === 'trip_full' ? (
+          <>
+            Esta viagem chegou ao limite de pessoas, contando os convites pendentes.{' '}
+            <PlansLink>Ver o plano anual</PlansLink>
+          </>
+        ) : (
+          inviteErrorMessage(result.code)
+        ),
       )
     }
   })

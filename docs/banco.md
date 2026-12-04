@@ -93,6 +93,23 @@ Limites e erros novos (todos `P0001`, `message` estável; triggers `SECURITY DEF
 - `profiles.avatar_url`: o app não grava a coluna; o UPDATE dela foi revogado de `authenticated` (42501 `permission denied`). Quando houver avatar, criar o caminho de escrita (bucket próprio ou CHECK restrito ao host do Storage).
 - Corrida entre apagar a viagem e `create_expense` pode dar 40P01 (mesmo risco aceito do Roteiro). Concorrência real dos novos limites só foi verificada pelo código (PGlite tem uma conexão).
 
+## Pessoas fora do app (`supabase/migrations/20261209000001_expense_outside_people.sql`, não aplicada)
+
+`expenses.extra_people` (0..50, só na divisão igual) e `p_extra_people` em `create_expense`/`update_expense`. Regras, exemplo, ordem de deploy e rollback em [docs/financeiro.md](financeiro.md), "Pessoas fora do app". A migration troca as assinaturas de `create_expense`, `update_expense`, `private.validate_expense` e `private.check_expense_replay` (drop + create, sem sobrecarga) e recria `private.assert_expense_consistent`. Testes em `supabase/tests/outside-people.test.ts`.
+
+## Plano anual e limite de pessoas (`supabase/migrations/20261210000001_billing_access.sql`, não aplicada)
+
+Nasce **desligado**: com `private.billing_settings.enforced_since` nulo, nada muda. A cobrança em si fica na Central (`E:\central-cobranca`, contrato em `docs/integrar-app.md` de lá).
+
+- **Regras quando ligado:** até 6 pessoas por viagem no grátis; até 30 se qualquer pessoa da viagem tem plano pago. Vencer não tira ninguém nem apaga nada. Viagens criadas antes de `enforced_since` ficam isentas. Conta excluída que ficou na viagem não ocupa vaga.
+- **Onde:** triggers `BEFORE INSERT` em `trip_members` (conta sob uma trava consultiva por viagem, `pg_advisory_xact_lock`; não trava a linha de `trips`, para não dar deadlock com a exclusão de conta) e em `trip_invites` (conta também os convites pendentes). Erro `P0001 trip_full`; o convite não é consumido.
+- **Acesso:** `private.billing_access` (`user_id`, `version`, `access_until`). O app não lê nem escreve. Só `apply_billing_notice`, executável apenas por `service_role`, grava, e ignora versão igual ou menor.
+- **Edge Function `billing-notice`:** recebe o aviso da Central e confere a assinatura HMAC e a idade (5 min). Segredo `BILLING_APP_SECRET`, igual ao `APP_SECRET_GATO_A_BORDO` da Central.
+- **Edge Function `delete-account`:** com `BILLING_URL` definido, cancela a assinatura antes de apagar; se a Central não confirmar, responde 502 `subscription_not_canceled` e a conta fica.
+- **Tela:** `/planos` (`src/pages/plans-page.tsx`, `src/features/billing/`), só com `VITE_BILLING_URL`. Consulta a Central com o login da pessoa; voltar do pagamento não libera nada.
+- **Ligar e desligar:** item 1.14 de `docs/PENDENCIAS.md`.
+- **Testes:** `supabase/tests/billing-access.test.ts`, `billing-notice-function.test.ts`, `delete-account-function.test.ts`, `src/pages/plans-page.test.tsx` e a disputa pela última vaga em `supabase/local-tests/concurrency.test.ts`.
+
 ## Conectar a um projeto Supabase (passo do usuário)
 
 1. Criar o projeto no painel do Supabase.

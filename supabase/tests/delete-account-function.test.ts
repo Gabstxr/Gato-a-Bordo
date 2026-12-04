@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 
+import { createCancelSubscription } from '../functions/delete-account/cancel-subscription.ts'
 import {
   handleDeleteAccount,
   type AuthUser,
@@ -19,6 +20,7 @@ function fakeDeps(overrides: Partial<DeleteAccountDeps> = {}) {
     verifyPassword: vi.fn(async (_email: string, password: string) =>
       password === 'senha-certa' ? ('ok' as const) : ('wrong' as const),
     ),
+    cancelSubscription: vi.fn(async (_token: string) => {}),
     listOwnedTripIds: vi.fn(async () => ['trip-shared', 'trip-solo']),
     deleteUser: vi.fn(async () => {}),
     listExistingTripIds: vi.fn(async () => ['trip-shared']),
@@ -135,5 +137,58 @@ describe('handleDeleteAccount', () => {
     expect(preflight.headers.get('Access-Control-Allow-Headers')).toContain('authorization')
     expect((await call(request(undefined, { method: 'GET' }), deps)).status).toBe(405)
     expect(deps.getUser).not.toHaveBeenCalled()
+  })
+})
+
+describe('assinatura na Central de cobrança', () => {
+  it('cancela com o login da pessoa, depois da senha e antes de apagar', async () => {
+    const steps: string[] = []
+    const deps = fakeDeps({
+      cancelSubscription: async (token) => void steps.push(`cancela ${token}`),
+      deleteUser: async (id) => void steps.push(`apaga ${id}`),
+    })
+    await call(request(), deps)
+    expect(steps).toEqual(['cancela token-me', `apaga ${ME.id}`])
+  })
+
+  it('não cancelou: a conta fica', async () => {
+    const deps = fakeDeps({
+      cancelSubscription: vi.fn(async () => {
+        throw new Error('Central respondeu 500')
+      }),
+    })
+    expect(await call(request(), deps)).toEqual({
+      status: 502,
+      body: { error: 'subscription_not_canceled' },
+    })
+    expect(deps.deleteUser).not.toHaveBeenCalled()
+  })
+
+  it('senha errada não cancela nada', async () => {
+    const deps = fakeDeps()
+    await call(request({ password: 'errada' }), deps)
+    expect(deps.cancelSubscription).not.toHaveBeenCalled()
+  })
+
+  it('chama a Central; com a cobrança desligada, não chama ninguém', async () => {
+    const fetchFn = vi.fn<typeof fetch>(async () => new Response('{}'))
+    await createCancelSubscription('https://central.test/billing/gato-a-bordo/', fetchFn)('t1')
+    expect(fetchFn).toHaveBeenCalledExactlyOnceWith(
+      'https://central.test/billing/gato-a-bordo/cancel',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer t1' }),
+      }),
+    )
+    await createCancelSubscription(undefined, fetchFn)('t1')
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('resposta diferente de 200 é falha', async () => {
+    const cancel = createCancelSubscription(
+      'https://central.test',
+      async () => new Response(null, { status: 401 }),
+    )
+    await expect(cancel('t1')).rejects.toThrow('401')
   })
 })

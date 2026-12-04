@@ -184,6 +184,30 @@ describe('TripPeople como dono', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Cancele alguns/)
   })
 
+  it.each([
+    ['', 0],
+    ['https://central.test/billing/gato-a-bordo', 1],
+  ])('viagem cheia: explica; com a cobrança em "%s", %i link para o plano', async (url, links) => {
+    vi.stubEnv('VITE_BILLING_URL', url)
+    const user = userEvent.setup()
+    renderPeople([
+      membersRoute('owner'),
+      {
+        method: 'POST',
+        path: '/rest/v1/rpc/create_trip_invite',
+        respond: { status: 400, body: { code: 'P0001', message: 'trip_full' } },
+      },
+      NO_INVITES,
+    ])
+
+    await screen.findByText('Beto')
+    await user.click(screen.getByRole('button', { name: 'Gerar link de convite' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/chegou ao limite de pessoas/)
+    expect(screen.queryAllByRole('link', { name: 'Ver o plano anual' })).toHaveLength(links)
+    vi.unstubAllEnvs()
+  })
+
   it('lista convites pendentes e revoga com confirmação', async () => {
     const user = userEvent.setup()
     const { fetch } = renderPeople([

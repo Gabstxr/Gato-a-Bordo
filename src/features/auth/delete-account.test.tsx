@@ -58,11 +58,24 @@ describe('AuthProvider: excluir conta', () => {
     [403, 'Senha atual incorreta.'],
     [429, 'Muitas tentativas. Espere alguns minutos e tente de novo.'],
     [401, 'Sua sessão expirou. Entre de novo e tente outra vez.'],
+    [502, 'Não deu certo agora. Confira sua internet e tente de novo.'],
     [500, 'Não deu certo agora. Confira sua internet e tente de novo.'],
   ])('resposta %i: não sai da sessão e explica', async (status, message) => {
     const { signOut, onResult } = await runDelete({ status, body: { error: 'x' } })
     expect(signOut).not.toHaveBeenCalled()
     expect(onResult).toHaveBeenCalledWith({ ok: false, message })
+  })
+
+  it('assinatura não cancelada: explica que a conta continua', async () => {
+    const { signOut, onResult } = await runDelete({
+      status: 502,
+      body: { error: 'subscription_not_canceled' },
+    })
+    expect(signOut).not.toHaveBeenCalled()
+    expect(onResult).toHaveBeenCalledWith({
+      ok: false,
+      message: expect.stringMatching(/cancelar sua assinatura.*a conta não foi excluída/),
+    })
   })
 
   it('falha de rede: não sai da sessão', async () => {

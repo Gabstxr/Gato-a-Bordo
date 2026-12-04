@@ -123,6 +123,70 @@ describe('accept_trip_invite com duas conexões', () => {
   })
 })
 
+describe('limite de pessoas com duas conexões', () => {
+  it('duas pessoas disputam a última vaga com convites diferentes: só uma entra', async () => {
+    const { owner, trip } = await setup()
+    const ana = await signUp(pool, 'ana')
+    const bruno = await signUp(pool, 'bruno')
+    const tokenA = await createInvite(owner, trip, 'editor')
+    const tokenB = await createInvite(owner, trip, 'editor')
+    const first = await session(pool)
+    const second = await session(pool)
+    // Já há duas pessoas: resta uma vaga.
+    await pool`update private.billing_settings set enforced_since = '2020-01-01', free_members = 3`
+    try {
+      await first.beginAs(ana)
+      await first.sql`select public.accept_trip_invite(${tokenA})`
+
+      await second.beginAs(bruno)
+      const pending = settle(second.sql`select public.accept_trip_invite(${tokenB})`.execute())
+      await waitUntilBlocked(pool, second.pid)
+
+      await first.commit()
+      const result = await pending
+      await second.rollback()
+
+      expect(result).toMatchObject({ ok: false, code: 'P0001', message: 'trip_full' })
+      expect(await members(trip)).toHaveLength(3)
+    } finally {
+      await pool`update private.billing_settings set enforced_since = null, free_members = 6`
+      first.release()
+      second.release()
+    }
+  })
+})
+
+describe('limite de pessoas e exclusão de conta ao mesmo tempo', () => {
+  it('dona exclui a conta enquanto alguém aceita o convite dela: sem deadlock', async () => {
+    const { owner, trip } = await setup()
+    const ana = await signUp(pool, 'ana')
+    const token = await createInvite(owner, trip, 'editor')
+    const guest = await session(pool)
+    const deletion = await session(pool)
+    await pool`update private.billing_settings set enforced_since = '2020-01-01'`
+    try {
+      // Segura o convite, como o começo do aceite.
+      await guest.beginAs(ana)
+      await guest.sql`reset role`
+      await guest.sql`select 1 from public.trip_invites where trip_id = ${trip} for update`
+
+      await deletion.sql`begin`
+      const pending = settle(deletion.sql`delete from auth.users where id = ${owner}`.execute())
+      await waitUntilBlocked(pool, deletion.pid)
+
+      await guest.sql`select public.accept_trip_invite(${token})`
+      await guest.commit()
+      expect((await pending).ok).toBe(true)
+      await deletion.commit()
+      expect((await members(trip)).some((row) => row.user_id === ana)).toBe(true)
+    } finally {
+      await pool`update private.billing_settings set enforced_since = null`
+      guest.release()
+      deletion.release()
+    }
+  })
+})
+
 describe('create_expense e update_expense com troca de papel concorrente', () => {
   it('editor rebaixado a viewer enquanto cria a despesa: a criação espera e é recusada', async () => {
     const { owner, editor, trip } = await setup()
