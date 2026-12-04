@@ -141,9 +141,10 @@ Concluído em 28/11/2026. Ver o item 4.11.
   5. Conferir no app com contas de teste: (a) dona de viagem com outro membro, (b) viagem só dela com capa, (c) com despesa e acerto; depois, olhar os saldos dos outros e o Storage.
 - **Concluído quando:** os passos acima forem feitos e a conferência (5) passar.
 
-### 1.12 Pessoas fora do app: aplicar a migration antes do frontend
+### 1.12 Pessoas fora do app: falta conferir no app
 
-- **Descrição:** a migration `20261209000001_expense_outside_people.sql` (item 4.25) ainda não foi aplicada. O frontend novo sempre envia `p_extra_people` e lê `expenses.extra_people`. Se for publicado antes da migration, o Financeiro quebra: o SELECT pede uma coluna que não existe, e as RPCs não têm o parâmetro.
+- **Estado (04/12/2026):** migration `20261209000001` aplicada e frontend publicado (commit `117aaa5`), com autorização da usuária. As 3 viagens e a despesa que existiam ficaram iguais. Falta só o passo 3.
+- **Descrição:** a migration `20261209000001_expense_outside_people.sql` (item 4.25) foi aplicada em 04/12/2026. O frontend novo sempre envia `p_extra_people` e lê `expenses.extra_people`. Se for publicado antes da migration, o Financeiro quebra: o SELECT pede uma coluna que não existe, e as RPCs não têm o parâmetro.
 - **Módulo:** Banco + Financeiro.
 - **Prioridade:** alta (ordem de deploy).
 - **Passos do usuário (nesta ordem; comandos remotos só com autorização):**
@@ -179,11 +180,11 @@ Concluído em 28/11/2026. Ver o item 4.11.
 ### 1.14 Plano anual (Central de cobrança, Asaas)
 
 - **Decidido em 03/12/2026:** só plano anual, R$ 99 (pode mudar até o lançamento); grátis até 6 pessoas por viagem; qualquer membro pagante libera até 30; vencer não tira ninguém; viagens que já existem ficam isentas.
-- **Pronto neste app, desligado:** limite no banco, recebimento dos avisos, `/planos` escondida e cancelamento ao excluir a conta (`docs/banco.md`, "Plano anual"). Nada foi aplicado nem publicado.
-- **Central:** em `E:\central-cobranca`, só Sandbox. Cartão e Pix mensais passaram no Sandbox real, com a Central no computador. Falta publicar e testar o webhook real, o anual pago, a renovação e a recusa no cartão (`docs/sandbox.md` de lá).
+- **Pronto neste app, desligado:** limite no banco, recebimento dos avisos, `/planos` escondida e cancelamento ao excluir a conta (`docs/banco.md`, "Plano anual"). Em 04/12/2026 a migration foi aplicada (`enforced_since` nulo) e o frontend publicado sem `VITE_BILLING_URL`. As funções `billing-notice` e `delete-account` (versão nova) não foram publicadas.
+- **Central:** em `E:\central-cobranca`, publicada em 04/12/2026 no projeto Supabase `central-cobranca`, só Sandbox e com um app inventado. Plano anual no cartão passou com webhook real (pagar, cancelar, estornar). Falta o Pix anual, a renovação e a recusa no cartão (`docs/sandbox.md` de lá).
 - **Testar no Sandbox:** só no computador (as duas stacks locais) ou num projeto Supabase separado, **nunca no projeto real do Gato a Bordo**. Acesso ganho no Sandbox valeria de graça no lançamento, e a `version` guardada poderia fazer o app ignorar avisos verdadeiros.
 - **Ordem do lançamento (a ordem importa):**
-  1. Aplicar `20261210000001` (sem efeito enquanto desligada).
+  1. Aplicar `20261210000001` (feito em 04/12/2026).
   2. Conferir se os logins usam chave assimétrica: `/auth/v1/.well-known/jwks.json` não pode vir com `keys` vazio. Se precisar trocar a chave, testar `delete-account` e `delete-trip` depois da troca.
   3. Criar o segredo `BILLING_APP_SECRET` (igual ao `APP_SECRET_GATO_A_BORDO` da Central) e publicar `billing-notice` e `delete-account`. **Ainda não criar `BILLING_URL`.**
   4. Na Central de produção, cadastrar o app com `supabase/snippets/novo-app.sql`: `return_url` = `https://SITE/planos`; `notify_url` = `https://PROJETO.supabase.co/functions/v1/billing-notice`; `allowed_origins` com o endereço do site; plano `anual`, só preço `YEARLY`.
@@ -583,7 +584,7 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
 ### 4.25 Pessoas fora do app nas despesas (01/12/2026)
 
 - Pedido do produto: "minha mãe não vai saber usar". A proposta inicial era um participante sem conta, com nome, saldo e acertos registrados por alguém do grupo. A usuária escolheu **só um contador por despesa**: sem nome, sem saldo e sem acertos. Por isso não houve decisão sobre confirmar acertos nem sobre vincular a uma conta depois.
-- Banco: migration `20261209000001_expense_outside_people.sql` (**não aplicada**: item 1.12). Ela cria `expenses.extra_people` e `p_extra_people` nas RPCs de despesa. Frontend: campo "Pessoas fora do app" na divisão igual, resumo da divisão e "+N fora do app" na lista. No motor, a parte de fora fica com quem pagou (`outsideCents`). Detalhe em `docs/financeiro.md`, "Pessoas fora do app".
+- Banco: migration `20261209000001_expense_outside_people.sql` (aplicada em 04/12/2026: item 1.12). Ela cria `expenses.extra_people` e `p_extra_people` nas RPCs de despesa. Frontend: campo "Pessoas fora do app" na divisão igual, resumo da divisão e "+N fora do app" na lista. No motor, a parte de fora fica com quem pagou (`outsideCents`). Detalhe em `docs/financeiro.md`, "Pessoas fora do app".
 - Revisão do `code-reviewer`: sem Crítico nem Alto. Corrigidos:
   - (3.1) `update_expense` sem o parâmetro mantém a contagem, para que uma aba antiga não a apague.
   - (3.2) Tradução de `invalid_extra_people`.

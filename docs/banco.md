@@ -93,11 +93,11 @@ Limites e erros novos (todos `P0001`, `message` estável; triggers `SECURITY DEF
 - `profiles.avatar_url`: o app não grava a coluna; o UPDATE dela foi revogado de `authenticated` (42501 `permission denied`). Quando houver avatar, criar o caminho de escrita (bucket próprio ou CHECK restrito ao host do Storage).
 - Corrida entre apagar a viagem e `create_expense` pode dar 40P01 (mesmo risco aceito do Roteiro). Concorrência real dos novos limites só foi verificada pelo código (PGlite tem uma conexão).
 
-## Pessoas fora do app (`supabase/migrations/20261209000001_expense_outside_people.sql`, não aplicada)
+## Pessoas fora do app (`supabase/migrations/20261209000001_expense_outside_people.sql`, aplicada em 04/12/2026)
 
 `expenses.extra_people` (0..50, só na divisão igual) e `p_extra_people` em `create_expense`/`update_expense`. Regras, exemplo, ordem de deploy e rollback em [docs/financeiro.md](financeiro.md), "Pessoas fora do app". A migration troca as assinaturas de `create_expense`, `update_expense`, `private.validate_expense` e `private.check_expense_replay` (drop + create, sem sobrecarga) e recria `private.assert_expense_consistent`. Testes em `supabase/tests/outside-people.test.ts`.
 
-## Plano anual e limite de pessoas (`supabase/migrations/20261210000001_billing_access.sql`, não aplicada)
+## Plano anual e limite de pessoas (`supabase/migrations/20261210000001_billing_access.sql`, aplicada em 04/12/2026, desligada)
 
 Nasce **desligado**: com `private.billing_settings.enforced_since` nulo, nada muda. A cobrança em si fica na Central (`E:\central-cobranca`, contrato em `docs/integrar-app.md` de lá).
 
