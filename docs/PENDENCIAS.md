@@ -593,9 +593,3 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
   - Baixos: texto da dica, "+N" antes de "pago por" para não ser cortado, e um comentário.
 - Ficou para o produto (3.3): "Seu custo na viagem", "Minha parte" e "sua parte" não incluem a parte de fora que a pessoa bancou. O saldo e "Pagou × consumiu" incluem.
 - Evidência: `npm test` com 2052 de 2053 testes passando. A falha é `google-sign-in.test.tsx`, do trabalho não commitado de outra sessão, e passa quando rodado sozinho (11 de 11). `typecheck`, `lint` e `format:check` passaram sem erros. Não conferido no navegador.
-
-### 4.26 Landing page para visitantes (04/12/2026)
-
-- Pedido do produto: uma página para apresentar o site, sem a barra lateral e com animações. Substitui o Início sem sessão (`HomeWelcome`, `NotebookIndex` e `ExamplePreviewCard` foram removidos). Quem tem sessão continua com o painel e o menu. Detalhe em `docs/design-system.md`, "Landing".
-- Testes em `src/features/home/landing/landing.test.tsx`: menu escondido só na landing, links, a conta do almoço e a espera das animações.
-- Conferido no navegador (04/12/2026, Chromium): 375, 768 e 1280px, claro e escuro, sem rolagem lateral nem erros no console. Ajustes: o gato deixou de cobrir a paisagem, as pegadas cresceram e o topo não deixa vazio em telas altas. **Falta** conferir no Safari e no Firefox.
