@@ -158,7 +158,8 @@ Concluído em 28/11/2026. Ver o item 4.11.
 
 - **Descrição:** o botão "Entrar com o Google" (em Entrar) e "Continuar com o Google" (em Criar conta) está pronto no código (01/12/2026; ver `docs/frontend.md`, seção "Entrar com o Google"). Sem a configuração abaixo, o clique leva a uma página de erro do Supabase ("provider is not enabled"). Nenhuma migration: o trigger `handle_new_user` já usa o `full_name`/`name` que o Google manda.
 - **Módulo:** Auth.
-- **Prioridade:** baixa. Em 04/12/2026 a usuária deixou o Google para depois (falta definir nome e e-mail da conta). O botão está escondido: sem `VITE_GOOGLE_SIGN_IN=true`, nada aparece.
+- **Estado (04/12/2026):** ligado. A usuária fez os passos 1 a 4 e informou no chat que a entrada pelo Google funcionou. Conferido de fora: `/auth/v1/authorize?provider=google` leva à tela de login do Google sem erro, e o site publicado tem o botão. **Falta** conferir (b) cancelar e (c) entrar por um link de convite, do passo 5; (a) e (d) não foram informados um a um.
+- **Prioridade:** baixa (só conferência). Para esconder o botão: tirar `VITE_GOOGLE_SIGN_IN` do Netlify e publicar de novo.
 - **Passos do usuário (nesta ordem):**
   1. **Google Cloud Console** (console.cloud.google.com, projeto do app):
      1. Google Auth Platform (antiga "Tela de consentimento OAuth"): público **Externo**; nome "Gato a Bordo", e-mail de suporte, domínios autorizados `supabase.co` e `gatoabordo.netlify.app`, política de privacidade `https://gatoabordo.netlify.app/privacidade`. Escopos: só `openid`, `email` e `profile` (o padrão, sem verificação do Google). Publique o app: no modo "Teste", só os usuários de teste conseguem entrar.
@@ -172,7 +173,7 @@ Concluído em 28/11/2026. Ver o item 4.11.
      - Redirect URLs: `https://gatoabordo.netlify.app/**` e `http://localhost:5173/**`. O `/**` é preciso porque a volta é `/entrar?para=…` (a confirmação de e-mail também volta a `/entrar`, e o link de senha a `/redefinir-senha`).
   4. Definir `VITE_GOOGLE_SIGN_IN=true` no Netlify e publicar o frontend.
   5. Conferir no app: (a) conta nova pelo Google cai logada, com o nome do Google em Conta; (b) cancelar na tela do Google volta a Entrar com "Você cancelou a entrada com o Google."; (c) abrir um link de convite deslogado, entrar pelo Google e cair no convite; (d) quem já tem conta de e-mail e senha e entra pelo Google com o mesmo e-mail cai na mesma conta (o Supabase liga as duas pelo e-mail verificado).
-- **Limite conhecido:** quem entra só pelo Google não tem senha, e "Alterar senha" e "Excluir conta" (Conta) pedem a senha atual. Hoje essa pessoa precisa antes usar "Esqueci a senha" para criar uma. Decisão no item 2.11.
+- **Limite conhecido:** quem entra só pelo Google não tem senha, e "Alterar senha" e "Excluir conta" (Conta) pedem a senha atual. Hoje essa pessoa precisa antes usar "Esqueci a senha" para criar uma. A Conta avisa e leva até lá (item 2.11).
 - **Concluído quando:** os passos 1 a 4 estiverem feitos e a conferência (5) passar.
 
 ---
@@ -242,7 +243,7 @@ Decidido em 28/11/2026 pelo coordenador, com delegação do usuário (item 4.12)
 
 ### 2.11 Excluir conta e alterar senha para quem entra só pelo Google
 
-Aberta em 01/12/2026 (item 1.13). As duas ações pedem a senha atual, que a conta só do Google não tem; o caminho hoje é "Esqueci a senha" para criar uma e depois usar a Conta. Opções: (a) manter assim e explicar na tela de Conta; (b) para contas sem identidade de e-mail, confirmar por código enviado ao e-mail ou por nova entrada no Google em vez da senha (muda a Edge Function `delete-account`).
+Decidido em 04/12/2026 pela usuária: continua pedindo a senha, e a Conta avisa quem entra só pelo Google (em Senha e em Excluir conta), com link para `/esqueci-senha`. O Supabase não diz se essa pessoa já criou a senha (`app_metadata.providers` segue só com `google`), então o aviso é uma pergunta e continua aparecendo depois. Testes em `src/pages/account-page.test.tsx`. **Falta** conferir no app real, com uma conta só do Google: criar a senha pelo link do e-mail e depois trocá-la na Conta.
 
 ---
 
@@ -592,3 +593,9 @@ O usuário delegou as decisões ao coordenador ("você faz a parte do código e 
   - Baixos: texto da dica, "+N" antes de "pago por" para não ser cortado, e um comentário.
 - Ficou para o produto (3.3): "Seu custo na viagem", "Minha parte" e "sua parte" não incluem a parte de fora que a pessoa bancou. O saldo e "Pagou × consumiu" incluem.
 - Evidência: `npm test` com 2052 de 2053 testes passando. A falha é `google-sign-in.test.tsx`, do trabalho não commitado de outra sessão, e passa quando rodado sozinho (11 de 11). `typecheck`, `lint` e `format:check` passaram sem erros. Não conferido no navegador.
+
+### 4.26 Landing page para visitantes (04/12/2026)
+
+- Pedido do produto: uma página para apresentar o site, sem a barra lateral e com animações. Substitui o Início sem sessão (`HomeWelcome`, `NotebookIndex` e `ExamplePreviewCard` foram removidos). Quem tem sessão continua com o painel e o menu. Detalhe em `docs/design-system.md`, "Landing".
+- Testes em `src/features/home/landing/landing.test.tsx`: menu escondido só na landing, links, a conta do almoço e a espera das animações.
+- Conferido no navegador (04/12/2026, Chromium): 375, 768 e 1280px, claro e escuro, sem rolagem lateral nem erros no console. Ajustes: o gato deixou de cobrir a paisagem, as pegadas cresceram e o topo não deixa vazio em telas altas. **Falta** conferir no Safari e no Firefox.

@@ -1,4 +1,5 @@
 import { KeyRound, LogOut, Trash2 } from 'lucide-react'
+import type { User } from '@supabase/supabase-js'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 
@@ -58,10 +59,36 @@ function AppearanceSetting() {
   )
 }
 
+/**
+ * Conta que só entra pelo Google (sem login por e-mail e senha). Criar a senha por "Esqueci a
+ * senha" não muda `providers`, então não dá para saber se ela já criou: o aviso pergunta.
+ */
+function signsInOnlyWithGoogle(user: User): boolean {
+  const providers: unknown = user.app_metadata.providers
+  return Array.isArray(providers) && providers.includes('google') && !providers.includes('email')
+}
+
+/** Alterar e excluir pedem a senha atual; aqui a pessoa do Google descobre como criar uma. */
+function CreatePasswordNotice() {
+  return (
+    <p>
+      Você entra pelo Google e ainda não tem senha?{' '}
+      <Link
+        to="/esqueci-senha"
+        className="inline-flex min-h-11 items-center font-medium text-primary-ink underline-offset-4 hover:underline"
+      >
+        Criar uma senha
+      </Link>
+    </p>
+  )
+}
+
 /** Alterar senha: fechado por padrão; pede a senha atual antes de trocar. */
 function PasswordSetting({
+  googleOnly,
   onChangePassword,
 }: {
+  googleOnly: boolean
   onChangePassword: (input: ChangePasswordInput) => Promise<AuthActionResult>
 }) {
   const [open, setOpen] = useState(false)
@@ -71,7 +98,14 @@ function PasswordSetting({
     <SettingRow
       title="Senha"
       description={
-        saved ? <p role="status">Senha alterada.</p> : <p>Para trocar, pedimos a senha atual.</p>
+        saved ? (
+          <p role="status">Senha alterada.</p>
+        ) : (
+          <>
+            <p>Para trocar, pedimos a senha atual.</p>
+            {googleOnly ? <CreatePasswordNotice /> : null}
+          </>
+        )
       }
       control={
         open ? null : (
@@ -126,8 +160,10 @@ function PasswordSetting({
  * sucesso, a sessão já saiu e a pessoa vai para o Início com o aviso.
  */
 function DeleteAccountSetting({
+  googleOnly,
   onDeleteAccount,
 }: {
+  googleOnly: boolean
   onDeleteAccount: (currentPassword: string) => Promise<AuthActionResult>
 }) {
   const navigate = useNavigate()
@@ -210,6 +246,11 @@ function DeleteAccountSetting({
               />
             )}
           </FormField>
+          {googleOnly ? (
+            <div className="text-sm leading-relaxed">
+              <CreatePasswordNotice />
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <Button
               type="submit"
@@ -255,6 +296,7 @@ export function AccountPage() {
           client={auth.client}
           userId={auth.user.id}
           email={auth.user.email ?? ''}
+          googleOnly={signsInOnlyWithGoogle(auth.user)}
           onSignOut={auth.signOut}
           onChangePassword={auth.changePassword}
           onDeleteAccount={auth.deleteAccount}
@@ -268,6 +310,7 @@ type AccountDetailsProps = {
   client: TripbookClient
   userId: string
   email: string
+  googleOnly: boolean
   onSignOut: () => Promise<boolean>
   onChangePassword: (input: ChangePasswordInput) => Promise<AuthActionResult>
   onDeleteAccount: (currentPassword: string) => Promise<AuthActionResult>
@@ -285,6 +328,7 @@ function AccountDetails({
   client,
   userId,
   email,
+  googleOnly,
   onSignOut,
   onChangePassword,
   onDeleteAccount,
@@ -346,11 +390,11 @@ function AccountDetails({
       )}
 
       <SettingsGroup id="account-security-title" title="Segurança">
-        <PasswordSetting onChangePassword={onChangePassword} />
+        <PasswordSetting googleOnly={googleOnly} onChangePassword={onChangePassword} />
         <SignOutSetting onSignOut={onSignOut} />
       </SettingsGroup>
 
-      <DeleteAccountSetting onDeleteAccount={onDeleteAccount} />
+      <DeleteAccountSetting googleOnly={googleOnly} onDeleteAccount={onDeleteAccount} />
 
       <p className="text-sm text-muted-foreground">
         Como cuidamos dos seus dados:{' '}
@@ -436,7 +480,7 @@ function SignOutSetting({ onSignOut }: { onSignOut: () => Promise<boolean> }) {
   return (
     <SettingRow
       title="Sair"
-      description="Encerra a sessão neste aparelho. Para voltar, entre com e-mail e senha."
+      description="Encerra a sessão neste aparelho. Para voltar, é só entrar de novo."
       control={
         <Button
           type="button"
@@ -454,9 +498,7 @@ function SignOutSetting({ onSignOut }: { onSignOut: () => Promise<boolean> }) {
       {confirming ? (
         <ConfirmDialog
           title="Sair da sua conta?"
-          description={
-            <p>Você vai sair neste aparelho. Para voltar, entre de novo com e-mail e senha.</p>
-          }
+          description={<p>Você vai sair neste aparelho. Para voltar, é só entrar de novo.</p>}
           confirmLabel="Sim, sair"
           pending={signingOut}
           error={failed ? 'Não conseguimos sair agora. Tente de novo.' : null}

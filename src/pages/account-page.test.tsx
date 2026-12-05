@@ -17,7 +17,10 @@ function HomeProbe() {
   return <p>início, conta excluída: {String(isAccountDeletedState(location.state))}</p>
 }
 
-function renderAccount(deleteAccount: (password: string) => Promise<AuthActionResult>) {
+function renderAccount(
+  deleteAccount: (password: string) => Promise<AuthActionResult>,
+  providers: string[] = ['email'],
+) {
   const client = testClient(
     fakeFetch([
       {
@@ -28,6 +31,7 @@ function renderAccount(deleteAccount: (password: string) => Promise<AuthActionRe
     ]),
   )
   const auth = { ...fakeAuth('signed-in', client), deleteAccount: vi.fn(deleteAccount) }
+  if (auth.user) auth.user.app_metadata = { providers }
   render(
     <ThemeProvider>
       <AuthContext.Provider value={auth}>
@@ -127,6 +131,27 @@ describe('HomePage: aviso de conta excluída', () => {
     )
     expect(screen.queryByText('Sua conta foi excluída.')).not.toBeInTheDocument()
   })
+})
+
+describe('AccountPage: quem entra só pelo Google', () => {
+  it('vê como criar uma senha em Senha e em Excluir conta', async () => {
+    renderAccount(async () => ({ ok: true }), ['google'])
+    expect(screen.getByRole('link', { name: 'Criar uma senha' })).toHaveAttribute(
+      'href',
+      '/esqueci-senha',
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Excluir minha conta…' }))
+    expect(screen.getAllByRole('link', { name: 'Criar uma senha' })).toHaveLength(2)
+  })
+
+  it.each([[['email']], [['email', 'google']]])(
+    '%j: já tem senha, sem aviso',
+    async (providers) => {
+      renderAccount(async () => ({ ok: true }), providers)
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Excluir minha conta…' }))
+      expect(screen.queryByRole('link', { name: 'Criar uma senha' })).not.toBeInTheDocument()
+    },
+  )
 })
 
 describe('AccountPage: sair', () => {
